@@ -2,6 +2,10 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.11.0
+
+- The lock screen can show the wallpaper's sky too (optional).
+
 ## 3.10.0
 
 - The tray menu shows the current weather and temperature.

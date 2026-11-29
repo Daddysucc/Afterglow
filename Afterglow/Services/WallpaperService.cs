@@ -176,6 +176,17 @@ public class WallpaperService : IDisposable
     // The accent color this set last (to tell whether the user has chosen another one since)
     private const string AppliedAccentColorFileName = "Applied accent color.txt";
 
+    // The user's own lock screen picture (as Windows had it, in whatever format that is, so without
+    // an extension, which also keeps it from being taken for one of the images), and the sky this
+    // last set as the lock screen (to tell whether there's anything to put back)
+    private const string OriginalLockScreenFileName = "Original lock screen picture";
+    private const string AppliedLockScreenFileName = "Applied lock screen.txt";
+
+    // The lock screen follows the primary display's sky, but not more often than this (Windows
+    // keeps a copy of every picture it's given), other than when the screen is locked (so that
+    // it's the latest sky that shows) or when the user just turned it on
+    private static readonly TimeSpan LockScreenInterval = TimeSpan.FromMinutes(10);
+
     private readonly SettingsService _settingsService;
     private readonly ExternalApplicationService _externalApplicationService;
     private readonly string _dirPath;
@@ -228,6 +239,13 @@ public class WallpaperService : IDisposable
     private bool _wasImmediate;
     private bool _wasAccentColorMatched;
 
+    // The sky last set as the lock screen (null if none, or it's been put back), when, and whether
+    // it was just turned on (so it's shown right away, once)
+    private string? _appliedLockScreenImage;
+    private DateTimeOffset _lockScreenSetAt = DateTimeOffset.MinValue;
+    private bool _isLockScreenRequested;
+    private bool _wasLockScreenMatched;
+
     // The weather that every display last got to (to say where a change comes from)
     private SkyKind? _reachedKind;
 
@@ -258,7 +276,11 @@ public class WallpaperService : IDisposable
         _dirPath = GetDirPath();
 
         _settingsSubscription = settingsService.WatchProperties(
-            [o => o.IsDynamicWallpaperEnabled, o => o.IsAccentColorMatched],
+            [
+                o => o.IsDynamicWallpaperEnabled,
+                o => o.IsAccentColorMatched,
+                o => o.IsLockScreenMatched,
+            ],
             Evaluate
         );
     }
@@ -322,12 +344,16 @@ public class WallpaperService : IDisposable
         // the user is away, and only if it isn't still right from before)
         _wasAccentColorMatched = IsAccentColorMatched;
         _appliedAccentColor = TryGetStillAppliedAccentColor();
+        _wasLockScreenMatched = IsLockScreenMatched;
+        _appliedLockScreenImage = TryReadAppliedLockScreen(_dirPath);
         Evaluate();
     }
 
     private bool IsEnabled => _isStarted && _settingsService.IsDynamicWallpaperEnabled;
 
     private bool IsAccentColorMatched => IsEnabled && _settingsService.IsAccentColorMatched;
+
+    private bool IsLockScreenMatched => IsEnabled && _settingsService.IsLockScreenMatched;
 
     private void Evaluate()
     {
@@ -360,6 +386,17 @@ public class WallpaperService : IDisposable
                 _isAccentRequested = false;
             _wasAccentColorMatched = IsAccentColorMatched;
 
+            // The lock screen was turned off on its own (or was left set, e.g. after a crash)
+            if (!IsLockScreenMatched && _appliedLockScreenImage is not null)
+            {
+                _appliedLockScreenImage = null;
+                _ = RunLockedAsync(() => RestoreLockScreen(_dirPath));
+            }
+
+            // Turned on just now (by the user): shown right away, so that it can be seen working
+            _isLockScreenRequested = IsLockScreenMatched && !_wasLockScreenMatched;
+            _wasLockScreenMatched = IsLockScreenMatched;
+
             Check();
         }
         else
@@ -376,11 +413,15 @@ public class WallpaperService : IDisposable
             _isAccentRequested = false;
             _isJumpRequested = false;
             _wasAccentColorMatched = false;
+            _appliedLockScreenImage = null;
+            _isLockScreenRequested = false;
+            _wasLockScreenMatched = false;
 
             // Also puts back what was left over from an earlier run (e.g. after a crash)
             _ = RunLockedAsync(() =>
             {
                 RestoreAccentColor(_dirPath);
+                RestoreLockScreen(_dirPath);
                 RestoreWallpapers(_dirPath);
             });
         }
@@ -631,6 +672,7 @@ public class WallpaperService : IDisposable
         if (pending.Length == 0 && !isAccentNeeded && _drawing.IsCompleted)
         {
             _isJumpRequested = false;
+            UpdateLockScreen(target.IsImmediate);
             return;
         }
 
@@ -663,8 +705,62 @@ public class WallpaperService : IDisposable
 
         _isJumpRequested = false;
 
+        // (the primary display's sky that's about to change is followed once it has)
+        if (!changes.Any(c => IsPrimary(c.Bounds)))
+            UpdateLockScreen(target.IsImmediate);
+
         if (changes.Count > 0 || isAccentNeeded)
             Apply(changes, isAccentNeeded ? accent : null, isImmediate);
+    }
+
+    // The primary display is the one at the origin of the desktop
+    private static bool IsPrimary(Rect bounds) => bounds.Left == 0 && bounds.Top == 0;
+
+    // Sets the lock screen to the sky that the primary display shows, if it's turned on and that's
+    // changed (not while stepping through the day, which is only for trying it out)
+    private void UpdateLockScreen(bool isPreview)
+    {
+        if (!IsLockScreenMatched || isPreview)
+            return;
+
+        var primary = _displays.FirstOrDefault(d => IsPrimary(d.Key));
+        if (primary.Value?.Shown is not { } sky)
+            return;
+
+        var imagePath = GetImagePath(GetSize(primary.Key), sky);
+        if (string.Equals(imagePath, _appliedLockScreenImage, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var now = DateTimeOffset.Now;
+        if (
+            !_isLockScreenRequested
+            && now - _lockScreenSetAt < LockScreenInterval
+            && !InputDesktop.IsLocked()
+        )
+            return;
+
+        // (if it doesn't take, it's tried again once the sky changes)
+        _isLockScreenRequested = false;
+        _appliedLockScreenImage = imagePath;
+        _lockScreenSetAt = now;
+        _ = RunLockedAsync(() => SetLockScreen(imagePath));
+    }
+
+    private void SetLockScreen(string imagePath)
+    {
+        // (turned off meanwhile, or the image deleted)
+        if (!IsLockScreenMatched || !File.Exists(imagePath))
+            return;
+
+        // The user's own picture is saved before it's first replaced, so that it can be put back
+        // (anything after that is one of these skies)
+        var appliedPath = Path.Combine(_dirPath, AppliedLockScreenFileName);
+        var originalPath = Path.Combine(_dirPath, OriginalLockScreenFileName);
+        if (!File.Exists(appliedPath) && !File.Exists(originalPath))
+            LockScreenImage.TrySave(originalPath);
+
+        if (LockScreenImage.TrySet(imagePath))
+            File.WriteAllText(appliedPath, imagePath);
     }
 
     private async void Apply(
@@ -747,6 +843,8 @@ public class WallpaperService : IDisposable
                 display.ChangedAt = now;
             }
         }
+
+        UpdateLockScreen(_wasImmediate);
 
         if (accent is not null)
         {
@@ -1211,8 +1309,9 @@ public class WallpaperService : IDisposable
     }
 
     /// <summary>
-    /// Puts back the user's own wallpaper and accent color (if they were replaced) and deletes the
-    /// images, e.g. before Afterglow is uninstalled. Doesn't need Afterglow to be running.
+    /// Puts back the user's own wallpaper, lock screen and accent color (if they were replaced) and
+    /// deletes the images, e.g. before Afterglow is uninstalled. Doesn't need Afterglow to be
+    /// running.
     /// </summary>
     public static void RestoreDesktop()
     {
@@ -1229,11 +1328,54 @@ public class WallpaperService : IDisposable
 
         try
         {
+            RestoreLockScreen(dirPath);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Dynamic wallpaper: {ex}");
+        }
+
+        try
+        {
             RestoreWallpapers(dirPath);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Dynamic wallpaper: {ex}");
+        }
+    }
+
+    // Puts back the user's own lock screen picture, if one of these skies replaced it (Windows
+    // Spotlight or a slideshow comes back as the picture it showed then, as only the user can turn
+    // those back on)
+    private static void RestoreLockScreen(string dirPath)
+    {
+        var appliedPath = Path.Combine(dirPath, AppliedLockScreenFileName);
+        var originalPath = Path.Combine(dirPath, OriginalLockScreenFileName);
+
+        // (if it doesn't take, it's tried again the next time)
+        if (
+            File.Exists(appliedPath)
+            && File.Exists(originalPath)
+            && !LockScreenImage.TrySet(originalPath)
+        )
+            return;
+
+        TryDelete(appliedPath);
+        TryDelete(originalPath);
+    }
+
+    // The sky last set as the lock screen, if it's still set (see RestoreLockScreen)
+    private static string? TryReadAppliedLockScreen(string dirPath)
+    {
+        try
+        {
+            var filePath = Path.Combine(dirPath, AppliedLockScreenFileName);
+            return File.Exists(filePath) ? File.ReadAllText(filePath).Trim() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

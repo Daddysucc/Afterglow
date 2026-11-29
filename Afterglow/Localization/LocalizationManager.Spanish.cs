@@ -319,6 +319,9 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "Dibujar el fondo de pantalla",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "Reemplaza el fondo de pantalla en cada pantalla (las pantallas verticales reciben una imagen vertical). Tu propio fondo de pantalla vuelve cuando se desactiva (una presentación o Contenido destacado de Windows vuelve como su imagen actual: vuelve a activarlo en Configuración › Personalización › Fondo).",
+            [nameof(LockScreenMatchedLabel)] = "Mostrarlo también en la pantalla de bloqueo",
+            [nameof(LockScreenMatchedTooltip)] =
+                "Pone en la pantalla de bloqueo el cielo de la pantalla principal, con el tiempo incluido. Sigue al cielo cada 10 minutos más o menos, y al bloquear la pantalla. Tu propia imagen de la pantalla de bloqueo vuelve cuando se desactiva (Contenido destacado de Windows o una presentación vuelve como su imagen actual: vuelve a activarlo en Configuración › Personalización › Pantalla de bloqueo).",
             [nameof(AccentColorMatchedLabel)] = "Ajustar el color de énfasis",
             [nameof(AccentColorMatchedTooltip)] =
                 "Ajusta el color de énfasis de Windows al del cielo: azul de día, dorado al amanecer, al atardecer y por la tarde, y azul profundo de noche. Solo cambia cuando nadie puede verlo (pantalla bloqueada, pantalla apagada o protector de pantalla activo), porque Windows congela brevemente todas las aplicaciones cada vez que cambia. Tu propio color de énfasis vuelve cuando se desactiva.",

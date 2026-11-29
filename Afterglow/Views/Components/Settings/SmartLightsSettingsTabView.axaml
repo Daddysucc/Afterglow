@@ -711,6 +711,24 @@
                     />
                 </Grid>
 
+                <!--  The lock screen too (the primary display's sky)  -->
+                <Grid
+                    ColumnDefinitions="*,Auto"
+                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
+                    ToolTip.Tip="{Binding LocalizationManager.LockScreenMatchedTooltip}"
+                >
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="setting-label"
+                        Text="{Binding LocalizationManager.LockScreenMatchedLabel}"
+                    />
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding IsLockScreenMatched}"
+                    />
+                </Grid>
+
                 <Grid
                     ColumnDefinitions="*,Auto"
                     IsEnabled="{Binding IsDynamicWallpaperEnabled}"

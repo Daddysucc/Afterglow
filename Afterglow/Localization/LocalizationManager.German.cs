@@ -313,6 +313,9 @@ public partial class LocalizationManager
         [nameof(DynamicWallpaperEnabledLabel)] = "Hintergrundbild zeichnen",
         [nameof(DynamicWallpaperEnabledTooltip)] =
             "Ersetzt das Hintergrundbild auf jedem Bildschirm (Hochformat-Bildschirme erhalten ein Bild im Hochformat). Ihr eigenes Hintergrundbild kehrt zurück, wenn dies ausgeschaltet wird (eine Diashow oder Windows-Blickpunkt kehrt als ihr aktuelles Bild zurück: schalten Sie sie unter Einstellungen › Personalisierung › Hintergrund wieder ein).",
+        [nameof(LockScreenMatchedLabel)] = "Auch auf dem Sperrbildschirm zeigen",
+        [nameof(LockScreenMatchedTooltip)] =
+            "Setzt das Bild des Sperrbildschirms auf den Himmel des Hauptbildschirms, samt Wetter. Es folgt dem Himmel etwa alle 10 Minuten und beim Sperren des Bildschirms. Ihr eigenes Sperrbildschirmbild kehrt zurück, wenn dies ausgeschaltet wird (Windows-Blickpunkt oder eine Diashow kehrt als ihr aktuelles Bild zurück: schalten Sie sie unter Einstellungen › Personalisierung › Sperrbildschirm wieder ein).",
         [nameof(AccentColorMatchedLabel)] = "Akzentfarbe passend setzen",
         [nameof(AccentColorMatchedTooltip)] =
             "Setzt die Windows-Akzentfarbe auf die des Himmels: tagsüber blau, bei Sonnenauf- und -untergang sowie am Abend golden und nachts tiefblau. Sie ändert sich nur, wenn es niemand sehen kann (Bildschirm gesperrt, Bildschirm aus oder Bildschirmschoner aktiv), da Windows bei jeder Änderung kurz alle Apps einfriert. Ihre eigene Akzentfarbe kehrt zurück, wenn dies ausgeschaltet wird.",

@@ -328,6 +328,9 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "Draw the wallpaper",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "Replaces the desktop wallpaper on every display (portrait displays get a portrait image). Your own wallpaper comes back when this is turned off (a slideshow or Windows Spotlight comes back as its current picture, so turn it back on in Settings › Personalization › Background).",
+            [nameof(LockScreenMatchedLabel)] = "Show it on the lock screen too",
+            [nameof(LockScreenMatchedTooltip)] =
+                "Sets the lock screen picture to the primary display's sky, weather included. It follows the sky every 10 minutes or so, and as you lock the screen. Your own lock screen picture comes back when this is turned off (Windows Spotlight or a slideshow comes back as its current picture, so turn it back on in Settings › Personalization › Lock screen).",
             [nameof(AccentColorMatchedLabel)] = "Set the accent color to match",
             [nameof(AccentColorMatchedTooltip)] =
                 "Sets the Windows accent color to the sky's: blue by day, golden around sunrise and sunset and through the evening, and deep blue at night. It only changes while nobody can see it (the screen locked, the display off, or a screensaver running), as Windows briefly stalls every app when it changes. Your own accent color comes back when this is turned off.",

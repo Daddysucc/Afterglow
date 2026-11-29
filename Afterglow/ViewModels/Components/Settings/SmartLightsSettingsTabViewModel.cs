@@ -116,6 +116,7 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
         SettingsService.IsHueTurnedOnAtStart = defaults.IsHueTurnedOnAtStart;
         SettingsService.IsDynamicWallpaperEnabled = defaults.IsDynamicWallpaperEnabled;
         SettingsService.IsAccentColorMatched = defaults.IsAccentColorMatched;
+        SettingsService.IsLockScreenMatched = defaults.IsLockScreenMatched;
         SettingsService.IsSkyWeatherEnabled = defaults.IsSkyWeatherEnabled;
     }
 
@@ -132,6 +133,12 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
     {
         get => SettingsService.IsAccentColorMatched;
         set => SettingsService.IsAccentColorMatched = value;
+    }
+
+    public bool IsLockScreenMatched
+    {
+        get => SettingsService.IsLockScreenMatched;
+        set => SettingsService.IsLockScreenMatched = value;
     }
 
     public bool IsSkyWeatherEnabled

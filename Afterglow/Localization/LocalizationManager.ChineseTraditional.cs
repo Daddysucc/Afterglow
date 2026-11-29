@@ -296,6 +296,9 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "繪製桌布",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "取代每個螢幕上的桌面桌布（直向螢幕使用直向圖像）。關閉後會恢復你自己的桌布（投影片放映或 Windows 焦點會以其目前圖片恢復，請在「設定 › 個人化 › 背景」中重新開啟）。",
+            [nameof(LockScreenMatchedLabel)] = "同時顯示在鎖定畫面上",
+            [nameof(LockScreenMatchedTooltip)] =
+                "將鎖定畫面圖片設為主螢幕的天空（包括天氣）。大約每 10 分鐘以及鎖定畫面時跟隨天空更新。關閉後會恢復你自己的鎖定畫面圖片（Windows 焦點或投影片放映會以其目前圖片恢復，請在「設定 › 個人化 › 鎖定畫面」中重新開啟）。",
             [nameof(AccentColorMatchedLabel)] = "設定相符的輔色",
             [nameof(AccentColorMatchedTooltip)] =
                 "將 Windows 輔色設為天空的顏色：白天為藍色，日出、日落和傍晚為金色，夜間為深藍色。僅在無人能看到時變更（螢幕鎖定、顯示器關閉或螢幕保護程式執行時），因為每次變更時 Windows 都會讓所有應用程式短暫停頓。關閉後會恢復你自己的輔色。",

@@ -318,6 +318,9 @@ public partial class LocalizationManager
         [nameof(DynamicWallpaperEnabledLabel)] = "Dessiner le fond d'écran",
         [nameof(DynamicWallpaperEnabledTooltip)] =
             "Remplace le fond d'écran sur chaque écran (les écrans en portrait reçoivent une image en portrait). Votre propre fond d'écran revient quand cette option est désactivée (un diaporama ou Windows à la une revient sous forme de son image actuelle : réactivez-le dans Paramètres › Personnalisation › Arrière-plan).",
+        [nameof(LockScreenMatchedLabel)] = "L'afficher aussi sur l'écran de verrouillage",
+        [nameof(LockScreenMatchedTooltip)] =
+            "Remplace l'image de l'écran de verrouillage par le ciel de l'écran principal, météo comprise. Elle suit le ciel toutes les 10 minutes environ, et quand vous verrouillez l'écran. Votre propre image revient quand cette option est désactivée (Windows à la une ou un diaporama revient sous forme de son image actuelle : réactivez-le dans Paramètres › Personnalisation › Écran de verrouillage).",
         [nameof(AccentColorMatchedLabel)] = "Accorder la couleur d'accentuation",
         [nameof(AccentColorMatchedTooltip)] =
             "Règle la couleur d'accentuation de Windows sur celle du ciel : bleue le jour, dorée au lever et au coucher du soleil et en soirée, bleu profond la nuit. Elle ne change que lorsque personne ne peut le voir (écran verrouillé, écran éteint ou économiseur d'écran actif), car Windows fige brièvement toutes les applications à chaque changement. Votre propre couleur d'accentuation revient quand cette option est désactivée.",

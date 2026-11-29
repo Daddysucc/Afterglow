@@ -302,6 +302,9 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "绘制壁纸",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "替换每个显示器上的桌面壁纸（竖屏显示器使用竖向图像）。关闭后会恢复你自己的壁纸（幻灯片放映或 Windows 聚焦会以其当前图片恢复，请在“设置 › 个性化 › 背景”中重新打开）。",
+            [nameof(LockScreenMatchedLabel)] = "同时显示在锁屏界面上",
+            [nameof(LockScreenMatchedTooltip)] =
+                "将锁屏界面图片设为主显示器的天空（包括天气）。大约每 10 分钟以及锁定屏幕时跟随天空更新。关闭后会恢复你自己的锁屏图片（Windows 聚焦或幻灯片放映会以其当前图片恢复，请在“设置 › 个性化 › 锁屏界面”中重新打开）。",
             [nameof(AccentColorMatchedLabel)] = "设置匹配的主题色",
             [nameof(AccentColorMatchedTooltip)] =
                 "将 Windows 主题色设为天空的颜色：白天为蓝色，日出、日落和傍晚为金色，夜间为深蓝色。仅在无人能看到时更改（屏幕锁定、显示器关闭或屏幕保护程序运行时），因为每次更改时 Windows 都会让所有应用短暂卡顿。关闭后会恢复你自己的主题色。",

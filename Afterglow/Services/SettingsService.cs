@@ -253,6 +253,11 @@ public partial class SettingsService : SettingsBase
     [ObservableProperty]
     public partial bool IsAccentColorMatched { get; set; } = true;
 
+    // Along with the dynamic wallpaper, the lock screen shows the primary display's sky (off
+    // unless the user turns it on, as it replaces their own lock screen, e.g. Windows Spotlight)
+    [ObservableProperty]
+    public partial bool IsLockScreenMatched { get; set; }
+
     // Along with the dynamic wallpaper, the sky shows the weather where the user is (clouds, rain
     // or snow), from a forecast fetched every hour (the only regular use of the
     // internet, so it's off unless the user turns it on)
