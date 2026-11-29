@@ -19,19 +19,11 @@
 - **Follows the sun.** Your screens move gently through **Day**, **Evening** and **Night**, each with its own color temperature and brightness, timed to sunrise and sunset where you are (or times you choose) and to your bedtime.
 - **Every display matched.** Give each display its own warmth and brightness offset, or leave one out. Offsets scale perceptually, so panels that match during the day still match at night, and each display is recognized again when it's reconnected.
 - **Pauses when it should.** Normal colors come back on a display running a fullscreen app, while the PC is locked, while you're streaming it remotely (RDP, Sunshine and more), or while an app or window you've chosen is in front.
-- **A sky for a wallpaper.** An optional wallpaper that follows the sun through the day and the weather where you are, from clear skies to rain and snow. It can also show on the lock screen and set the Windows accent color to match.
-- **Philips Hue lights.** Rooms you choose follow the screen's warmth and brightness over your local network, and step aside whenever you change a light yourself.
+- **Everything from the tray.** See where the cycle is at a glance, and pause Afterglow, grayscale or your lights for **15 minutes**, **1 hour**, **3 hours** or **until sunrise** in one click. Global hotkeys cover the rest.
 - **Grayscale.** Take the color out of your screens on demand or on a schedule, tinted by the current warmth or neutral.
-- **Everything from the tray.** See the current stage, the next transition and the weather at a glance, and pause Afterglow, grayscale or your lights for **15 minutes**, **1 hour**, **3 hours** or **until sunrise** in one click. Global hotkeys cover the rest.
+- **Philips Hue lights.** Rooms you choose follow the screen's warmth and brightness over your local network, and step aside whenever you change a light yourself.
+- **A sky for a wallpaper.** An optional wallpaper that follows the sun through the day and the weather where you are, from clear skies to rain and snow. It can also show on the lock screen and set the Windows accent color to match.
 - **Private and light.** No telemetry, built-in updates, and a full translation in English, Ukrainian, German, French, Spanish, and Simplified and Traditional Chinese.
-
-## The sky wallpaper
-
-The wallpaper is drawn for each display as the day goes on: bright blue at midday, golden and orange around sunset, deep blue at night, and greyer, darker or paler with clouds, rain and snow.
-
-<p align="center">
-    <img src=".assets/screenshot-skies.png" width="900" alt="The sky wallpaper at different times of day and in different weather" />
-</p>
 
 ## Download
 
@@ -49,7 +41,7 @@ Use the `win-arm64` builds on ARM devices (such as Snapdragon laptops), or `win-
 
 Everything lives in the tray menu and one tabbed settings window, where any number next to a slider can also be typed in.
 
-**Tray menu**: the current stage and weather, and one-click pauses for Afterglow, grayscale and your lights.
+**Tray menu**: where the cycle is, and one-click pauses for Afterglow, grayscale and your lights.
 
 ![Tray menu](.assets/screenshot-tray.png)
 
@@ -72,6 +64,10 @@ Everything lives in the tray menu and one tabbed settings window, where any numb
 **Wallpaper & lights**: the sky wallpaper, lock screen, accent color and weather, and your Philips Hue lights.
 
 <img src=".assets/screenshot-tab-lights.png" width="648" alt="Wallpaper & lights settings" />
+
+**The sky wallpaper**: bright blue at midday, golden around sunset, deep blue at night, and greyer, darker or paler with clouds, rain and snow.
+
+<img src=".assets/screenshot-skies.png" width="680" alt="The sky wallpaper at different times of day and in different weather" />
 
 ## Philips Hue
 
