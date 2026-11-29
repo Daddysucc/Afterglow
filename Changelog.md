@@ -2,6 +2,10 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.11.3
+
+- Runs on .NET 11, the latest version of .NET.
+
 ## 3.11.2
 
 - Uninstalling puts your own lock screen picture back.
