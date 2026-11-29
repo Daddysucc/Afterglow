@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:converters="clr-namespace:Afterglow.Converters"
     xmlns:afterglow="clr-namespace:Afterglow"
+    xmlns:controls="clr-namespace:Afterglow.Views.Controls"
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
     xmlns:viewModels="clr-namespace:Afterglow.ViewModels"
@@ -25,7 +26,7 @@
         <Style Selector="Button.menu-item">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Padding" Value="10,6" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -55,6 +56,80 @@
             <Style Selector="^:pressed">
                 <Setter Property="Background" Value="{DynamicResource CardBorderBrush}" />
             </Style>
+
+            <!--  Nothing to do right now (e.g. lights while Afterglow is off)  -->
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                <Setter Property="Cursor" Value="Arrow" />
+            </Style>
+        </Style>
+
+        <Style Selector="Button.menu-item materialIcons|MaterialIcon.row-icon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!--  Icon-only button (footer)  -->
+        <Style Selector="Button.icon-button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border
+                        Padding="{TemplateBinding Padding}"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                    >
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^:pointerover, ^:focus-visible">
+                <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            </Style>
+
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="{DynamicResource CardBorderBrush}" />
+            </Style>
+
+            <Style Selector="^ materialIcons|MaterialIcon">
+                <Setter Property="Width" Value="17" />
+                <Setter Property="Height" Value="17" />
+            </Style>
+        </Style>
+
+        <!--  On/off button in the header: the app's icon, faded while off (as in the main window)  -->
+        <Style Selector="Button.power-button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="5" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border
+                        Padding="{TemplateBinding Padding}"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                    >
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^:pointerover, ^:focus-visible">
+                <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            </Style>
+
+            <Style Selector="^.off Image">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
         </Style>
 
         <!--  Small pill button (e.g. pause durations)  -->
@@ -82,424 +157,487 @@
             </Setter>
 
             <Style Selector="^:pointerover, ^:focus-visible">
-                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             </Style>
         </Style>
 
-        <Style Selector="Button.menu-item materialIcons|MaterialIcon.row-icon">
-            <Setter Property="Width" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        <!--  Row of chips at the end of a menu row (or under it, lined up with its text, when they
+             don't fit beside it)  -->
+        <Style Selector="WrapPanel.chips">
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="ItemSpacing" Value="4" />
+            <Setter Property="LineSpacing" Value="4" />
+            <Setter Property="Orientation" Value="Horizontal" />
+        </Style>
+
+        <!--  "Paused" badge at the end of a row  -->
+        <Style Selector="Border.paused-badge">
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="Background" Value="{DynamicResource AmberBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
             <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="Border.paused-badge > TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#22262A" />
+        </Style>
+
+        <!--  Paused along with something else (e.g. while Afterglow is off), rather than by the
+             user, so it's gray rather than amber  -->
+        <Style Selector="Border.paused-badge.muted">
+            <Setter Property="Background" Value="{DynamicResource CardBorderBrush}" />
+        </Style>
+
+        <Style Selector="Border.paused-badge.muted > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         </Style>
     </Window.Styles>
 
+    <!--  Sized to fit each row and its chips on one line, unless a language makes them too wide  -->
     <Border
-        Width="284"
-        Padding="6"
+        MinWidth="300"
+        MaxWidth="490"
         Background="{DynamicResource TrayMenuBrush}"
         BorderBrush="{DynamicResource CardBorderBrush}"
         BorderThickness="1"
+        ClipToBounds="True"
         CornerRadius="10"
     >
-        <StackPanel Orientation="Vertical" Spacing="1">
-            <!--  Status header  -->
-            <Grid Margin="10,8,10,8" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+        <StackPanel Orientation="Vertical">
+            <!--  Header (like the main window's): status, the next transition, and on/off  -->
+            <Grid
+                Background="{DynamicResource AppHeaderBrush}"
+                ColumnDefinitions="Auto,*,Auto"
+                ColumnSpacing="10"
+                RowDefinitions="Auto,Auto"
+            >
+                <!--  Turns Afterglow off (screen colors, grayscale and lights) or back on, like the
+                     main window's (the menu stays open, to show the change)  -->
+                <Button
+                    Grid.Row="0"
+                    Grid.RowSpan="2"
+                    Grid.Column="2"
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center"
+                    Classes="power-button"
+                    Classes.off="{Binding !Dashboard.IsEnabled}"
+                    AutomationProperties.Name="{Binding LocalizationManager.ToggleAfterglowTooltip}"
+                    Command="{Binding Dashboard.ToggleCommand}"
+                    ToolTip.Tip="{Binding LocalizationManager.ToggleAfterglowTooltip}"
+                >
+                    <Image
+                        Width="26"
+                        Height="26"
+                        RenderOptions.BitmapInterpolationMode="HighQuality"
+                        Source="/favicon.png"
+                    />
+                </Button>
                 <Ellipse
+                    Grid.Row="0"
                     Grid.Column="0"
                     Width="9"
                     Height="9"
+                    Margin="16,10,0,0"
                     VerticalAlignment="Center"
                     Fill="{Binding Dashboard.StatusIndicator, Converter={x:Static converters:StatusIndicatorKindToBrushConverter.Instance}}"
                 />
-                <StackPanel Grid.Column="1" Orientation="Vertical">
-                    <TextBlock
-                        FontSize="13"
-                        FontWeight="SemiBold"
-                        Foreground="{DynamicResource TextPrimaryBrush}"
-                        Text="{Binding Dashboard.TrayStatusText}"
-                        TextWrapping="Wrap"
-                    />
-                    <TextBlock
-                        FontSize="11"
-                        Foreground="{DynamicResource TextMutedBrush}"
-                        Text="{x:Static afterglow:Program.DisplayName}"
-                    />
-                </StackPanel>
+                <TextBlock
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    Margin="0,10,0,0"
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource TextPrimaryBrush}"
+                    Text="{Binding Dashboard.TrayStatusText}"
+                    TextWrapping="Wrap"
+                />
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Margin="0,1,0,10"
+                    FontSize="11.5"
+                    Foreground="{DynamicResource AccentTextBrush}"
+                    Text="{Binding Dashboard.NextTransitionText}"
+                    TextWrapping="Wrap"
+                />
             </Grid>
+            <Border Classes="divider" />
 
-            <Border Margin="4,2,4,4" Classes="divider" />
-
-            <!--  Open main window  -->
-            <Button
-                Classes="menu-item"
-                Click="MenuItem_OnClick"
-                Command="{Binding ShowWindowCommand}"
-            >
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon
-                        Grid.Column="0"
-                        Classes="row-icon"
-                        Kind="WindowRestore"
-                    />
-                    <TextBlock
-                        Grid.Column="1"
-                        Text="{Binding LocalizationManager.TrayOpenMenuItem}"
-                    />
-                </Grid>
-            </Button>
-
-            <!--  Pause / resume  -->
-            <Button
-                Classes="menu-item"
-                Click="MenuItem_OnClick"
-                Command="{Binding Dashboard.ToggleCommand}"
-            >
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <Panel Grid.Column="0">
-                        <materialIcons:MaterialIcon
-                            Classes="row-icon"
-                            IsVisible="{Binding Dashboard.IsEnabled}"
-                            Kind="Pause"
-                        />
-                        <materialIcons:MaterialIcon
-                            Classes="row-icon"
-                            IsVisible="{Binding !Dashboard.IsEnabled}"
-                            Kind="Play"
-                        />
-                    </Panel>
-                    <Panel Grid.Column="1">
-                        <TextBlock
-                            IsVisible="{Binding Dashboard.IsEnabled}"
-                            Text="{Binding LocalizationManager.TrayPauseMenuItem}"
-                        />
-                        <TextBlock
-                            IsVisible="{Binding !Dashboard.IsEnabled}"
-                            Text="{Binding LocalizationManager.TrayResumeMenuItem}"
-                        />
-                    </Panel>
-                    <!--  Active indicator: shown while paused  -->
-                    <Border
-                        Grid.Column="2"
-                        Padding="6,1"
-                        Background="{DynamicResource AmberBrush}"
-                        CornerRadius="8"
-                        IsVisible="{Binding !Dashboard.IsEnabled}"
+            <StackPanel Margin="6,6,6,4" Orientation="Vertical" Spacing="1">
+                <!--  Pause / resume  -->
+                <controls:InlineOrStackedPanel Spacing="8" StackedMargin="36,0,4,6">
+                    <Button
+                        Classes="menu-item"
+                        Classes.off="{Binding !Dashboard.IsEnabled}"
+                        Command="{Binding Dashboard.ToggleCommand}"
                     >
-                        <TextBlock
-                            FontSize="10"
-                            FontWeight="SemiBold"
-                            Foreground="#22262A"
-                            Text="{Binding LocalizationManager.PausedStateLabel}"
-                        />
-                    </Border>
-                </Grid>
-            </Button>
-
-            <!--  Pause for a while  -->
-            <WrapPanel
-                Margin="36,0,8,4"
-                IsVisible="{Binding Dashboard.IsEnabled}"
-                ItemSpacing="4"
-                LineSpacing="4"
-                Orientation="Horizontal"
-            >
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.DisableTemporarilyCommand}"
-                    Content="{Binding LocalizationManager.PauseFor15MinutesChip}"
-                >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.00:15:00</sys:TimeSpan>
-                    </Button.CommandParameter>
-                </Button>
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.DisableTemporarilyCommand}"
-                    Content="{Binding LocalizationManager.PauseFor1HourChip}"
-                >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.01:00:00</sys:TimeSpan>
-                    </Button.CommandParameter>
-                </Button>
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.DisableTemporarilyCommand}"
-                    Content="{Binding LocalizationManager.PauseFor3HoursChip}"
-                >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.03:00:00</sys:TimeSpan>
-                    </Button.CommandParameter>
-                </Button>
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.DisableUntilSunriseCommand}"
-                    Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
-                />
-            </WrapPanel>
-
-            <!--  Cycle preview  -->
-            <Button
-                Classes="menu-item"
-                Click="MenuItem_OnClick"
-                Command="{Binding Dashboard.TogglePreviewCommand}"
-            >
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon
-                        Grid.Column="0"
-                        Classes="row-icon"
-                        Kind="PlayCircleOutline"
-                    />
-                    <TextBlock
-                        Grid.Column="1"
-                        Text="{Binding LocalizationManager.TrayPreviewMenuItem}"
-                    />
-                    <materialIcons:MaterialIcon
-                        Grid.Column="2"
-                        Width="16"
-                        Height="16"
-                        Foreground="{DynamicResource AccentTextBrush}"
-                        IsVisible="{Binding Dashboard.IsCyclePreviewEnabled}"
-                        Kind="Check"
-                    />
-                </Grid>
-            </Button>
-
-            <!--  Grayscale (same layout as pause): toggles it, or resumes it while it's temporarily disabled  -->
-            <Button
-                Classes="menu-item"
-                Click="MenuItem_OnClick"
-                Command="{Binding Dashboard.ToggleOrResumeGrayscaleCommand}"
-            >
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon
-                        Grid.Column="0"
-                        Classes="row-icon"
-                        Kind="CircleHalfFull"
-                    />
-                    <Panel Grid.Column="1">
-                        <TextBlock
-                            IsVisible="{Binding !Dashboard.IsGrayscaleSnoozed}"
-                            Text="{Binding LocalizationManager.TrayGrayscaleMenuItem}"
-                        />
-                        <TextBlock
-                            IsVisible="{Binding Dashboard.IsGrayscaleSnoozed}"
-                            Text="{Binding LocalizationManager.TrayResumeGrayscaleMenuItem}"
-                        />
-                    </Panel>
-                    <Panel Grid.Column="2">
-                        <!--  On  -->
-                        <materialIcons:MaterialIcon
-                            Width="16"
-                            Height="16"
-                            Foreground="{DynamicResource AccentTextBrush}"
-                            IsVisible="{Binding Dashboard.IsGrayscaleEnabled}"
-                            Kind="Check"
-                        />
-                        <!--  Active indicator: shown while temporarily disabled  -->
-                        <Border
-                            Padding="6,1"
-                            Background="{DynamicResource AmberBrush}"
-                            CornerRadius="8"
-                            IsVisible="{Binding Dashboard.IsGrayscaleSnoozed}"
+                        <Button.Styles>
+                            <Style Selector="Button.menu-item">
+                                <Setter
+                                    Property="AutomationProperties.Name"
+                                    Value="{Binding LocalizationManager.TrayPauseMenuItem}"
+                                />
+                            </Style>
+                            <Style Selector="Button.menu-item.off">
+                                <Setter
+                                    Property="AutomationProperties.Name"
+                                    Value="{Binding LocalizationManager.TrayResumeMenuItem}"
+                                />
+                            </Style>
+                        </Button.Styles>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Panel Grid.Column="0">
+                                <materialIcons:MaterialIcon
+                                    Classes="row-icon"
+                                    IsVisible="{Binding Dashboard.IsEnabled}"
+                                    Kind="Pause"
+                                />
+                                <materialIcons:MaterialIcon
+                                    Classes="row-icon"
+                                    IsVisible="{Binding !Dashboard.IsEnabled}"
+                                    Kind="Play"
+                                />
+                            </Panel>
+                            <Panel Grid.Column="1">
+                                <TextBlock
+                                    IsVisible="{Binding Dashboard.IsEnabled}"
+                                    Text="{Binding LocalizationManager.TrayPauseMenuItem}"
+                                />
+                                <TextBlock
+                                    IsVisible="{Binding !Dashboard.IsEnabled}"
+                                    Text="{Binding LocalizationManager.TrayResumeMenuItem}"
+                                />
+                            </Panel>
+                            <Border
+                                Grid.Column="2"
+                                Classes="paused-badge"
+                                IsVisible="{Binding !Dashboard.IsEnabled}"
+                            >
+                                <TextBlock Text="{Binding Dashboard.PauseBadgeText}" />
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <WrapPanel Classes="chips" IsVisible="{Binding Dashboard.IsEnabled}">
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.DisableTemporarilyCommand}"
+                            Content="{Binding LocalizationManager.PauseFor15MinutesChip}"
                         >
-                            <TextBlock
-                                FontSize="10"
-                                FontWeight="SemiBold"
-                                Foreground="#22262A"
-                                Text="{Binding LocalizationManager.PausedStateLabel}"
-                            />
-                        </Border>
-                    </Panel>
-                </Grid>
-            </Button>
-
-            <!--  Disable grayscale for a while (while it's on), with the same choices as pause  -->
-            <WrapPanel
-                Margin="36,0,8,4"
-                IsVisible="{Binding Dashboard.IsGrayscaleActive}"
-                ItemSpacing="4"
-                LineSpacing="4"
-                Orientation="Horizontal"
-            >
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.SnoozeGrayscaleCommand}"
-                    Content="{Binding LocalizationManager.PauseFor15MinutesChip}"
-                >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.00:15:00</sys:TimeSpan>
-                    </Button.CommandParameter>
-                </Button>
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.SnoozeGrayscaleCommand}"
-                    Content="{Binding LocalizationManager.PauseFor1HourChip}"
-                >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.01:00:00</sys:TimeSpan>
-                    </Button.CommandParameter>
-                </Button>
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.SnoozeGrayscaleCommand}"
-                    Content="{Binding LocalizationManager.PauseFor3HoursChip}"
-                >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.03:00:00</sys:TimeSpan>
-                    </Button.CommandParameter>
-                </Button>
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.SnoozeGrayscaleUntilSunriseCommand}"
-                    Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
-                />
-            </WrapPanel>
-
-            <!--  Hue lights (while they're controlled): pauses them until resumed, or resumes them  -->
-            <Button
-                Classes="menu-item"
-                Click="MenuItem_OnClick"
-                Command="{Binding Dashboard.ToggleLightsPauseCommand}"
-                IsVisible="{Binding Dashboard.Hue.IsAvailable}"
-            >
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon
-                        Grid.Column="0"
-                        Classes="row-icon"
-                        Kind="LightbulbOutline"
-                    />
-                    <Panel Grid.Column="1">
-                        <TextBlock
-                            IsVisible="{Binding !Dashboard.Hue.IsPausedByUser}"
-                            Text="{Binding LocalizationManager.TrayPauseLightsMenuItem}"
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.00:15:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.DisableTemporarilyCommand}"
+                            Content="{Binding LocalizationManager.PauseFor1HourChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.01:00:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.DisableTemporarilyCommand}"
+                            Content="{Binding LocalizationManager.PauseFor3HoursChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.03:00:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.DisableUntilSunriseCommand}"
+                            Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
                         />
-                        <TextBlock
-                            IsVisible="{Binding Dashboard.Hue.IsPausedByUser}"
-                            Text="{Binding LocalizationManager.TrayResumeLightsMenuItem}"
-                        />
-                    </Panel>
-                    <!--  Active indicator: shown while paused  -->
-                    <Border
-                        Grid.Column="2"
-                        Padding="6,1"
-                        Background="{DynamicResource AmberBrush}"
-                        CornerRadius="8"
-                        IsVisible="{Binding Dashboard.Hue.IsPausedByUser}"
+                    </WrapPanel>
+                </controls:InlineOrStackedPanel>
+
+                <!--  Grayscale (while it's in use): toggles it, or resumes it while it's temporarily
+                     disabled  -->
+                <controls:InlineOrStackedPanel
+                    Spacing="8"
+                    IsVisible="{Binding Dashboard.IsGrayscaleShownInTray}"
+                    StackedMargin="36,0,4,6"
+                >
+                    <Button
+                        Classes="menu-item"
+                        Classes.snoozed="{Binding Dashboard.IsGrayscaleSnoozed}"
+                        Command="{Binding Dashboard.ToggleOrResumeGrayscaleCommand}"
                     >
-                        <TextBlock
-                            FontSize="10"
-                            FontWeight="SemiBold"
-                            Foreground="#22262A"
-                            Text="{Binding LocalizationManager.PausedStateLabel}"
+                        <Button.Styles>
+                            <Style Selector="Button.menu-item">
+                                <Setter
+                                    Property="AutomationProperties.Name"
+                                    Value="{Binding LocalizationManager.TrayGrayscaleMenuItem}"
+                                />
+                            </Style>
+                            <Style Selector="Button.menu-item.snoozed">
+                                <Setter
+                                    Property="AutomationProperties.Name"
+                                    Value="{Binding LocalizationManager.TrayResumeGrayscaleMenuItem}"
+                                />
+                            </Style>
+                        </Button.Styles>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <materialIcons:MaterialIcon
+                                Grid.Column="0"
+                                Classes="row-icon"
+                                Kind="CircleHalfFull"
+                            />
+                            <Panel Grid.Column="1">
+                                <TextBlock
+                                    IsVisible="{Binding !Dashboard.IsGrayscaleSnoozed}"
+                                    Text="{Binding LocalizationManager.TrayGrayscaleMenuItem}"
+                                />
+                                <TextBlock
+                                    IsVisible="{Binding Dashboard.IsGrayscaleSnoozed}"
+                                    Text="{Binding LocalizationManager.TrayResumeGrayscaleMenuItem}"
+                                />
+                            </Panel>
+                            <Panel Grid.Column="2">
+                                <materialIcons:MaterialIcon
+                                    Width="16"
+                                    Height="16"
+                                    Foreground="{DynamicResource AccentTextBrush}"
+                                    IsVisible="{Binding Dashboard.IsGrayscaleActive}"
+                                    Kind="Check"
+                                />
+                                <!--  Temporarily disabled by the user  -->
+                                <Border
+                                    Classes="paused-badge"
+                                    IsVisible="{Binding Dashboard.IsGrayscaleSnoozed}"
+                                >
+                                    <TextBlock Text="{Binding Dashboard.GrayscaleBadgeText}" />
+                                </Border>
+                                <!--  On, but held off while Afterglow (or the screen) is paused  -->
+                                <Border
+                                    Classes="paused-badge muted"
+                                    IsVisible="{Binding Dashboard.IsGrayscaleWaiting}"
+                                >
+                                    <TextBlock Text="{Binding LocalizationManager.PausedStateLabel}" />
+                                </Border>
+                            </Panel>
+                        </Grid>
+                    </Button>
+                    <WrapPanel Classes="chips" IsVisible="{Binding Dashboard.IsGrayscaleActive}">
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.SnoozeGrayscaleCommand}"
+                            Content="{Binding LocalizationManager.PauseFor15MinutesChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.00:15:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.SnoozeGrayscaleCommand}"
+                            Content="{Binding LocalizationManager.PauseFor1HourChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.01:00:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.SnoozeGrayscaleCommand}"
+                            Content="{Binding LocalizationManager.PauseFor3HoursChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.03:00:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.SnoozeGrayscaleUntilSunriseCommand}"
+                            Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
                         />
-                    </Border>
-                </Grid>
-            </Button>
+                    </WrapPanel>
+                </controls:InlineOrStackedPanel>
 
-            <!--  Pause the lights for a while, with the same choices as pause  -->
-            <WrapPanel
-                Margin="36,0,8,4"
-                IsVisible="{Binding Dashboard.Hue.CanPause}"
-                ItemSpacing="4"
-                LineSpacing="4"
-                Orientation="Horizontal"
-            >
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.PauseLightsCommand}"
-                    Content="{Binding LocalizationManager.PauseFor15MinutesChip}"
+                <!--  Hue lights (while they're controlled): pauses them until resumed, or resumes them.
+                     While they can't follow anyway (Afterglow is off, or the bridge needs seeing
+                     to), it says so instead.  -->
+                <controls:InlineOrStackedPanel
+                    Spacing="8"
+                    IsVisible="{Binding Dashboard.Hue.IsAvailable}"
+                    StackedMargin="36,0,4,6"
                 >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.00:15:00</sys:TimeSpan>
-                    </Button.CommandParameter>
+                    <Button
+                        Classes="menu-item"
+                        Classes.paused="{Binding Dashboard.Hue.IsPausedByUser}"
+                        Command="{Binding Dashboard.ToggleLightsPauseCommand}"
+                        IsEnabled="{Binding Dashboard.LightsStatusText, Converter={x:Static ObjectConverters.IsNull}}"
+                        ToolTip.ShowOnDisabled="True"
+                        ToolTip.Tip="{Binding Dashboard.LightsStatusText}"
+                    >
+                        <Button.Styles>
+                            <Style Selector="Button.menu-item">
+                                <Setter
+                                    Property="AutomationProperties.Name"
+                                    Value="{Binding LocalizationManager.TrayPauseLightsMenuItem}"
+                                />
+                            </Style>
+                            <Style Selector="Button.menu-item.paused">
+                                <Setter
+                                    Property="AutomationProperties.Name"
+                                    Value="{Binding LocalizationManager.TrayResumeLightsMenuItem}"
+                                />
+                            </Style>
+                        </Button.Styles>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <materialIcons:MaterialIcon
+                                Grid.Column="0"
+                                Classes="row-icon"
+                                Kind="LightbulbOutline"
+                            />
+                            <Panel Grid.Column="1">
+                                <TextBlock
+                                    IsVisible="{Binding !Dashboard.Hue.IsPausedByUser}"
+                                    Text="{Binding LocalizationManager.TrayPauseLightsMenuItem}"
+                                />
+                                <TextBlock
+                                    IsVisible="{Binding Dashboard.Hue.IsPausedByUser}"
+                                    Text="{Binding LocalizationManager.TrayResumeLightsMenuItem}"
+                                />
+                            </Panel>
+                            <Panel Grid.Column="2">
+                                <!--  Paused by the user (unless the bridge needs seeing to, which
+                                     the alert says instead)  -->
+                                <Border Classes="paused-badge">
+                                    <Border.IsVisible>
+                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="Dashboard.Hue.IsPausedByUser" />
+                                            <Binding Path="!Dashboard.Hue.NeedsAttention" />
+                                        </MultiBinding>
+                                    </Border.IsVisible>
+                                    <TextBlock Text="{Binding Dashboard.LightsBadgeText}" />
+                                </Border>
+                                <!--  Paused along with Afterglow (or the screen)  -->
+                                <Border
+                                    Classes="paused-badge muted"
+                                    IsVisible="{Binding Dashboard.Hue.IsWaitingForScreen}"
+                                >
+                                    <TextBlock Text="{Binding LocalizationManager.PausedStateLabel}" />
+                                </Border>
+                                <!--  Kept from following (the tooltip says why)  -->
+                                <materialIcons:MaterialIcon
+                                    Width="16"
+                                    Height="16"
+                                    Foreground="{DynamicResource AmberBrush}"
+                                    IsVisible="{Binding Dashboard.Hue.NeedsAttention}"
+                                    Kind="AlertCircleOutline"
+                                />
+                            </Panel>
+                        </Grid>
+                    </Button>
+                    <WrapPanel Classes="chips" IsVisible="{Binding Dashboard.Hue.CanPause}">
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.PauseLightsCommand}"
+                            Content="{Binding LocalizationManager.PauseFor15MinutesChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.00:15:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.PauseLightsCommand}"
+                            Content="{Binding LocalizationManager.PauseFor1HourChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.01:00:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.PauseLightsCommand}"
+                            Content="{Binding LocalizationManager.PauseFor3HoursChip}"
+                        >
+                            <Button.CommandParameter>
+                                <sys:TimeSpan>0.03:00:00</sys:TimeSpan>
+                            </Button.CommandParameter>
+                        </Button>
+                        <Button
+                            Classes="chip"
+                            Command="{Binding Dashboard.PauseLightsUntilSunriseCommand}"
+                            Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
+                        />
+                    </WrapPanel>
+                </controls:InlineOrStackedPanel>
+
+                <!--  Turn on the lights in the chosen rooms that are off (while they're followed, and some are off)  -->
+                <Button
+                    Classes="menu-item"
+                    AutomationProperties.Name="{Binding Dashboard.TurnOnLightsText}"
+                    Command="{Binding Dashboard.TurnOnLightsCommand}"
+                    IsVisible="{Binding Dashboard.Hue.CanTurnOnLights}"
+                >
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <materialIcons:MaterialIcon
+                            Grid.Column="0"
+                            Classes="row-icon"
+                            Kind="LightbulbOn"
+                        />
+                        <TextBlock Grid.Column="1" Text="{Binding Dashboard.TurnOnLightsText}" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+
+            <!--  Footer: open the app, settings, and exit Afterglow  -->
+            <Border Classes="divider" />
+            <Grid Margin="6,4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                <Button
+                    Grid.Column="0"
+                    Classes="menu-item"
+                    AutomationProperties.Name="{Binding LocalizationManager.TrayOpenMenuItem}"
+                    Click="MenuItem_OnClick"
+                    Command="{Binding ShowWindowCommand}"
+                >
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <materialIcons:MaterialIcon
+                            Grid.Column="0"
+                            Classes="row-icon"
+                            Kind="WindowRestore"
+                        />
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding LocalizationManager.TrayOpenMenuItem}"
+                        />
+                    </Grid>
                 </Button>
                 <Button
-                    Classes="chip"
+                    Grid.Column="1"
+                    Classes="icon-button"
+                    AutomationProperties.Name="{Binding LocalizationManager.TraySettingsMenuItem}"
                     Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.PauseLightsCommand}"
-                    Content="{Binding LocalizationManager.PauseFor1HourChip}"
+                    Command="{Binding ShowWindowWithSettingsCommand}"
+                    ToolTip.Tip="{Binding LocalizationManager.TraySettingsMenuItem}"
                 >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.01:00:00</sys:TimeSpan>
-                    </Button.CommandParameter>
+                    <materialIcons:MaterialIcon Kind="CogOutline" />
                 </Button>
                 <Button
-                    Classes="chip"
+                    Grid.Column="2"
+                    Classes="icon-button"
+                    Padding="10,8"
+                    AutomationProperties.Name="{Binding LocalizationManager.TrayExitMenuItem}"
                     Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.PauseLightsCommand}"
-                    Content="{Binding LocalizationManager.PauseFor3HoursChip}"
+                    Command="{Binding ExitCommand}"
                 >
-                    <Button.CommandParameter>
-                        <sys:TimeSpan>0.03:00:00</sys:TimeSpan>
-                    </Button.CommandParameter>
-                </Button>
-                <Button
-                    Classes="chip"
-                    Click="MenuItem_OnClick"
-                    Command="{Binding Dashboard.PauseLightsUntilSunriseCommand}"
-                    Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
-                />
-            </WrapPanel>
-
-            <!--  Turn on the lights in the chosen rooms that are off (while they're followed, and some are off)  -->
-            <Button
-                Classes="menu-item"
-                Click="MenuItem_OnClick"
-                Command="{Binding Dashboard.TurnOnLightsCommand}"
-                IsVisible="{Binding Dashboard.Hue.CanTurnOnLights}"
-            >
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon
-                        Grid.Column="0"
-                        Classes="row-icon"
-                        Kind="LightbulbOn"
-                    />
-                    <TextBlock Grid.Column="1" Text="{Binding Dashboard.TurnOnLightsText}" />
-                </Grid>
-            </Button>
-
-            <!--  Settings  -->
-            <Button
-                Classes="menu-item"
-                Click="MenuItem_OnClick"
-                Command="{Binding ShowWindowWithSettingsCommand}"
-            >
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon
-                        Grid.Column="0"
-                        Classes="row-icon"
-                        Kind="CogOutline"
-                    />
                     <TextBlock
-                        Grid.Column="1"
-                        Text="{Binding LocalizationManager.TraySettingsMenuItem}"
-                    />
-                </Grid>
-            </Button>
-
-            <Border Margin="4,4,4,4" Classes="divider" />
-
-            <!--  Exit  -->
-            <Button Classes="menu-item" Click="MenuItem_OnClick" Command="{Binding ExitCommand}">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon Grid.Column="0" Classes="row-icon" Kind="Power" />
-                    <TextBlock
-                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontSize="12"
                         Text="{Binding LocalizationManager.TrayExitMenuItem}"
                     />
-                </Grid>
-            </Button>
+                </Button>
+            </Grid>
         </StackPanel>
     </Border>
 </Window>

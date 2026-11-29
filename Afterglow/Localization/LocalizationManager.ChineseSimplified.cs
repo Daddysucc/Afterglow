@@ -106,7 +106,7 @@ public partial class LocalizationManager
 
             // Tray icon context menu (托盘图标上下文菜单)
             [nameof(TraySettingsMenuItem)] = "设置",
-            [nameof(TrayDisableUntilSunriseMenuItem)] = "直到日出",
+            [nameof(TrayDisableUntilSunriseMenuItem)] = "日出",
             [nameof(TrayExitMenuItem)] = "退出",
             [nameof(TrayTooltipDisabled)] = "已禁用",
 

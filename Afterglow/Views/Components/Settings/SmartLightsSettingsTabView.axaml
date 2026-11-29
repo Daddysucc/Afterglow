@@ -60,6 +60,7 @@
                             Theme="{DynamicResource CompactTextBox}"
                         />
                         <Button
+                            AutomationProperties.Name="{Binding HueConnectButtonTooltip}"
                             Grid.Column="2"
                             MinWidth="92"
                             Padding="10,4"
@@ -92,6 +93,7 @@
                         TextWrapping="Wrap"
                     />
                     <Button
+                        AutomationProperties.Name="{Binding LocalizationManager.HueShowLightsTooltip}"
                         Margin="-6,-4"
                         Padding="6,4"
                         HorizontalAlignment="Left"
@@ -760,6 +762,7 @@
                 <!--  Stepping through the day, to try it out  -->
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button
+                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
                         Padding="10,6"
                         Command="{Binding Dashboard.StepThroughDayCommand}"
                         Theme="{DynamicResource MaterialOutlineButton}"
@@ -779,6 +782,7 @@
                         </StackPanel>
                     </Button>
                     <Button
+                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStopButton}"
                         Padding="10,6"
                         Command="{Binding Dashboard.StopSteppingThroughDayCommand}"
                         IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
@@ -809,6 +813,7 @@
             Spacing="4"
         >
             <Button
+                AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
                 Padding="10,6"
                 Command="{Binding ResetTabCommand}"
                 Foreground="{DynamicResource TextMutedBrush}"
@@ -825,6 +830,7 @@
                 </StackPanel>
             </Button>
             <Button
+                AutomationProperties.Name="{Binding LocalizationManager.HueForgetBridgeTooltip}"
                 Padding="10,6"
                 Command="{Binding ForgetHueBridgeCommand}"
                 Foreground="{DynamicResource TextMutedBrush}"

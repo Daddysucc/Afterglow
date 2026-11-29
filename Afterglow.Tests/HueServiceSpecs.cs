@@ -885,6 +885,42 @@ public class HueServiceSpecs : IDisposable
     }
 
     [Fact]
+    public async Task I_keep_my_hue_lights_paused_while_i_turn_afterglow_off_and_on()
+    {
+        // Arrange
+        var settings = CreateSettings();
+        var (service, bridge) = CreateService(settings);
+        using var _ = service;
+        await service.PollAsync();
+        service.Pause(TimeSpan.FromHours(1));
+        await WaitForAsync(() => bridge.Lights["lamp"].Mirek == 200);
+
+        // Act
+        service.SetCycleEnabled(false);
+
+        // Assert: still paused by me (with the same time left), rather than just along with
+        // Afterglow
+        service.Status.Should().Be(HueStatus.PausedByUser);
+        service.PausedUntil.Should().Be(_now + TimeSpan.FromHours(1));
+        service.IsWaitingForScreen.Should().BeFalse();
+        service.CanPause.Should().BeFalse();
+
+        // Resumed while Afterglow is off, they wait for it (and can't be paused meanwhile)
+        service.Resume();
+        service.Status.Should().Be(HueStatus.Paused);
+        service.IsWaitingForScreen.Should().BeTrue();
+        service.IsPausedByUser.Should().BeFalse();
+        service.CanPause.Should().BeFalse();
+
+        // ...and follow again once it's back on
+        service.SetCycleEnabled(true);
+        await service.PollAsync();
+        service.IsWaitingForScreen.Should().BeFalse();
+        service.CanPause.Should().BeTrue();
+        bridge.Lights["lamp"].Mirek.Should().Be(387);
+    }
+
+    [Fact]
     public void I_only_get_hue_lights_offered_for_pausing_while_hue_control_is_on_and_connected()
     {
         // Act & assert

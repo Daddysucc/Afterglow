@@ -518,6 +518,7 @@
 
                         <!--  Identify  -->
                         <Button
+                            AutomationProperties.Name="{Binding LocalizationManager.IdentifyTooltip}"
                             Padding="10,4"
                             VerticalAlignment="Center"
                             Click="IdentifyButton_OnClick"
@@ -734,6 +735,7 @@
 
                                         <!--  Reset offsets (only shown when there's something to reset)  -->
                                         <Button
+                                            AutomationProperties.Name="{Binding LocalizationManager.ResetOffsetsTooltip}"
                                             Grid.Column="2"
                                             Width="28"
                                             Height="28"
@@ -791,6 +793,7 @@
                                         ToolTip.Tip="{Binding DevicePath}"
                                     />
                                     <Button
+                                        AutomationProperties.Name="{Binding $parent[UserControl].((settings:CycleSettingsTabViewModel)DataContext).LocalizationManager.ForgetDisplayTooltip}"
                                         Grid.Column="2"
                                         Padding="10,3"
                                         Command="{Binding ForgetCommand}"
@@ -813,6 +816,7 @@
 
         <!--  Reset this tab's settings (at the very end, so that it isn't clicked by accident)  -->
         <Button
+            AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
             Margin="0,4,0,0"
             Padding="10,6"
             HorizontalAlignment="Left"

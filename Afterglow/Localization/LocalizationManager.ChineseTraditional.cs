@@ -100,7 +100,7 @@ public partial class LocalizationManager
                 "當選定的應用程式或視窗標題之一位於前景時暫停 Afterglow",
             // Tray icon context menu
             [nameof(TraySettingsMenuItem)] = "設定",
-            [nameof(TrayDisableUntilSunriseMenuItem)] = "直到日出",
+            [nameof(TrayDisableUntilSunriseMenuItem)] = "日出",
             [nameof(TrayExitMenuItem)] = "結束",
             [nameof(TrayTooltipDisabled)] = "已停用",
             // Dialog messages

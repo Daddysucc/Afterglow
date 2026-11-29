@@ -162,6 +162,7 @@
 
                         <!--  Refresh the running applications  -->
                         <Button
+                            AutomationProperties.Name="{Binding LocalizationManager.RefreshAppsTooltip}"
                             Grid.Column="1"
                             Padding="4"
                             VerticalAlignment="Center"
@@ -259,6 +260,7 @@
                                 </TextBox.KeyBindings>
                             </TextBox>
                             <Button
+                                AutomationProperties.Name="{Binding LocalizationManager.AddButton}"
                                 Grid.Column="1"
                                 Padding="10,4"
                                 VerticalAlignment="Center"
@@ -296,6 +298,7 @@
                                                 Text="{Binding}"
                                             />
                                             <Button
+                                                AutomationProperties.Name="{Binding $parent[UserControl].((settings:RulesSettingsTabViewModel)DataContext).LocalizationManager.RemoveWindowTitleTooltip}"
                                                 Padding="4"
                                                 Command="{Binding $parent[UserControl].((settings:RulesSettingsTabViewModel)DataContext).RemoveWindowTitleCommand}"
                                                 CommandParameter="{Binding}"
@@ -337,6 +340,7 @@
 
         <!--  Reset this tab's settings (at the very end, so that it isn't clicked by accident)  -->
         <Button
+            AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
             Margin="0,4,0,0"
             Padding="10,6"
             HorizontalAlignment="Left"

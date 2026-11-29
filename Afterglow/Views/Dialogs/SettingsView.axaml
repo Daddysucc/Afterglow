@@ -82,6 +82,7 @@
                         Command="{Binding BackCommand}"
                         Foreground="{DynamicResource TextPrimaryBrush}"
                         Theme="{DynamicResource MaterialFlatButton}"
+                        AutomationProperties.Name="{Binding LocalizationManager.BackTooltip}"
                         ToolTip.Tip="{Binding LocalizationManager.BackTooltip}"
                     >
                         <materialIcons:MaterialIcon Width="22" Height="22" Kind="ArrowLeft" />
@@ -94,6 +95,7 @@
                         Command="{Binding OpenProjectPageCommand}"
                         Foreground="{DynamicResource TextMutedBrush}"
                         Theme="{DynamicResource MaterialFlatButton}"
+                        AutomationProperties.Name="{Binding LocalizationManager.ProjectPageTooltip}"
                         ToolTip.Tip="{Binding LocalizationManager.ProjectPageTooltip}"
                     >
                         <materialIcons:MaterialIcon Width="28" Height="28" Kind="Github" />
@@ -131,6 +133,7 @@
                                         Classes.active="{Binding IsActive}"
                                         Command="{Binding $parent[UserControl].((dialogs:SettingsViewModel)DataContext).ActivateTabCommand}"
                                         CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding DisplayName}"
                                         ToolTip.Tip="{Binding DisplayName}"
                                     >
                                         <StackPanel Orientation="Horizontal" Spacing="5">
@@ -173,6 +176,7 @@
                                         Classes.active="{Binding IsActive}"
                                         Command="{Binding $parent[UserControl].((dialogs:SettingsViewModel)DataContext).ActivateTabCommand}"
                                         CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding DisplayName}"
                                         ToolTip.Tip="{Binding DisplayName}"
                                     >
                                         <StackPanel Orientation="Horizontal" Spacing="5">
@@ -217,6 +221,7 @@
                                         Classes.active="{Binding IsActive}"
                                         Command="{Binding $parent[UserControl].((dialogs:SettingsViewModel)DataContext).ActivateTabCommand}"
                                         CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding DisplayName}"
                                         ToolTip.Tip="{Binding DisplayName}"
                                     >
                                         <StackPanel Orientation="Horizontal" Spacing="5">
@@ -255,6 +260,7 @@
                         Background="Transparent"
                         IsChecked="{Binding Dashboard.IsEnabled}"
                         Theme="{DynamicResource MaterialIconToggleButton}"
+                        AutomationProperties.Name="{Binding LocalizationManager.ToggleAfterglowTooltip}"
                         ToolTip.Tip="{Binding LocalizationManager.ToggleAfterglowTooltip}"
                     >
                         <ToggleButton.Content>
@@ -275,6 +281,7 @@
                         Click="HideButton_OnClick"
                         Foreground="{DynamicResource TextPrimaryBrush}"
                         Theme="{DynamicResource MaterialFlatButton}"
+                        AutomationProperties.Name="{Binding LocalizationManager.HideToTrayTooltip}"
                         ToolTip.Tip="{Binding LocalizationManager.HideToTrayTooltip}"
                     >
                         <materialIcons:MaterialIcon Width="22" Height="22" Kind="WindowMinimize" />
@@ -283,13 +290,18 @@
             </Grid>
         </Border>
 
-        <!--  Active tab  -->
+        <!--  Active tab (each one starts at its top, see the code-behind)  -->
         <ScrollViewer
+            x:Name="TabScrollViewer"
             Grid.Row="1"
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto"
         >
-            <ContentControl Margin="16,14,16,16" Content="{Binding ActiveTab}" />
+            <ContentControl
+                x:Name="TabContentControl"
+                Margin="16,14,16,16"
+                Content="{Binding ActiveTab}"
+            />
         </ScrollViewer>
     </Grid>
 </UserControl>

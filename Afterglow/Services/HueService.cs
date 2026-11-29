@@ -196,7 +196,22 @@ public partial class HueService : ObservableObject, IDisposable
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWaitingForScreen))]
+    [NotifyPropertyChangedFor(nameof(NeedsAttention))]
+    [NotifyPropertyChangedFor(nameof(CanPause))]
     public partial HueStatus Status { get; private set; }
+
+    // Whether lights aren't followed because Afterglow is off, or the screen is paused on its own
+    // (they follow again by themselves once it's back on)
+    public bool IsWaitingForScreen => Status is HueStatus.Paused or HueStatus.PausedWithScreen;
+
+    // Whether something keeps lights from following that needs seeing to in the settings
+    public bool NeedsAttention =>
+        Status
+            is HueStatus.NoRooms
+                or HueStatus.Unreachable
+                or HueStatus.Unauthorized
+                or HueStatus.CertificateChanged;
 
     // How many lights are following the cycle right now
     [ObservableProperty]
@@ -284,8 +299,10 @@ public partial class HueService : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanPause))]
     public partial bool IsAvailable { get; private set; }
 
-    // Whether lights can be paused for a while (they're available, and not paused already)
-    public bool CanPause => IsAvailable && !IsPausedByUser;
+    // Whether lights can be paused for a while (they're available and following, rather than
+    // paused already, waiting for the screen, or kept from following)
+    public bool CanPause =>
+        IsAvailable && !IsPausedByUser && !IsWaitingForScreen && !NeedsAttention;
 
     // Whether lights are being followed right now (so that ones that are off can be turned on)
     [ObservableProperty]

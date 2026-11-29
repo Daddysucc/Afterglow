@@ -105,7 +105,7 @@ public partial class LocalizationManager
         [nameof(PauseForWhitelistedTooltip)] =
             "Afterglow pausieren, wenn eine der ausgewählten Anwendungen oder Fenstertitel im Vordergrund ist",
         [nameof(TraySettingsMenuItem)] = "Einstellungen",
-        [nameof(TrayDisableUntilSunriseMenuItem)] = "Bis Sonnenaufgang",
+        [nameof(TrayDisableUntilSunriseMenuItem)] = "Sonnenaufgang",
         [nameof(TrayExitMenuItem)] = "Beenden",
         [nameof(TrayTooltipDisabled)] = "Deaktiviert",
         [nameof(CloseButton)] = "SCHLIESSEN",
@@ -115,7 +115,7 @@ public partial class LocalizationManager
 
             Wenn Sie zu einem stabilen Release wechseln möchten, können Sie ihn auf der Release-Seite herunterladen.
             """,
-        [nameof(SeeReleasesButton)] = "RELEASES ANZEIGEN",
+        [nameof(SeeReleasesButton)] = "RELEASES",
         [nameof(LimitedGammaRangeTitle)] = "Begrenzter Gamma-Bereich",
         [nameof(LimitedGammaRangeMessage)] = """
             {0} hat festgestellt, dass erweiterte Gamma-Bereichssteuerungen auf diesem System nicht aktiviert sind.

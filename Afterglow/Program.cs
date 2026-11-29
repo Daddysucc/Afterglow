@@ -113,7 +113,12 @@ public static class Program
                     // when the application is idle, which would otherwise wake up dwm.exe
                     // continuously even when monitors are powered off.
                     CompositionMode = [Win32CompositionMode.RedirectionSurface],
-                    RenderingMode = [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software],
+                    // Drawn by the CPU rather than the GPU: a GPU device is set up at startup and
+                    // kept for as long as the app runs (even while it's only in the tray), and its
+                    // driver wakes up constantly. Without it, the app wakes up about half as often
+                    // and uses about 50 MB less memory in the tray (100 MB less with the window
+                    // open), for about 15% more CPU only while the 24-hour preview animates.
+                    RenderingMode = [Win32RenderingMode.Software],
                 }
             )
             .LogToTrace();

@@ -193,7 +193,7 @@ public partial class LocalizationManager
                 "Pause Afterglow when one of the selected applications or window titles is in the foreground",
             // Tray icon context menu
             [nameof(TraySettingsMenuItem)] = "Settings",
-            [nameof(TrayDisableUntilSunriseMenuItem)] = "Until sunrise",
+            [nameof(TrayDisableUntilSunriseMenuItem)] = "Sunrise",
             [nameof(TrayExitMenuItem)] = "Exit",
             [nameof(TrayTooltipDisabled)] = "Disabled",
             // Dialog messages
@@ -229,10 +229,10 @@ public partial class LocalizationManager
             // Settings page
             [nameof(BackTooltip)] = "Back to the dashboard (changes are saved)",
             [nameof(ProjectPageTooltip)] = "Afterglow on GitHub",
-            [nameof(CycleTabName)] = "Cycle & Colors",
-            [nameof(ScheduleTabName)] = "Schedule & Location",
+            [nameof(CycleTabName)] = "Cycle & colors",
+            [nameof(ScheduleTabName)] = "Schedule & location",
             [nameof(RulesTabName)] = "Pausing",
-            [nameof(ControlsTabName)] = "App & Controls",
+            [nameof(ControlsTabName)] = "App & controls",
             // Cycle & colors
             [nameof(DayCardSubtitle)] = "Sunrise to sunset",
             [nameof(EveningCardSubtitle)] = "Sunset to bedtime",
@@ -244,16 +244,16 @@ public partial class LocalizationManager
             [nameof(DurationLabel)] = "Duration",
             [nameof(TransitionOffsetShortLabel)] = "Offset",
             // Schedule & location
-            [nameof(LocationCardTitle)] = "Location & Coordinates",
+            [nameof(LocationCardTitle)] = "Location & coordinates",
             [nameof(LocationCardSubtitle)] =
                 "Used to calculate sunrise and sunset. Search for a place, enter coordinates, or detect it automatically.",
             [nameof(LocationInUseText)] = "Using {0}, {1}",
-            [nameof(SolarScheduleCardTitle)] = "Solar Schedule",
+            [nameof(SolarScheduleCardTitle)] = "Solar schedule",
             [nameof(SolarScheduleCardSubtitle)] =
                 "Calculate sunrise and sunset from your location, or set them manually.",
             [nameof(OffLabel)] = "Off",
             // Rules & whitelist
-            [nameof(AutoPauseCardTitle)] = "Smart Auto-Pause",
+            [nameof(AutoPauseCardTitle)] = "Smart auto-pause",
             [nameof(AutoPauseCardSubtitle)] =
                 "Temporarily restore normal colors in these situations.",
             [nameof(PauseWhenScreenLockedLabel)] = "Pause when the screen is locked",
@@ -423,7 +423,7 @@ public partial class LocalizationManager
                 "When a light is changed outside of Afterglow (in the Hue app, with a switch, a scene, or a voice assistant), it's left alone; this is how long, counted from when it was last changed. \"Follow again\" in the list of lights follows it again right away.",
             [nameof(HueReclaimNeverOption)] = "Leave alone until turned off and on",
             [nameof(HueLightLeftAloneUntilText)] = "Changed elsewhere, followed again at {0}",
-            [nameof(SmartLightsTabName)] = "Lights & Wallpaper",
+            [nameof(SmartLightsTabName)] = "Lights & wallpaper",
             [nameof(HueReclaimAfterOption)] = "Follow again after a set time",
             [nameof(HueReclaimAfterLabel)] = "After",
             [nameof(MinutesValueText)] = "{0} min",
@@ -473,7 +473,7 @@ public partial class LocalizationManager
             [nameof(StreamingPortsLabel)] = "Streaming TCP ports",
             [nameof(StreamingPortsTooltip)] =
                 "Remote Desktop is detected automatically, on any port. Sunshine and other streaming apps are detected by an active connection on one of these local TCP ports, separated by commas (e.g. 48010 for Sunshine, or 48010, 27036 to also include Steam Remote Play).",
-            [nameof(DisplaysCardTitle)] = "Connected Displays",
+            [nameof(DisplaysCardTitle)] = "Connected displays",
             [nameof(DisplaysCardSubtitle)] =
                 "Exclude displays or fine-tune their warmth individually. Displays are recognized again when reconnected.",
             [nameof(IdentifyButton)] = "IDENTIFY",
@@ -506,7 +506,7 @@ public partial class LocalizationManager
             [nameof(ForgetButton)] = "FORGET",
             [nameof(ForgetDisplayTooltip)] = "Remove the saved preferences for this display",
             // Controls & app
-            [nameof(HotkeysCardTitle)] = "Global Hotkeys",
+            [nameof(HotkeysCardTitle)] = "Global hotkeys",
             [nameof(HotkeysCardSubtitle)] =
                 "Click a field and press a key combination to assign it.",
             [nameof(AppCardTitle)] = "App",

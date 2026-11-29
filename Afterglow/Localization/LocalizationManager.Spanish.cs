@@ -103,7 +103,7 @@ public partial class LocalizationManager
             [nameof(PauseForWhitelistedTooltip)] =
                 "Pausar Afterglow cuando una de las aplicaciones o títulos de ventana seleccionados esté en primer plano",
             [nameof(TraySettingsMenuItem)] = "Ajustes",
-            [nameof(TrayDisableUntilSunriseMenuItem)] = "Hasta el amanecer",
+            [nameof(TrayDisableUntilSunriseMenuItem)] = "Amanecer",
             [nameof(TrayExitMenuItem)] = "Salir",
             [nameof(TrayTooltipDisabled)] = "Desactivado",
             [nameof(CloseButton)] = "CERRAR",

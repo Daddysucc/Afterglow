@@ -103,7 +103,7 @@ public partial class LocalizationManager
             [nameof(PauseForWhitelistedTooltip)] =
                 "Призупиняти Afterglow, коли одна з вибраних програм або заголовків вікон на передньому плані",
             [nameof(TraySettingsMenuItem)] = "Налаштування",
-            [nameof(TrayDisableUntilSunriseMenuItem)] = "До сходу сонця",
+            [nameof(TrayDisableUntilSunriseMenuItem)] = "Схід сонця",
             [nameof(TrayExitMenuItem)] = "Вийти",
             [nameof(TrayTooltipDisabled)] = "Вимкнено",
             [nameof(CloseButton)] = "ЗАКРИТИ",
@@ -113,7 +113,7 @@ public partial class LocalizationManager
 
                 Якщо ви хочете перейти на стабільний реліз, завантажте його зі сторінки релізів.
                 """,
-            [nameof(SeeReleasesButton)] = "ПЕРЕГЛЯНУТИ РЕЛІЗИ",
+            [nameof(SeeReleasesButton)] = "РЕЛІЗИ",
             [nameof(LimitedGammaRangeTitle)] = "Обмежений діапазон гами",
             [nameof(LimitedGammaRangeMessage)] = """
                 {0} виявив, що розширені засоби керування діапазоном гами не увімкнені в цій системі.

@@ -8,7 +8,18 @@ namespace Afterglow.Views.Dialogs;
 
 public partial class SettingsView : UserControl<SettingsViewModel>
 {
-    public SettingsView() => InitializeComponent();
+    public SettingsView()
+    {
+        InitializeComponent();
+
+        // The tabs share one scroll area, so another tab would otherwise open as far down as the
+        // last one was scrolled (with its top out of sight)
+        TabContentControl.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == ContentControl.ContentProperty)
+                TabScrollViewer.Offset = default;
+        };
+    }
 
     // The settings page covers the main window's title bar, so it needs to support dragging too
     private void HeaderBorder_OnPointerPressed(object? sender, PointerPressedEventArgs args)

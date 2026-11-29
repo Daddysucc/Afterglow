@@ -45,31 +45,31 @@ Everything lives in the tray menu and a single tabbed settings window where any 
 
 ![Tray menu](.assets/screenshot-tray.png)
 
-**Cycle & Colors** — Stage temperatures and brightness, transition durations, grayscale scheduling, and per-display offsets.
+**Cycle & colors** — Stage temperatures and brightness, transition durations, grayscale scheduling, and per-display offsets.
 
-<img src=".assets/screenshot-tab-cycle.png" width="648" alt="Cycle & Colors settings" />
+<img src=".assets/screenshot-tab-cycle.png" width="648" alt="Cycle & colors settings" />
 
-**Schedule & Location** — Sunrise/sunset from place search, coordinates, automatic detection, or manual times.
+**Schedule & location** — Sunrise/sunset from place search, coordinates, automatic detection, or manual times.
 
-<img src=".assets/screenshot-tab-schedule.png" width="648" alt="Schedule & Location settings" />
+<img src=".assets/screenshot-tab-schedule.png" width="648" alt="Schedule & location settings" />
 
 **Pausing** — Automatic pause rules for fullscreen apps, lock screen, remote streaming, and custom app/window title whitelists.
 
 <img src=".assets/screenshot-tab-rules.png" width="648" alt="Pausing settings" />
 
-**App & Controls** — Language, startup, update checks, advanced gamma options, and global hotkeys.
+**App & controls** — Language, startup, update checks, advanced gamma options, and global hotkeys.
 
-<img src=".assets/screenshot-tab-app.png" width="648" alt="App & Controls settings" />
+<img src=".assets/screenshot-tab-app.png" width="648" alt="App & controls settings" />
 
-**Lights & Wallpaper** — Hue bridge connection, rooms to follow (with any of their lights left out), override rules, and the dynamic sky wallpaper.
+**Lights & wallpaper** — Hue bridge connection, rooms to follow (with any of their lights left out), override rules, and the dynamic sky wallpaper.
 
-<img src=".assets/screenshot-tab-lights.png" width="648" alt="Lights & Wallpaper settings" />
+<img src=".assets/screenshot-tab-lights.png" width="648" alt="Lights & wallpaper settings" />
 
 ## Philips Hue
 
 Afterglow can drive Philips Hue lights (square Bridge or Bridge Pro) directly over your local network while your PC is on, with no extra software or cloud setup.
 
-1. Open **Settings** → **Lights & Wallpaper** and enable **Control Hue lights**.
+1. Open **Settings** → **Lights & wallpaper** and enable **Control Hue lights**.
 2. Click **Connect**, then press the button on top of your Hue bridge within 30 seconds (or enter the bridge's IP address first if auto-discovery doesn't find it).
 3. Select the rooms or zones to follow the cycle, choose whether they follow color temperature, brightness, or both, and optionally exclude individual bulbs.
 
@@ -107,7 +107,7 @@ Windows shows the publisher of signed releases as SignPath Foundation.
 
 Afterglow collects no personal data and includes no telemetry. It only makes network requests when specific features are used:
 
-- **GitHub** (`api.github.com` / `github.com`) — Periodic update checks (weekly by default, configurable or disabled under **App & Controls** › **Check for updates**) and downloading updates when approved.
+- **GitHub** (`api.github.com` / `github.com`) — Periodic update checks (weekly by default, configurable or disabled under **App & controls** › **Check for updates**) and downloading updates when approved.
 - **Philips Hue** (your local bridge, plus `discovery.meethue.com` if connecting without a manual IP) — Only when **Control Hue lights** is enabled.
 - **ip-api.com** — Only when automatic location detection is triggered (receives your IP address).
 - **OpenStreetMap Nominatim** (`nominatim.openstreetmap.org`) — Only when searching for a location by name.

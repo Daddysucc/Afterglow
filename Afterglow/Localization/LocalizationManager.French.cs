@@ -105,7 +105,7 @@ public partial class LocalizationManager
         [nameof(PauseForWhitelistedTooltip)] =
             "Mettre Afterglow en pause quand une des applications ou un des titres de fenêtre sélectionnés est au premier plan",
         [nameof(TraySettingsMenuItem)] = "Paramètres",
-        [nameof(TrayDisableUntilSunriseMenuItem)] = "Jusqu'au lever du soleil",
+        [nameof(TrayDisableUntilSunriseMenuItem)] = "Lever du soleil",
         [nameof(TrayExitMenuItem)] = "Quitter",
         [nameof(TrayTooltipDisabled)] = "Désactivé",
         [nameof(CloseButton)] = "FERMER",
@@ -115,7 +115,7 @@ public partial class LocalizationManager
 
             Si vous souhaitez passer à une version stable, vous pouvez la télécharger depuis la page des versions.
             """,
-        [nameof(SeeReleasesButton)] = "VOIR LES VERSIONS",
+        [nameof(SeeReleasesButton)] = "VERSIONS",
         [nameof(LimitedGammaRangeTitle)] = "Plage gamma limitée",
         [nameof(LimitedGammaRangeMessage)] = """
             {0} a détecté que les contrôles de plage gamma étendue ne sont pas activés sur ce système.
@@ -382,7 +382,7 @@ public partial class LocalizationManager
             "Les lampes sont en pause jusqu'à {0} et reviennent à leur état précédent d'ici là.",
         [nameof(HuePausedUntilResumedText)] =
             "Les lampes sont en pause jusqu'à leur reprise depuis la zone de notification, et reviennent à leur état précédent d'ici là.",
-        [nameof(TrayPauseLightsMenuItem)] = "Mettre les lampes en pause",
+        [nameof(TrayPauseLightsMenuItem)] = "Pause des lampes",
         [nameof(TrayResumeLightsMenuItem)] = "Reprendre les lampes",
         [nameof(TrayTurnOnLightsMenuItem)] = "Allumer les lampes ({0})",
         [nameof(HueLightNotAdjustableText)] = "Non réglable (seulement allumée et éteinte)",

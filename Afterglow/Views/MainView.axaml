@@ -47,6 +47,7 @@
                             Command="{Binding ShowSettingsCommand}"
                             Foreground="{DynamicResource TextPrimaryBrush}"
                             Theme="{DynamicResource MaterialFlatButton}"
+                            AutomationProperties.Name="{Binding LocalizationManager.OpenSettingsTooltip}"
                             ToolTip.Tip="{Binding LocalizationManager.OpenSettingsTooltip}"
                         >
                             <materialIcons:MaterialIcon Width="24" Height="24" Kind="Menu" />
@@ -74,6 +75,7 @@
                             Background="Transparent"
                             IsChecked="{Binding Dashboard.IsEnabled}"
                             Theme="{DynamicResource MaterialIconToggleButton}"
+                            AutomationProperties.Name="{Binding Dashboard.LocalizationManager.ToggleAfterglowTooltip}"
                             ToolTip.Tip="{Binding Dashboard.LocalizationManager.ToggleAfterglowTooltip}"
                         >
                             <ToggleButton.Content>
@@ -96,6 +98,7 @@
                             Click="HideButton_OnClick"
                             Foreground="{DynamicResource TextPrimaryBrush}"
                             Theme="{DynamicResource MaterialFlatButton}"
+                            AutomationProperties.Name="{Binding Dashboard.LocalizationManager.HideToTrayTooltip}"
                             ToolTip.Tip="{Binding Dashboard.LocalizationManager.HideToTrayTooltip}"
                         >
                             <materialIcons:MaterialIcon

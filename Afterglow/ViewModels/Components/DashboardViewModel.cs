@@ -13,6 +13,7 @@ using Afterglow.PlatformInterop;
 using Afterglow.Services;
 using Afterglow.Utils;
 using Afterglow.Utils.Extensions;
+using Afterglow.ViewModels.Components.Settings;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -103,6 +104,25 @@ public partial class DashboardViewModel : ViewModelBase
                 o => o.TurnOnLightCount,
                 _ => OnPropertyChanged(nameof(TurnOnLightsText))
             ),
+            // ...and why lights aren't following, while they aren't
+            hueService.WatchProperties(
+                [
+                    o => o.Status,
+                    o => o.PausedUntil,
+                    o => o.FollowedLightCount,
+                    o => o.UnresponsiveLightCount,
+                ],
+                () =>
+                {
+                    OnPropertyChanged(nameof(LightsStatusText));
+                    OnPropertyChanged(nameof(LightsBadgeText));
+                }
+            ),
+            // The tray only offers grayscale while it's in use
+            settingsService.WatchProperties(
+                [o => o.GrayscaleSchedule, o => o.ToggleGrayscaleHotKey],
+                () => OnPropertyChanged(nameof(IsGrayscaleShownInTray))
+            ),
             // Invalidate the cached local time zone when the system clock or time zone changes
             // https://github.com/Tyrrrz/LightBulb/issues/465
             SystemEvent.Register(
@@ -175,6 +195,7 @@ public partial class DashboardViewModel : ViewModelBase
                     OnPropertyChanged(nameof(StatusText));
                     OnPropertyChanged(nameof(TrayStatusText));
                     OnPropertyChanged(nameof(TurnOnLightsText));
+                    OnPropertyChanged(nameof(LightsStatusText));
                     OnPropertyChanged(nameof(UpdateAvailableTooltip));
                     OnPropertyChanged(nameof(UpdateButtonText));
                 }
@@ -332,7 +353,9 @@ public partial class DashboardViewModel : ViewModelBase
                         GetCycleConfiguration(SolarTimes, Instant + SlowUpdateInterval)
                     ),
                 IsCyclePreviewEnabled,
-                IsDashboardVisible || IsTrayMenuOpen,
+                // (the tray menu only shows whole kelvins and minutes, which once a second keeps
+                // up with, so only the dashboard's slider and graph need the fast pace)
+                IsDashboardVisible,
                 IsPolledFasterThanSlowUpdates(
                     _settingsService.IsGammaPollingEnabled,
                     _settingsService.GammaPollingInterval
@@ -349,7 +372,8 @@ public partial class DashboardViewModel : ViewModelBase
         }
     }
 
-    // Set by the app while the tray menu is open, as it shows the current state
+    // Set by the app while the tray menu is open, as it shows the current state (opening it
+    // brings that up to date right away)
     [ObservableProperty]
     public partial bool IsTrayMenuOpen { get; set; }
 
@@ -462,6 +486,10 @@ public partial class DashboardViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TargetConfiguration))]
     [NotifyPropertyChangedFor(nameof(TrayStatusText))]
+    [NotifyPropertyChangedFor(nameof(NextTransitionText))]
+    [NotifyPropertyChangedFor(nameof(PauseBadgeText))]
+    [NotifyPropertyChangedFor(nameof(GrayscaleBadgeText))]
+    [NotifyPropertyChangedFor(nameof(LightsBadgeText))]
     [NotifyPropertyChangedFor(nameof(StatusIndicator))]
     public partial DateTimeOffset Instant { get; set; } = DateTimeOffset.Now;
 
@@ -818,6 +846,36 @@ public partial class DashboardViewModel : ViewModelBase
                 )
                 + ", "
                 + FormatRelativeTime(next.Name, next.Time.NextAfter(instant) - instant, false);
+        }
+    }
+
+    // When the next transition starts, e.g. "Sunset transition: in 3 hours" during the day,
+    // "Bedtime transition: in 2 hours" in the evening, or "Sunrise transition: in 9 hours" at night
+    // (during a transition, it's the one after it)
+    public string NextTransitionText
+    {
+        get
+        {
+            var instant = Instant;
+            var schedule = Schedule;
+
+            var transitions = new List<(string Name, TimeOnly Start)>
+            {
+                (LocalizationManager.SunriseTransitionPhaseLabel, schedule.SunriseStart),
+                (LocalizationManager.SunsetTransitionPhaseLabel, schedule.SunsetStart),
+            };
+
+            // (without the evening, the sunset transition goes straight to night)
+            if (schedule.IsEveningIncluded)
+            {
+                transitions.Add(
+                    (LocalizationManager.NightTransitionPhaseLabel, schedule.NightTransitionStart)
+                );
+            }
+
+            var next = transitions.MinBy(t => t.Start.NextAfter(instant));
+
+            return FormatRelativeTime(next.Name, next.Start.NextAfter(instant) - instant, false);
         }
     }
 
@@ -1333,7 +1391,21 @@ public partial class DashboardViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TargetConfiguration))]
     [NotifyPropertyChangedFor(nameof(StatusSentence))]
+    [NotifyPropertyChangedFor(nameof(IsGrayscaleWaiting))]
     public partial bool IsGrayscaleActive { get; private set; }
+
+    // Whether grayscale is on, but held off (while Afterglow or the screen is paused), rather
+    // than temporarily disabled by the user
+    public bool IsGrayscaleWaiting =>
+        _isGrayscaleWanted && !IsGrayscaleActive && !IsGrayscaleSnoozed;
+
+    // Whether the tray offers grayscale: while it's scheduled, toggled with a hotkey, or on (or
+    // temporarily disabled) right now, but not while it's never used
+    public bool IsGrayscaleShownInTray =>
+        _settingsService.GrayscaleSchedule != GrayscaleSchedule.Off
+        || _settingsService.ToggleGrayscaleHotKey != HotKey.None
+        || _isGrayscaleWanted
+        || IsGrayscaleSnoozed;
 
     // Whether grayscale is on (or would be, if Afterglow weren't paused), as shown by its toggles
     public bool IsGrayscaleEnabled
@@ -1370,6 +1442,8 @@ public partial class DashboardViewModel : ViewModelBase
         {
             _isGrayscaleWanted = isWanted;
             OnPropertyChanged(nameof(IsGrayscaleEnabled));
+            OnPropertyChanged(nameof(IsGrayscaleWaiting));
+            OnPropertyChanged(nameof(IsGrayscaleShownInTray));
         }
 
         // A temporary disable ends by itself once its time is up
@@ -1396,6 +1470,9 @@ public partial class DashboardViewModel : ViewModelBase
     // Grayscale is temporarily disabled (for a while, or until the next schedule change)
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusSentence))]
+    [NotifyPropertyChangedFor(nameof(IsGrayscaleWaiting))]
+    [NotifyPropertyChangedFor(nameof(IsGrayscaleShownInTray))]
+    [NotifyPropertyChangedFor(nameof(GrayscaleBadgeText))]
     public partial bool IsGrayscaleSnoozed { get; private set; }
 
     [ObservableProperty]
@@ -1415,6 +1492,13 @@ public partial class DashboardViewModel : ViewModelBase
     // Hue lights, which can be paused from the tray (going back to how they were meanwhile),
     // without affecting the screens
     public HueService Hue { get; }
+
+    // Why lights aren't following right now, as the tray shows it (while that's not up to the
+    // user, e.g. while Afterglow is off, or the bridge can't be reached)
+    public string? LightsStatusText =>
+        Hue.IsWaitingForScreen || Hue.NeedsAttention
+            ? SmartLightsSettingsTabViewModel.GetHueStatusText(Hue, LocalizationManager)
+            : null;
 
     [RelayCommand]
     private void PauseLights(TimeSpan duration) => Hue.Pause(duration);
@@ -1557,7 +1641,41 @@ public partial class DashboardViewModel : ViewModelBase
     {
         IsEnabled = false;
         _enableAt = DateTimeOffset.Now + duration;
+
+        // (set after it's paused, so the tray shows the time left right away)
+        OnPropertyChanged(nameof(PauseBadgeText));
     }
+
+    // What the tray's badges say while something's paused by the user: "Paused", or how long
+    // until it resumes by itself (e.g. "Paused · 14 min"). Minutes are rounded up, so that a
+    // pause for 15 minutes says 15 minutes to begin with, and 1 minute in its last minute.
+    internal static string FormatPausedBadge(
+        DateTimeOffset? until,
+        DateTimeOffset now,
+        LocalizationManager localization
+    )
+    {
+        if (until is not { } end || end == DateTimeOffset.MaxValue)
+            return localization.PausedStateLabel;
+
+        var minutes = Math.Max(1, (int)Math.Ceiling((end - now).TotalMinutes));
+
+        return localization.PausedStateLabel
+            + " · "
+            + SmartLightsSettingsTabViewModel.FormatDuration(
+                TimeSpan.FromMinutes(minutes),
+                localization
+            );
+    }
+
+    public string PauseBadgeText =>
+        FormatPausedBadge(_enableAt, DateTimeOffset.Now, LocalizationManager);
+
+    public string GrayscaleBadgeText =>
+        FormatPausedBadge(_grayscaleSnoozedUntil, DateTimeOffset.Now, LocalizationManager);
+
+    public string LightsBadgeText =>
+        FormatPausedBadge(Hue.PausedUntil, DateTimeOffset.Now, LocalizationManager);
 
     private TimeSpan GetTimeUntilSunrise()
     {

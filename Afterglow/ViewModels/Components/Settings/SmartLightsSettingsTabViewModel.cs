@@ -482,43 +482,49 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
     // The settings for how lights follow (once Hue control is turned on, and connected)
     public bool IsHueControlShown => IsHueEnabled && _hueService.IsPaired;
 
-    public string? HueStatusText =>
-        _hueService.Status switch
+    public string? HueStatusText => GetHueStatusText(_hueService, LocalizationManager);
+
+    // What lights are doing, in a sentence (also shown by the tray, while they aren't following)
+    internal static string? GetHueStatusText(
+        HueService hueService,
+        LocalizationManager localizationManager
+    ) =>
+        hueService.Status switch
         {
-            HueStatus.NotConnected => LocalizationManager.HueNotConnectedText,
-            HueStatus.Searching => LocalizationManager.HueSearchingText,
-            HueStatus.NoBridgeFound => LocalizationManager.HueNoBridgeFoundText,
-            HueStatus.WaitingForButton => LocalizationManager.HueWaitingForButtonText,
-            HueStatus.ButtonNotPressed => LocalizationManager.HueButtonNotPressedText,
-            HueStatus.Connected => LocalizationManager.HueConnectedText,
-            HueStatus.NoRooms => LocalizationManager.HueNoRoomsText,
-            HueStatus.Paused => LocalizationManager.HuePausedText,
-            HueStatus.PausedWithScreen => LocalizationManager.HuePausedWithScreenText,
-            HueStatus.PausedByUser => _hueService.PausedUntil is { } until
+            HueStatus.NotConnected => localizationManager.HueNotConnectedText,
+            HueStatus.Searching => localizationManager.HueSearchingText,
+            HueStatus.NoBridgeFound => localizationManager.HueNoBridgeFoundText,
+            HueStatus.WaitingForButton => localizationManager.HueWaitingForButtonText,
+            HueStatus.ButtonNotPressed => localizationManager.HueButtonNotPressedText,
+            HueStatus.Connected => localizationManager.HueConnectedText,
+            HueStatus.NoRooms => localizationManager.HueNoRoomsText,
+            HueStatus.Paused => localizationManager.HuePausedText,
+            HueStatus.PausedWithScreen => localizationManager.HuePausedWithScreenText,
+            HueStatus.PausedByUser => hueService.PausedUntil is { } until
             && until != DateTimeOffset.MaxValue
                 ? string.Format(
                     CultureInfo.CurrentCulture,
-                    LocalizationManager.HuePausedUntilText,
+                    localizationManager.HuePausedUntilText,
                     until.LocalDateTime.ToString("t", CultureInfo.CurrentCulture)
                 )
-                : LocalizationManager.HuePausedUntilResumedText,
+                : localizationManager.HuePausedUntilResumedText,
             // (none of the lights are on, so that it doesn't look like something's wrong)
-            HueStatus.Following when _hueService.FollowedLightCount == 0 =>
-                LocalizationManager.HueFollowingNoneText,
-            HueStatus.Following when _hueService.UnresponsiveLightCount > 0 => string.Format(
+            HueStatus.Following when hueService.FollowedLightCount == 0 =>
+                localizationManager.HueFollowingNoneText,
+            HueStatus.Following when hueService.UnresponsiveLightCount > 0 => string.Format(
                 CultureInfo.CurrentCulture,
-                LocalizationManager.HueFollowingUnresponsiveText,
-                _hueService.FollowedLightCount,
-                _hueService.UnresponsiveLightCount
+                localizationManager.HueFollowingUnresponsiveText,
+                hueService.FollowedLightCount,
+                hueService.UnresponsiveLightCount
             ),
             HueStatus.Following => string.Format(
                 CultureInfo.CurrentCulture,
-                LocalizationManager.HueFollowingText,
-                _hueService.FollowedLightCount
+                localizationManager.HueFollowingText,
+                hueService.FollowedLightCount
             ),
-            HueStatus.Unreachable => LocalizationManager.HueUnreachableText,
-            HueStatus.Unauthorized => LocalizationManager.HueUnauthorizedText,
-            HueStatus.CertificateChanged => LocalizationManager.HueCertificateChangedText,
+            HueStatus.Unreachable => localizationManager.HueUnreachableText,
+            HueStatus.Unauthorized => localizationManager.HueUnauthorizedText,
+            HueStatus.CertificateChanged => localizationManager.HueCertificateChangedText,
             _ => null,
         };
 

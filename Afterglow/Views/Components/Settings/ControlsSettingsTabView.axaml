@@ -83,6 +83,7 @@
 
                         <!--  Check now (also works while checking now and then is turned off)  -->
                         <Button
+                            AutomationProperties.Name="{Binding LocalizationManager.CheckForUpdatesNowTooltip}"
                             Grid.Column="1"
                             Padding="10,4"
                             VerticalAlignment="Center"
@@ -134,6 +135,7 @@
                         </TextBlock.IsVisible>
                     </TextBlock>
                     <Button
+                        AutomationProperties.Name="{Binding UpdateStatusText}"
                         Padding="0,2"
                         HorizontalAlignment="Left"
                         Command="{Binding InstallUpdateCommand}"
@@ -360,6 +362,7 @@
 
         <!--  Reset this tab's settings (at the very end, so that it isn't clicked by accident)  -->
         <Button
+            AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
             Margin="0,4,0,0"
             Padding="10,6"
             HorizontalAlignment="Left"

@@ -162,6 +162,7 @@
                 Padding="8,4"
                 VerticalAlignment="Center"
                 Foreground="{DynamicResource TextMutedBrush}"
+                AutomationProperties.Name="{Binding LocalizationManager.StartPreviewTooltip}"
                 IsChecked="{Binding IsCyclePreviewEnabled}"
                 Theme="{DynamicResource MaterialFlatToggleButton}"
             >
@@ -218,6 +219,7 @@
                 Foreground="{DynamicResource AccentTextBrush}"
                 IsVisible="{Binding IsUpdateAvailable}"
                 Theme="{DynamicResource MaterialFlatButton}"
+                AutomationProperties.Name="{Binding UpdateAvailableTooltip}"
                 ToolTip.Tip="{Binding UpdateAvailableTooltip}"
             >
                 <StackPanel Orientation="Horizontal" Spacing="4">
@@ -238,6 +240,7 @@
                 Command="{Binding $parent[Window].((viewModels:MainViewModel)DataContext).ShowLocationSettingsCommand}"
                 Foreground="{DynamicResource TextPrimaryBrush}"
                 Theme="{DynamicResource MaterialFlatButton}"
+                AutomationProperties.Name="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
                 ToolTip.Tip="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
             >
                 <StackPanel Orientation="Horizontal" Spacing="6">
