@@ -5,7 +5,7 @@
 <h1 align="center">Afterglow</h1>
 
 <p align="center">
-    A lightweight Windows tray utility that reduces eye strain by smoothly shifting your screens from cool daylight to warm amber—built as an expanded fork of <a href="https://github.com/Tyrrrz/LightBulb">Tyrrrz's LightBulb</a> with a three-stage cycle, perceptual multi-monitor matching, per-display auto-pause, optional Philips Hue sync, and a sun-driven dynamic wallpaper.
+    A lightweight Windows tray app that eases your screens from cool daylight to warm amber as the sun goes down, and can bring your wallpaper, lock screen and Philips Hue lights along with it.
 </p>
 
 ---
@@ -16,83 +16,92 @@
 
 ## Features
 
-- **Three-stage cycle with eased transitions.** Moves smoothly through **Day**, **Evening**, and **Night** (with a configurable bedtime) instead of making a single abrupt jump at sunset. Sunrise and sunset come from your location or manual times.
-- **Multi-monitor calibration.** Give each display its own temperature offset (up to ±2000 K) and brightness offset, or exclude individual screens. Offsets scale perceptually in **mireds** by default so different panels that match during the day stay matched at night, and settings persist across reconnects and driver updates.
-- **Smart auto-pause.** Automatically restores normal colors only on the monitor running a fullscreen app, while the PC is locked, during remote streaming sessions (RDP, Sunshine, and other hosts by port), or when a whitelisted app or window title keyword is in the foreground (globally or per-display).
-- **Tray snooze & global hotkeys.** Pause Afterglow, temporarily disable grayscale, or pause Hue lights for **15 minutes**, **1 hour**, **3 hours**, or **until sunrise** directly from the system tray, or bind global hotkeys to toggle features and nudge temperature or brightness.
-- **Scheduled or manual grayscale.** Desaturate the screen on demand or automatically at night, in the evening and night, or always—either tinted by the current color temperature or with a neutral white point.
-- **Philips Hue sync (optional).** Syncs selected rooms or zones over your local network via the Hue bridge while your PC is on, automatically yielding whenever you adjust lights manually.
-- **Dynamic sky wallpaper (optional).** Draws a sun-tracking sky per display (restoring your own wallpaper when turned off) and optionally updates the Windows accent color when the desktop isn't visible. With a location set, it can also reflect local weather and air quality via [Open-Meteo](https://open-meteo.com), and the dashboard shows what the sky is showing.
-- **Offline-first & self-updating.** Zero telemetry, full UI translations (English, Ukrainian, German, French, Spanish, and Simplified/Traditional Chinese), and built-in one-click updates.
+- **Follows the sun.** Your screens move gently through **Day**, **Evening** and **Night**, each with its own color temperature and brightness, timed to sunrise and sunset where you are (or times you choose) and to your bedtime.
+- **Every display matched.** Give each display its own warmth and brightness offset, or leave one out. Offsets scale perceptually, so panels that match during the day still match at night, and each display is recognized again when it's reconnected.
+- **Pauses when it should.** Normal colors come back on a display running a fullscreen app, while the PC is locked, while you're streaming it remotely (RDP, Sunshine and more), or while an app or window you've chosen is in front.
+- **A sky for a wallpaper.** An optional wallpaper that follows the sun through the day and the weather where you are, from clear skies to rain and snow. It can also show on the lock screen and set the Windows accent color to match.
+- **Philips Hue lights.** Rooms you choose follow the screen's warmth and brightness over your local network, and step aside whenever you change a light yourself.
+- **Grayscale.** Take the color out of your screens on demand or on a schedule, tinted by the current warmth or neutral.
+- **Everything from the tray.** See the current stage, the next transition and the weather at a glance, and pause Afterglow, grayscale or your lights for **15 minutes**, **1 hour**, **3 hours** or **until sunrise** in one click. Global hotkeys cover the rest.
+- **Private and light.** No telemetry, built-in updates, and a full translation in English, Ukrainian, German, French, Spanish, and Simplified and Traditional Chinese.
+
+## The sky wallpaper
+
+The wallpaper is drawn for each display as the day goes on: bright blue at midday, golden and orange around sunset, deep blue at night, and greyer, darker or paler with clouds, rain and snow.
+
+<p align="center">
+    <img src=".assets/screenshot-skies.png" width="900" alt="The sky wallpaper at different times of day and in different weather" />
+</p>
 
 ## Download
 
 Download the latest release for Windows 10 or later from the [Releases](https://github.com/Daddysucc/Afterglow/releases) page:
 
-- **Installer (recommended):** `Afterglow-Installer.win-x64.exe` — Installs Afterglow, unlocks the full warm gamma range, sets up Windows startup, and upgrades existing versions in place (including migrating settings from versions older than 3.2).
-- **Portable:** `Afterglow.win-x64.exe` — Single standalone executable. Keep it in a permanent folder; running from `Downloads` or a temporary directory stores settings in your user profile and skips Windows startup.
+- **Installer (recommended):** `Afterglow-Installer.win-x64.exe` installs Afterglow, unlocks the full warm gamma range, starts it with Windows, and updates it in place.
+- **Portable:** `Afterglow.win-x64.exe` is a single standalone executable. Keep it in a permanent folder: run from `Downloads` or a temporary folder, it keeps its settings in your user profile and doesn't start with Windows.
 
-Use the `win-arm64` builds on ARM devices (such as Snapdragon laptops) or `win-x86` on 32-bit Windows.
+Use the `win-arm64` builds on ARM devices (such as Snapdragon laptops), or `win-x86` on 32-bit Windows.
 
 > [!NOTE]
-> Releases aren't code-signed yet, so Windows SmartScreen may warn on first launch—click **More info** → **Run anyway** (PCs with Smart App Control turned on block unsigned executables).
+> Releases aren't code-signed yet, so Windows SmartScreen may warn on first launch: click **More info** → **Run anyway** (PCs with Smart App Control turned on block unsigned executables).
 
 ## Screenshots
 
-Everything lives in the tray menu and a single tabbed settings window where any number next to a slider can also be typed in directly.
+Everything lives in the tray menu and one tabbed settings window, where any number next to a slider can also be typed in.
 
-**System Tray** — Quick-snooze Afterglow, grayscale, or Hue lights without opening the main window.
+**Tray menu**: the current stage and weather, and one-click pauses for Afterglow, grayscale and your lights.
 
 ![Tray menu](.assets/screenshot-tray.png)
 
-**Cycle & colors** — Stage temperatures and brightness, transition durations, grayscale scheduling, and per-display offsets.
+**Cycle & colors**: each stage's warmth and brightness, transitions, grayscale, and per-display offsets.
 
 <img src=".assets/screenshot-tab-cycle.png" width="648" alt="Cycle & colors settings" />
 
-**Schedule & location** — Sunrise/sunset from place search, coordinates, automatic detection, or manual times.
+**Schedule & location**: sunrise and sunset from a place search, coordinates, automatic detection, or times you set.
 
 <img src=".assets/screenshot-tab-schedule.png" width="648" alt="Schedule & location settings" />
 
-**Pausing** — Automatic pause rules for fullscreen apps, lock screen, remote streaming, and custom app/window title whitelists.
+**Pausing**: when normal colors come back on their own, for fullscreen apps, the lock screen, remote streaming, and the apps and window titles you choose.
 
 <img src=".assets/screenshot-tab-rules.png" width="648" alt="Pausing settings" />
 
-**App & controls** — Language, startup, update checks, advanced gamma options, and global hotkeys.
+**App & controls**: language, startup, updates, advanced gamma options, and global hotkeys.
 
 <img src=".assets/screenshot-tab-app.png" width="648" alt="App & controls settings" />
 
-**Wallpaper & lights** — The dynamic sky wallpaper (and lock screen), then the Hue bridge connection, rooms to follow (with any of their lights left out), and override rules.
+**Wallpaper & lights**: the sky wallpaper, lock screen, accent color and weather, and your Philips Hue lights.
 
 <img src=".assets/screenshot-tab-lights.png" width="648" alt="Wallpaper & lights settings" />
 
 ## Philips Hue
 
-Afterglow can drive Philips Hue lights (square Bridge or Bridge Pro) directly over your local network while your PC is on, with no extra software or cloud setup.
+Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over your local network while your PC is on, with no extra software or cloud account.
 
-1. Open **Settings** → **Wallpaper & lights** and enable **Control Hue lights**.
-2. Click **Connect**, then press the button on top of your Hue bridge within 30 seconds (or enter the bridge's IP address first if auto-discovery doesn't find it).
-3. Select the rooms or zones to follow the cycle, choose whether they follow color temperature, brightness, or both, and optionally exclude individual bulbs.
+1. Open **Settings** → **Wallpaper & lights** and turn on **Control Hue lights**.
+2. Click **Connect**, then press the button on top of your Hue bridge within 30 seconds (or enter the bridge's IP address first if it isn't found on its own).
+3. Choose the rooms or zones that follow the cycle, whether they follow warmth, brightness or both, and any bulbs to leave out.
 
 **How it behaves:**
-- **Your changes take priority.** Changing a light from the Hue app, a wall switch, a scene, or a voice assistant tells Afterglow to leave that light alone (for 1 hour by default, configurable from 5 minutes to 6 hours or until power-cycled).
-- **Clean restoration.** Disabling Hue sync, disconnecting, deselecting a room, or closing Afterglow puts lights back how they were—lights that were off stay off, and lights you changed manually keep your settings.
-- **Perceptual warmth & dimming.** Because a screen tint looks warmer than a bulb at the same Kelvin value, Afterglow scales bulb warmth and dimming curves (configurable via the **Warmth** and **Dimming** sliders) to match the room.
-- **Turning lights on.** Lights that are already on follow the cycle automatically. Use **Turn on lights** in the tray menu (or enable **Turn on lights when Afterglow starts**) to turn selected rooms straight on to the current cycle; Afterglow turns those lights back off when it releases control.
-- **Pausing & shutdown.** Pausing lights (via the tray or a hotkey) restores their prior state by default, or keeps Afterglow-activated lights in neutral white—configurable to turn off or apply a custom color/brightness preset. Shutting down or sleeping leaves lights warm by default so the room stays ready for bedtime, and can also be customized.
-- **Fullscreen independence.** Fullscreen auto-pause only affects your displays unless **Pause with the screen** is checked. Use **Pause lights** in the tray or a hotkey to pause lights independently.
-- **Security & reliability.** Your bridge API key is encrypted for your Windows user account, Afterglow only talks to the paired bridge, and unreachable bulbs at the edge of Zigbee range are retried automatically and flagged in the light list.
 
-## Building from Source
+- **Your changes come first.** Change a light from the Hue app, a wall switch, a scene or a voice assistant, and Afterglow leaves it alone (for 1 hour by default, from 5 minutes to 6 hours, or until it's switched off and on).
+- **Lights are put back.** Turning Hue off, disconnecting, unticking a room or closing Afterglow puts lights back as they were: lights that were off stay off, and lights you changed keep your settings.
+- **Matched to the room.** A tinted screen looks warmer than a bulb at the same Kelvin, so the **Warmth** and **Dimming** sliders scale the lights to match what you see.
+- **Turning lights on.** Lights that are on follow the cycle by themselves. **Turn on lights** in the tray menu (or **Turn on lights when Afterglow starts**) switches chosen rooms straight on at the current colors, and Afterglow switches them back off when it lets go.
+- **Pausing and shutting down.** Pausing the lights (from the tray or a hotkey) puts them back as they were by default, or can turn them off or set a color and brightness of your own. When the PC shuts down or sleeps, lights stay warm by default, so the room is ready for bed.
+- **Separate from the screen.** Pausing for a fullscreen app only affects your displays, unless **Pause with the screen** is on. **Pause lights** in the tray pauses the lights alone.
+- **Secure and reliable.** The bridge key is encrypted for your Windows account, Afterglow only talks to the bridge it's paired with, and bulbs at the edge of Zigbee range are retried and flagged in the light list.
+
+## Building from source
 
 With the [.NET 10 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
-dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.8.2
+dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.11.2
 ```
 
 This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net10.0-windows/win-x64/publish/`.
 
-## Code Signing Policy
+## Code signing policy
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
@@ -105,13 +114,13 @@ Windows shows the publisher of signed releases as SignPath Foundation.
 
 ### Privacy
 
-Afterglow collects no personal data and includes no telemetry. It only makes network requests when specific features are used:
+Afterglow collects no personal data and has no telemetry. It only goes online for the features that need it:
 
-- **GitHub** (`api.github.com` / `github.com`) — Periodic update checks (weekly by default, configurable or disabled under **App & controls** › **Check for updates**) and downloading updates when approved.
-- **Philips Hue** (your local bridge, plus `discovery.meethue.com` if connecting without a manual IP) — Only when **Control Hue lights** is enabled.
-- **ip-api.com** — Only when automatic location detection is triggered (receives your IP address).
-- **OpenStreetMap Nominatim** (`nominatim.openstreetmap.org`) — Only when searching for a location by name.
-- **Open-Meteo** (`api.open-meteo.com`, `air-quality-api.open-meteo.com`) — Hourly weather and air-quality forecast (every 30 minutes while it's rainy or stormy) for your location rounded to ~10 km, only when dynamic wallpaper weather is enabled.
+- **GitHub** (`api.github.com` / `github.com`): update checks (weekly by default; change or turn them off under **App & controls** › **Check for updates**), and downloading an update when you choose to.
+- **Philips Hue** (your bridge, plus `discovery.meethue.com` when connecting without an IP address): only while **Control Hue lights** is on.
+- **ip-api.com**: only when you detect your location automatically (it sees your IP address).
+- **OpenStreetMap Nominatim** (`nominatim.openstreetmap.org`): only when you search for a place by name.
+- **Open-Meteo** (`api.open-meteo.com`, `air-quality-api.open-meteo.com`): the weather and air quality forecast for your location rounded to about 10 km, every hour (every 30 minutes while it's rainy or stormy), only while the sky shows the weather.
 
 ## License
 

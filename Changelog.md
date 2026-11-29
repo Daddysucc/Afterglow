@@ -2,6 +2,10 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.11.2
+
+- Uninstalling puts your own lock screen picture back.
+
 ## 3.11.1
 
 - The wallpaper comes first in settings, on the Wallpaper & lights tab.

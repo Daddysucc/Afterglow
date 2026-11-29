@@ -51,7 +51,33 @@ public static unsafe partial class LockScreenImage
     /// Waits until Windows has taken it in (usually a moment), so it's best called off the UI
     /// thread.
     /// </remarks>
-    public static bool TrySet(string filePath)
+    public static bool TrySet(string filePath) =>
+        RunInMultithreadedApartment(() => TrySetCore(filePath));
+
+    /// <summary>
+    /// Saves the lock screen's current picture to the given file (as Windows has it, in whatever
+    /// format that is), and returns whether it could.
+    /// </summary>
+    public static bool TrySave(string filePath) =>
+        RunInMultithreadedApartment(() => TrySaveCore(filePath));
+
+    // Windows finishes these calls in the background, which a single-threaded apartment (e.g. the
+    // main thread, as when the desktop is restored before uninstalling) would have to pump
+    // messages for while it waits, so from one of those they're made on a thread of their own
+    private static bool RunInMultithreadedApartment(Func<bool> action)
+    {
+        if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+            return action();
+
+        var result = false;
+        var thread = new Thread(() => result = action()) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+        thread.Join();
+        return result;
+    }
+
+    private static bool TrySetCore(string filePath)
     {
         nint stream = 0,
             randomAccessStream = 0,
@@ -124,11 +150,7 @@ public static unsafe partial class LockScreenImage
         }
     }
 
-    /// <summary>
-    /// Saves the lock screen's current picture to the given file (as Windows has it, in whatever
-    /// format that is), and returns whether it could.
-    /// </summary>
-    public static bool TrySave(string filePath)
+    private static bool TrySaveCore(string filePath)
     {
         nint className = 0,
             statics = 0,
