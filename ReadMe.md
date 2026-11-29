@@ -87,13 +87,13 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 
 ## Building from source
 
-With the [.NET 10 SDK](https://dotnet.microsoft.com/download) installed:
+With the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
 dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.11.2
 ```
 
-This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net10.0-windows/win-x64/publish/`.
+This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-windows/win-x64/publish/`.
 
 ## Code signing policy
 
