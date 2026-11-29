@@ -426,7 +426,7 @@ public partial class LocalizationManager
                 "When a light is changed outside of Afterglow (in the Hue app, with a switch, a scene, or a voice assistant), it's left alone; this is how long, counted from when it was last changed. \"Follow again\" in the list of lights follows it again right away.",
             [nameof(HueReclaimNeverOption)] = "Leave alone until turned off and on",
             [nameof(HueLightLeftAloneUntilText)] = "Changed elsewhere, followed again at {0}",
-            [nameof(SmartLightsTabName)] = "Lights & wallpaper",
+            [nameof(SmartLightsTabName)] = "Wallpaper & lights",
             [nameof(HueReclaimAfterOption)] = "Follow again after a set time",
             [nameof(HueReclaimAfterLabel)] = "After",
             [nameof(MinutesValueText)] = "{0} min",

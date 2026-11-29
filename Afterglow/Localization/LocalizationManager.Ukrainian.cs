@@ -417,7 +417,7 @@ public partial class LocalizationManager
                 "Коли лампу змінено поза Afterglow (у застосунку Hue, вимикачем, сценою чи голосовим помічником), її лишають як є; ось як довго, рахуючи від останньої зміни. «Слідувати знову» у списку ламп одразу знову вмикає слідування.",
             [nameof(HueReclaimNeverOption)] = "Лишати як є, доки не вимкнуть і не ввімкнуть",
             [nameof(HueLightLeftAloneUntilText)] = "Змінено деінде, знову слідуватиме о {0}",
-            [nameof(SmartLightsTabName)] = "Світло та шпалери",
+            [nameof(SmartLightsTabName)] = "Шпалери та світло",
             [nameof(HueReclaimAfterOption)] = "Знову слідувати через заданий час",
             [nameof(HueReclaimAfterLabel)] = "Через",
             [nameof(MinutesValueText)] = "{0} хв",

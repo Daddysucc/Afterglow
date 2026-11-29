@@ -387,7 +387,7 @@ public partial class LocalizationManager
                 "當燈在 Afterglow 之外被變更（在 Hue App 中、用開關、場景或語音助理），會被保持不變；這是保持的時長，從最後一次變更算起。在燈列表中點擊「重新跟隨」可立即重新跟隨。",
             [nameof(HueReclaimNeverOption)] = "保持不變，直到關閉並重新開啟",
             [nameof(HueLightLeftAloneUntilText)] = "已在別處變更，將於 {0} 重新跟隨",
-            [nameof(SmartLightsTabName)] = "燈光與桌布",
+            [nameof(SmartLightsTabName)] = "桌布與燈光",
             [nameof(HueReclaimAfterOption)] = "在設定時間後重新跟隨",
             [nameof(HueReclaimAfterLabel)] = "之後",
             [nameof(MinutesValueText)] = "{0} 分鐘",

@@ -421,7 +421,7 @@ public partial class LocalizationManager
             [nameof(HueReclaimNeverOption)] = "Dejarlas así hasta apagarlas y encenderlas",
             [nameof(HueLightLeftAloneUntilText)] =
                 "Cambiada en otro lugar; se sigue de nuevo a las {0}",
-            [nameof(SmartLightsTabName)] = "Luces y fondo",
+            [nameof(SmartLightsTabName)] = "Fondo y luces",
             [nameof(HueReclaimAfterOption)] = "Volver a seguir tras un tiempo fijado",
             [nameof(HueReclaimAfterLabel)] = "Tras",
             [nameof(MinutesValueText)] = "{0} min",

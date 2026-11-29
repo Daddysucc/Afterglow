@@ -61,15 +61,15 @@ Everything lives in the tray menu and a single tabbed settings window where any 
 
 <img src=".assets/screenshot-tab-app.png" width="648" alt="App & controls settings" />
 
-**Lights & wallpaper** — Hue bridge connection, rooms to follow (with any of their lights left out), override rules, and the dynamic sky wallpaper.
+**Wallpaper & lights** — The dynamic sky wallpaper (and lock screen), then the Hue bridge connection, rooms to follow (with any of their lights left out), and override rules.
 
-<img src=".assets/screenshot-tab-lights.png" width="648" alt="Lights & wallpaper settings" />
+<img src=".assets/screenshot-tab-lights.png" width="648" alt="Wallpaper & lights settings" />
 
 ## Philips Hue
 
 Afterglow can drive Philips Hue lights (square Bridge or Bridge Pro) directly over your local network while your PC is on, with no extra software or cloud setup.
 
-1. Open **Settings** → **Lights & wallpaper** and enable **Control Hue lights**.
+1. Open **Settings** → **Wallpaper & lights** and enable **Control Hue lights**.
 2. Click **Connect**, then press the button on top of your Hue bridge within 30 seconds (or enter the bridge's IP address first if auto-discovery doesn't find it).
 3. Select the rooms or zones to follow the cycle, choose whether they follow color temperature, brightness, or both, and optionally exclude individual bulbs.
 

@@ -413,7 +413,7 @@ public partial class LocalizationManager
         [nameof(HueReclaimNeverOption)] =
             "Unverändert lassen, bis sie aus- und wieder eingeschaltet werden",
         [nameof(HueLightLeftAloneUntilText)] = "Anderswo geändert, folgt wieder um {0}",
-        [nameof(SmartLightsTabName)] = "Licht & Hintergrund",
+        [nameof(SmartLightsTabName)] = "Hintergrund & Licht",
         [nameof(HueReclaimAfterOption)] = "Nach einer festen Zeit wieder folgen",
         [nameof(HueReclaimAfterLabel)] = "Nach",
         [nameof(MinutesValueText)] = "{0} Min.",

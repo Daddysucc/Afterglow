@@ -419,7 +419,7 @@ public partial class LocalizationManager
         [nameof(HueReclaimNeverOption)] =
             "Laisser telles quelles jusqu'à être éteintes puis rallumées",
         [nameof(HueLightLeftAloneUntilText)] = "Modifiée ailleurs, suivie à nouveau à {0}",
-        [nameof(SmartLightsTabName)] = "Lumières et fond d'écran",
+        [nameof(SmartLightsTabName)] = "Fond d'écran et lumières",
         [nameof(HueReclaimAfterOption)] = "Suivre à nouveau après une durée choisie",
         [nameof(HueReclaimAfterLabel)] = "Après",
         [nameof(MinutesValueText)] = "{0} min",
