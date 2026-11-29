@@ -17,7 +17,7 @@
 ## Features
 
 - **Follows the sun.** Your screens move gently through **Day**, **Evening** and **Night**, each with its own color temperature and brightness, timed to sunrise and sunset where you are (or times you choose) and to your bedtime.
-- **Every display matched.** Give each display its own warmth and brightness offset, or leave one out. Offsets scale perceptually, so panels that match during the day still match at night, and each display is recognized again when it's reconnected.
+- **Every display matched.** Give each display its own warmth and brightness offset, or leave one out. Offsets scale perceptually, so panels that match during the day still match at night.
 - **Pauses when it should.** Normal colors come back on a display running a fullscreen app, while the PC is locked, while you're streaming it remotely (RDP, Sunshine and more), or while an app or window you've chosen is in front.
 - **Everything from the tray.** See where the cycle is at a glance, and pause Afterglow, grayscale or your lights for **15 minutes**, **1 hour**, **3 hours** or **until sunrise** in one click. Global hotkeys cover the rest.
 - **Grayscale.** Take the color out of your screens on demand or on a schedule, tinted by the current warmth or neutral.
@@ -38,8 +38,6 @@ Use the `win-arm64` builds on ARM devices (such as Snapdragon laptops), or `win-
 > Releases aren't code-signed yet, so Windows SmartScreen may warn on first launch: click **More info** → **Run anyway** (PCs with Smart App Control turned on block unsigned executables).
 
 ## Screenshots
-
-Everything lives in the tray menu and one tabbed settings window, where any number next to a slider can also be typed in.
 
 **Tray menu**: where the cycle is, and one-click pauses for Afterglow, grayscale and your lights.
 
@@ -85,7 +83,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 - **Turning lights on.** Lights that are on follow the cycle by themselves. **Turn on lights** in the tray menu (or **Turn on lights when Afterglow starts**) switches chosen rooms straight on at the current colors, and Afterglow switches them back off when it lets go.
 - **Pausing and shutting down.** Pausing the lights (from the tray or a hotkey) puts them back as they were by default, or can turn them off or set a color and brightness of your own. When the PC shuts down or sleeps, lights stay warm by default, so the room is ready for bed.
 - **Separate from the screen.** Pausing for a fullscreen app only affects your displays, unless **Pause with the screen** is on. **Pause lights** in the tray pauses the lights alone.
-- **Secure and reliable.** The bridge key is encrypted for your Windows account, Afterglow only talks to the bridge it's paired with, and bulbs at the edge of Zigbee range are retried and flagged in the light list.
+- **Local and private.** Afterglow only talks to your own bridge, over your network, with no cloud account.
 
 ## Building from source
 
