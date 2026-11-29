@@ -164,6 +164,19 @@ public partial class App : Application, IDisposable
             : weatherService.IsWaiting ? new WallpaperStatus(SkyKind.Clear, IsWaiting: true)
             : wallpaperService.Status;
 
+        // The tray menu says what the weather is now: as the sky names it (so that it says the
+        // same as the dashboard), unless the sky shows another time of day
+        dashboard.CurrentWeatherSource = () =>
+            !weatherService.IsWaiting
+            && weatherService.GetForecastAt(DateTimeOffset.Now) is { } forecast
+                ? (
+                    !dashboard.IsCyclePreviewEnabled && wallpaperService.Status is { } status
+                        ? status.To
+                        : forecast.Conditions.Kind,
+                    forecast.Temperature
+                )
+                : null;
+
         void OnDashboardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
         {
             switch (args.PropertyName)

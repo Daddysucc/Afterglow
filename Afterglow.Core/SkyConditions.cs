@@ -339,17 +339,19 @@ public sealed class WeatherForecast
     private const string WeatherVariables =
         "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,rain,showers,"
         + "snowfall,visibility,shortwave_radiation,direct_radiation,diffuse_radiation,"
-        + "lightning_potential";
+        + "lightning_potential,temperature_2m";
 
     private const string AirVariables = "aerosol_optical_depth,dust";
 
     public WeatherForecast(
         IReadOnlyList<(DateTimeOffset Start, SkyConditions Conditions)> slots,
-        double altitude = 0
+        double altitude = 0,
+        IReadOnlyList<(DateTimeOffset Start, double Temperature)>? temperatures = null
     )
     {
         Slots = slots.OrderBy(s => s.Start).ToArray();
         Altitude = altitude;
+        Temperatures = (temperatures ?? []).OrderBy(t => t.Start).ToArray();
     }
 
     /// <summary>
@@ -359,6 +361,45 @@ public sealed class WeatherForecast
     public double Altitude { get; }
 
     public IReadOnlyList<(DateTimeOffset Start, SkyConditions Conditions)> Slots { get; }
+
+    /// <summary>
+    /// The air temperature (in °C, 2 m above the ground) at the start of each slot that has it.
+    /// </summary>
+    public IReadOnlyList<(DateTimeOffset Start, double Temperature)> Temperatures { get; }
+
+    /// <summary>
+    /// Gets the air temperature (in °C) at the given time, in between the slots around it, or
+    /// null if the forecast doesn't have it then.
+    /// </summary>
+    public double? GetTemperatureAt(DateTimeOffset instant)
+    {
+        if (
+            Temperatures.Count == 0
+            || instant < Temperatures[0].Start
+            || instant >= Temperatures[^1].Start + SlotDuration
+        )
+            return null;
+
+        for (var i = Temperatures.Count - 1; i >= 0; i--)
+        {
+            var (start, temperature) = Temperatures[i];
+            if (instant < start)
+                continue;
+
+            if (i == Temperatures.Count - 1)
+                return temperature;
+
+            var (nextStart, next) = Temperatures[i + 1];
+
+            // (not across a gap, where the models are missing it)
+            if (nextStart - start > SlotDuration)
+                return instant < start + SlotDuration ? temperature : null;
+
+            return temperature + (next - temperature) * ((instant - start) / (nextStart - start));
+        }
+
+        return null;
+    }
 
     private bool Covers(DateTimeOffset instant) =>
         Slots.Count > 0 && instant >= Slots[0].Start && instant < Slots[^1].Start + SlotDuration;
@@ -468,6 +509,15 @@ public sealed class WeatherForecast
                 writer.WriteEndArray();
             }
             writer.WriteEndArray();
+            writer.WriteStartArray("temperatures");
+            foreach (var (start, temperature) in Temperatures)
+            {
+                writer.WriteStartArray();
+                writer.WriteNumberValue(start.ToUnixTimeSeconds());
+                writer.WriteNumberValue(Math.Round(temperature, 2));
+                writer.WriteEndArray();
+            }
+            writer.WriteEndArray();
             writer.WriteEndObject();
         }
 
@@ -519,8 +569,27 @@ public sealed class WeatherForecast
                 );
             }
 
+            // (the temperature came later, so a forecast written down before it has none)
+            var temperatures = new List<(DateTimeOffset, double)>();
+            if (root.TryGetProperty("temperatures", out var temperatureSlots))
+            {
+                foreach (var slot in temperatureSlots.EnumerateArray())
+                {
+                    var values = slot.EnumerateArray().ToArray();
+                    if (values.Length != 2 || !IsTemperature(values[1].GetDouble()))
+                        return null;
+
+                    temperatures.Add(
+                        (
+                            DateTimeOffset.FromUnixTimeSeconds(values[0].GetInt64()),
+                            values[1].GetDouble()
+                        )
+                    );
+                }
+            }
+
             return double.IsFinite(altitude) && altitude is >= 0 and <= 1
-                ? (new WeatherForecast(slots, altitude), source, fetchedAt)
+                ? (new WeatherForecast(slots, altitude, temperatures), source, fetchedAt)
                 : null;
         }
         catch (Exception ex)
@@ -634,8 +703,12 @@ public sealed class WeatherForecast
         );
 
         var slots = new List<(DateTimeOffset, SkyConditions)>();
+        var temperatures = new List<(DateTimeOffset, double)>();
         foreach (var time in times)
         {
+            if (Get("temperature_2m", time) is { } temperature && IsTemperature(temperature))
+                temperatures.Add((DateTimeOffset.FromUnixTimeSeconds(time), temperature));
+
             var reading = new WeatherReading(
                 Get("weather_code", time) is { } code ? (int)Math.Round(code) : null,
                 Get("cloud_cover", time),
@@ -669,8 +742,12 @@ public sealed class WeatherForecast
             );
         }
 
-        return new WeatherForecast(slots, altitude);
+        return new WeatherForecast(slots, altitude, temperatures);
     }
+
+    // (anything else can't be right)
+    private static bool IsTemperature(double value) =>
+        double.IsFinite(value) && value is >= -100 and <= 70;
 
     // The location rounded to a tenth of a degree (about 10 km), which doesn't change the weather,
     // so that no more than that is sent

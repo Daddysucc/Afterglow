@@ -194,6 +194,7 @@ public partial class DashboardViewModel : ViewModelBase
                     OnPropertyChanged(nameof(LocationText));
                     OnPropertyChanged(nameof(StatusText));
                     OnPropertyChanged(nameof(TrayStatusText));
+                    OnPropertyChanged(nameof(TrayWeatherText));
                     OnPropertyChanged(nameof(TurnOnLightsText));
                     OnPropertyChanged(nameof(LightsStatusText));
                     OnPropertyChanged(nameof(UpdateAvailableTooltip));
@@ -487,6 +488,8 @@ public partial class DashboardViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(TargetConfiguration))]
     [NotifyPropertyChangedFor(nameof(TrayStatusText))]
     [NotifyPropertyChangedFor(nameof(NextTransitionText))]
+    [NotifyPropertyChangedFor(nameof(TrayWeatherText))]
+    [NotifyPropertyChangedFor(nameof(TrayTemperatureText))]
     [NotifyPropertyChangedFor(nameof(PauseBadgeText))]
     [NotifyPropertyChangedFor(nameof(GrayscaleBadgeText))]
     [NotifyPropertyChangedFor(nameof(LightsBadgeText))]
@@ -945,6 +948,39 @@ public partial class DashboardViewModel : ViewModelBase
         + CurrentConfiguration.Temperature.ToString("F0", CultureInfo.CurrentCulture)
         + " K · "
         + CurrentConfiguration.Brightness.ToString("P0", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// What the weather is now, and the air temperature in °C if it's known (set once the services
+    /// are up; null while the weather isn't turned on, or isn't known right now).
+    /// </summary>
+    public Func<(SkyKind Kind, double? Temperature)?>? CurrentWeatherSource { get; set; }
+
+    // e.g. "Overcast", at the end of the tray menu's transition line (rather than what the sky is
+    // on its way from and to, as on the dashboard)
+    public string? TrayWeatherText =>
+        CurrentWeatherSource?.Invoke() is { } weather
+            ? LocalizationManager.GetSkyKindName(weather.Kind)
+            : null;
+
+    // e.g. "22°C", or "72°F" where the region doesn't use the metric system, at the end of the
+    // tray menu's status line (apart from the weather, as nothing follows it)
+    public string? TrayTemperatureText =>
+        CurrentWeatherSource?.Invoke()?.Temperature is { } temperature
+            ? FormatTemperature(
+                temperature,
+                RegionInfo.CurrentRegion.IsMetric,
+                CultureInfo.CurrentCulture
+            )
+            : null;
+
+    internal static string FormatTemperature(double celsius, bool isMetric, CultureInfo culture)
+    {
+        // (+ 0.0 turns a negative zero, e.g. from -0.3, into a plain one)
+        var value =
+            Math.Round(isMetric ? celsius : celsius * 9 / 5 + 32, MidpointRounding.AwayFromZero)
+            + 0.0;
+        return value.ToString("F0", culture) + (isMetric ? "°C" : "°F");
+    }
 
     public StatusIndicatorKind StatusIndicator =>
         !IsEnabled || IsPaused

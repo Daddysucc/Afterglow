@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json;
 using AwesomeAssertions;
 using Xunit;
@@ -141,12 +142,14 @@ public class SkyConditionsSpecs
                 "time": [{{T0}}, {{T0 + 900}}],
                 "weather_code": [3, 3],
                 "cloud_cover": [100, null],
-                "rain": [0.5, 0.5]
+                "rain": [0.5, 0.5],
+                "temperature_2m": [10, null]
               },
               "hourly": {
                 "time": [{{T0}}, {{T0 + 3600}}],
                 "cloud_cover": [40, 40],
-                "visibility": [3000, 3000]
+                "visibility": [3000, 3000],
+                "temperature_2m": [12, 16]
               }
             }
             """
@@ -161,6 +164,34 @@ public class SkyConditionsSpecs
         forecast.Slots[0].Conditions.Rain.Should().BeApproximately(0.5, 1e-9);
         forecast.Slots[1].Conditions.Fog.Should().BeApproximately(0.5, 1e-9);
         forecast.Slots[1].Conditions.LowClouds.Should().BeGreaterThanOrEqualTo(0.85);
+        forecast.Temperatures.Select(t => t.Temperature).Should().Equal(10, 13);
+    }
+
+    [Fact]
+    public void I_get_the_temperature_in_between_the_slots_and_none_outside_the_forecast()
+    {
+        // Arrange
+        var start = DateTimeOffset.FromUnixTimeSeconds(T0);
+        var forecast = new WeatherForecast(
+            [(start, SkyConditions.Clear)],
+            temperatures:
+            [
+                (start, 10),
+                (start.AddMinutes(15), 14),
+                // (after a gap, where the models are missing it)
+                (start.AddMinutes(60), -2),
+            ]
+        );
+
+        // Act & Assert
+        forecast.GetTemperatureAt(start).Should().Be(10);
+        forecast.GetTemperatureAt(start.AddMinutes(7.5)).Should().BeApproximately(12, 1e-9);
+        forecast.GetTemperatureAt(start.AddMinutes(20)).Should().Be(14);
+        forecast.GetTemperatureAt(start.AddMinutes(40)).Should().BeNull();
+        forecast.GetTemperatureAt(start.AddMinutes(70)).Should().Be(-2);
+        forecast.GetTemperatureAt(start.AddMinutes(75)).Should().BeNull();
+        forecast.GetTemperatureAt(start.AddMinutes(-1)).Should().BeNull();
+        new WeatherForecast([]).GetTemperatureAt(start).Should().BeNull();
     }
 
     [Fact]
@@ -333,7 +364,8 @@ public class SkyConditionsSpecs
                 (start, new SkyConditions(LowClouds: 0.5, Haze: 0.25)),
                 (start.AddMinutes(15), new SkyConditions(Rain: 1, Storm: 0.7, Fog: 0.1)),
             ],
-            altitude: 0.375
+            altitude: 0.375,
+            temperatures: [(start, -3.25), (start.AddMinutes(15), 21.5)]
         );
         var fetchedAt = DateTimeOffset.FromUnixTimeSeconds(T0 - 60);
 
@@ -348,6 +380,21 @@ public class SkyConditionsSpecs
         when.Should().Be(fetchedAt);
         copy.Altitude.Should().Be(0.375);
         copy.Slots.Should().Equal(forecast.Slots);
+        copy.Temperatures.Should().Equal(forecast.Temperatures);
+    }
+
+    [Fact]
+    public void I_get_a_forecast_written_down_before_the_temperature_was_without_it()
+    {
+        // Act
+        var read = WeatherForecast.TryRead(
+            """{ "version": 1, "source": "x", "fetched": 0, "altitude": 0, "slots": [[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]] }"""
+        );
+
+        // Assert
+        read.Should().NotBeNull();
+        read!.Value.Forecast.Slots.Should().HaveCount(1);
+        read.Value.Forecast.Temperatures.Should().BeEmpty();
     }
 
     [Theory]
@@ -362,6 +409,9 @@ public class SkyConditionsSpecs
     )]
     [InlineData("""{ "version": 1, "source": "x", "fetched": 0, "altitude": 7, "slots": [] }""")]
     [InlineData("""{ "version": 1, "fetched": 0, "altitude": 0, "slots": [] }""")]
+    [InlineData(
+        """{ "version": 1, "source": "x", "fetched": 0, "altitude": 0, "slots": [], "temperatures": [[0, 500]] }"""
+    )]
     public void I_get_nothing_from_a_written_forecast_that_is_not_quite_right(string json)
     {
         // Act & Assert

@@ -167,6 +167,16 @@ public class WeatherService : IDisposable
         : _altitude > 0 ? SkyConditions.Clear with { Altitude = _altitude }
         : null;
 
+    /// <summary>
+    /// Gets the weather as the forecast has it at the given time (only while it's turned on, and
+    /// the forecast covers that time, rather than its weather fading away after it ran out), along
+    /// with the air temperature in °C, if the forecast has that.
+    /// </summary>
+    public (SkyConditions Conditions, double? Temperature)? GetForecastAt(DateTimeOffset instant) =>
+        Url is not null && _forecast?.GetAt(instant) is { } conditions
+            ? (conditions, _forecast.GetTemperatureAt(instant))
+            : null;
+
     public void Start()
     {
         _isStarted = true;

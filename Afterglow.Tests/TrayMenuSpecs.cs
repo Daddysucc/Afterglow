@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Afterglow.Localization;
 using Afterglow.Services;
 using Afterglow.ViewModels.Components;
@@ -52,6 +53,30 @@ public class TrayMenuSpecs
             Now + TimeSpan.FromSeconds(secondsLeft),
             Now,
             localization
+        );
+
+        // Assert
+        text.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(21.6, true, "22°C")]
+    [InlineData(21.5, true, "22°C")]
+    [InlineData(-0.3, true, "0°C")]
+    [InlineData(-4.6, true, "-5°C")]
+    [InlineData(22, false, "72°F")]
+    [InlineData(-17.9, false, "0°F")]
+    public void I_see_the_temperature_in_the_units_my_region_uses(
+        double celsius,
+        bool isMetric,
+        string expected
+    )
+    {
+        // Act
+        var text = DashboardViewModel.FormatTemperature(
+            celsius,
+            isMetric,
+            CultureInfo.InvariantCulture
         );
 
         // Assert

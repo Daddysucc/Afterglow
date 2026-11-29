@@ -245,26 +245,58 @@
                     VerticalAlignment="Center"
                     Fill="{Binding Dashboard.StatusIndicator, Converter={x:Static converters:StatusIndicatorKindToBrushConverter.Instance}}"
                 />
-                <TextBlock
+                <!--  Status, and the temperature at the end (styled as the status, apart from the
+                     weather below it, as nothing follows it)  -->
+                <Grid
                     Grid.Row="0"
                     Grid.Column="1"
                     Margin="0,10,0,0"
                     VerticalAlignment="Center"
-                    FontSize="13"
-                    FontWeight="SemiBold"
-                    Foreground="{DynamicResource TextPrimaryBrush}"
-                    Text="{Binding Dashboard.TrayStatusText}"
-                    TextWrapping="Wrap"
-                />
-                <TextBlock
+                    ColumnDefinitions="*,Auto"
+                    ColumnSpacing="10"
+                >
+                    <TextBlock
+                        Grid.Column="0"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource TextPrimaryBrush}"
+                        Text="{Binding Dashboard.TrayStatusText}"
+                        TextWrapping="Wrap"
+                    />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Top"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource TextPrimaryBrush}"
+                        IsVisible="{Binding Dashboard.TrayTemperatureText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Text="{Binding Dashboard.TrayTemperatureText}"
+                    />
+                </Grid>
+                <!--  The next transition, and the weather now at the end (while the sky shows it)  -->
+                <Grid
                     Grid.Row="1"
                     Grid.Column="1"
                     Margin="0,1,0,10"
-                    FontSize="11.5"
-                    Foreground="{DynamicResource AccentTextBrush}"
-                    Text="{Binding Dashboard.NextTransitionText}"
-                    TextWrapping="Wrap"
-                />
+                    ColumnDefinitions="*,Auto"
+                    ColumnSpacing="10"
+                >
+                    <TextBlock
+                        Grid.Column="0"
+                        FontSize="11.5"
+                        Foreground="{DynamicResource AccentTextBrush}"
+                        Text="{Binding Dashboard.NextTransitionText}"
+                        TextWrapping="Wrap"
+                    />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Top"
+                        FontSize="11.5"
+                        Foreground="{DynamicResource AccentTextBrush}"
+                        IsVisible="{Binding Dashboard.TrayWeatherText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Text="{Binding Dashboard.TrayWeatherText}"
+                    />
+                </Grid>
             </Grid>
             <Border Classes="divider" />
 
