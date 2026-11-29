@@ -2,6 +2,10 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.11.1
+
+- The wallpaper comes first in settings, on the Wallpaper & lights tab.
+
 ## 3.11.0
 
 - The lock screen can show the wallpaper's sky too (optional).
