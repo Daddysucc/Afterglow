@@ -8,6 +8,148 @@
     x:DataType="settings:SmartLightsSettingsTabViewModel"
 >
     <StackPanel Orientation="Vertical" Spacing="12">
+        <!--  Dynamic wallpaper (and accent color, for Windows Dynamic Lighting)  -->
+        <Border Classes="card">
+            <StackPanel Orientation="Vertical" Spacing="10">
+                <StackPanel Orientation="Vertical" Spacing="2">
+                    <TextBlock
+                        Classes="card-title"
+                        Text="{Binding LocalizationManager.DynamicWallpaperCardTitle}"
+                    />
+                    <TextBlock
+                        Classes="card-subtitle"
+                        Text="{Binding LocalizationManager.DynamicWallpaperCardSubtitle}"
+                        TextWrapping="Wrap"
+                    />
+                </StackPanel>
+
+                <Grid
+                    ColumnDefinitions="*,Auto"
+                    ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperEnabledTooltip}"
+                >
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="setting-label"
+                        Text="{Binding LocalizationManager.DynamicWallpaperEnabledLabel}"
+                    />
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding IsDynamicWallpaperEnabled}"
+                    />
+                </Grid>
+
+                <!--  The lock screen too (the primary display's sky)  -->
+                <Grid
+                    ColumnDefinitions="*,Auto"
+                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
+                    ToolTip.Tip="{Binding LocalizationManager.LockScreenMatchedTooltip}"
+                >
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="setting-label"
+                        Text="{Binding LocalizationManager.LockScreenMatchedLabel}"
+                    />
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding IsLockScreenMatched}"
+                    />
+                </Grid>
+
+                <Grid
+                    ColumnDefinitions="*,Auto"
+                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
+                    ToolTip.Tip="{Binding LocalizationManager.AccentColorMatchedTooltip}"
+                >
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="setting-label"
+                        Text="{Binding LocalizationManager.AccentColorMatchedLabel}"
+                    />
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding IsAccentColorMatched}"
+                    />
+                </Grid>
+
+                <!--  The weather in the sky (needs the location)  -->
+                <Grid
+                    ColumnDefinitions="*,Auto"
+                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
+                    ToolTip.Tip="{Binding LocalizationManager.SkyWeatherEnabledTooltip}"
+                >
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="setting-label"
+                        Text="{Binding LocalizationManager.SkyWeatherEnabledLabel}"
+                    />
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding IsSkyWeatherEnabled}"
+                    />
+                </Grid>
+                <TextBlock
+                    Classes="setting-hint"
+                    Text="{Binding LocalizationManager.SkyWeatherLocationMissingHint}"
+                    TextWrapping="Wrap"
+                >
+                    <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="IsDynamicWallpaperEnabled" />
+                            <Binding Path="IsSkyWeatherEnabled" />
+                            <Binding Path="IsLocationMissing" />
+                        </MultiBinding>
+                    </TextBlock.IsVisible>
+                </TextBlock>
+
+                <!--  Stepping through the day, to try it out  -->
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button
+                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
+                        Padding="10,6"
+                        Command="{Binding Dashboard.StepThroughDayCommand}"
+                        Theme="{DynamicResource MaterialOutlineButton}"
+                        ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
+                    >
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <materialIcons:MaterialIcon
+                                Width="16"
+                                Height="16"
+                                Kind="WeatherSunsetUp"
+                            />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                Text="{Binding LocalizationManager.DynamicWallpaperStepButton}"
+                            />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStopButton}"
+                        Padding="10,6"
+                        Command="{Binding Dashboard.StopSteppingThroughDayCommand}"
+                        IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
+                        Theme="{DynamicResource MaterialFlatButton}"
+                    >
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            Text="{Binding LocalizationManager.DynamicWallpaperStopButton}"
+                        />
+                    </Button>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="setting-hint"
+                        IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
+                        Text="{Binding Dashboard.SteppedTimeText}"
+                    />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
         <!--  Philips Hue  -->
         <Border Classes="card">
             <StackPanel Orientation="Vertical" Spacing="10">
@@ -676,148 +818,6 @@
                             Theme="{DynamicResource CompactTextBox}"
                         />
                     </Grid>
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <!--  Dynamic wallpaper (and accent color, for Windows Dynamic Lighting)  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.DynamicWallpaperCardTitle}"
-                    />
-                    <TextBlock
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.DynamicWallpaperCardSubtitle}"
-                        TextWrapping="Wrap"
-                    />
-                </StackPanel>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperEnabledTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.DynamicWallpaperEnabledLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsDynamicWallpaperEnabled}"
-                    />
-                </Grid>
-
-                <!--  The lock screen too (the primary display's sky)  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
-                    ToolTip.Tip="{Binding LocalizationManager.LockScreenMatchedTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.LockScreenMatchedLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsLockScreenMatched}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
-                    ToolTip.Tip="{Binding LocalizationManager.AccentColorMatchedTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.AccentColorMatchedLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsAccentColorMatched}"
-                    />
-                </Grid>
-
-                <!--  The weather in the sky (needs the location)  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
-                    ToolTip.Tip="{Binding LocalizationManager.SkyWeatherEnabledTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.SkyWeatherEnabledLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsSkyWeatherEnabled}"
-                    />
-                </Grid>
-                <TextBlock
-                    Classes="setting-hint"
-                    Text="{Binding LocalizationManager.SkyWeatherLocationMissingHint}"
-                    TextWrapping="Wrap"
-                >
-                    <TextBlock.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="IsDynamicWallpaperEnabled" />
-                            <Binding Path="IsSkyWeatherEnabled" />
-                            <Binding Path="IsLocationMissing" />
-                        </MultiBinding>
-                    </TextBlock.IsVisible>
-                </TextBlock>
-
-                <!--  Stepping through the day, to try it out  -->
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button
-                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
-                        Padding="10,6"
-                        Command="{Binding Dashboard.StepThroughDayCommand}"
-                        Theme="{DynamicResource MaterialOutlineButton}"
-                        ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
-                    >
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <materialIcons:MaterialIcon
-                                Width="16"
-                                Height="16"
-                                Kind="WeatherSunsetUp"
-                            />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                Text="{Binding LocalizationManager.DynamicWallpaperStepButton}"
-                            />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStopButton}"
-                        Padding="10,6"
-                        Command="{Binding Dashboard.StopSteppingThroughDayCommand}"
-                        IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
-                        Theme="{DynamicResource MaterialFlatButton}"
-                    >
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Text="{Binding LocalizationManager.DynamicWallpaperStopButton}"
-                        />
-                    </Button>
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-hint"
-                        IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
-                        Text="{Binding Dashboard.SteppedTimeText}"
-                    />
                 </StackPanel>
             </StackPanel>
         </Border>
