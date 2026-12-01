@@ -168,7 +168,7 @@ public class WallpaperService : IDisposable
     private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromSeconds(30);
 
     // Images drawn by an earlier version (e.g. with other skies) are told apart by this
-    private const string ImagePrefix = "Sky 4 ";
+    private const string ImagePrefix = "Sky 5 ";
 
     private const string OriginalWallpapersFileName = "Original wallpapers.txt";
     private const string OriginalAccentColorFileName = "Original accent color.txt";
@@ -1608,26 +1608,53 @@ public class WallpaperService : IDisposable
         var radiusX = Math.Max(width, height * 0.6f) * 0.75f;
         var radiusY = height * 0.5f;
 
+        // Monotone cubic Hermite (PCHIP) through (0, top), (0.55, middle), (1.0, horizon)
+        static float EvalSky(float topVal, float midVal, float horVal, float v)
+        {
+            const float h0 = 0.55f;
+            const float h1 = 0.45f;
+            var m0 = (midVal - topVal) / h0;
+            var m1 = (horVal - midVal) / h1;
+            var d1 = m0 * m1 <= 0 ? 0f : 3f * m0 * m1 / (1.45f * m1 + 1.55f * m0);
+
+            float ya,
+                yb,
+                da,
+                db,
+                h,
+                t;
+            if (v <= h0)
+            {
+                (ya, yb, da, db, h, t) = (topVal, midVal, m0, d1, h0, v / h0);
+            }
+            else
+            {
+                (ya, yb, da, db, h, t) = (midVal, horVal, d1, m1, h1, (v - h0) / h1);
+            }
+
+            var t2 = t * t;
+            var t3 = t2 * t;
+            return (2 * t3 - 3 * t2 + 1) * ya
+                + (t3 - 2 * t2 + t) * h * da
+                + (-2 * t3 + 3 * t2) * yb
+                + (t3 - t2) * h * db;
+        }
+
         void DrawRow(int y, byte[] row)
         {
             var v = height > 1 ? (float)y / (height - 1) : 0;
 
             // The sky, from the top to the middle (a little over halfway) to the horizon
-            var (skyFrom, skyTo, skyAmount) =
-                v <= 0.55f ? (top, middle, v / 0.55f) : (middle, horizon, (v - 0.55f) / 0.45f);
-            var skyR = skyFrom.R + (skyTo.R - skyFrom.R) * skyAmount;
-            var skyG = skyFrom.G + (skyTo.G - skyFrom.G) * skyAmount;
-            var skyB = skyFrom.B + (skyTo.B - skyFrom.B) * skyAmount;
+            var skyR = EvalSky(top.R, middle.R, horizon.R, v);
+            var skyG = EvalSky(top.G, middle.G, horizon.G, v);
+            var skyB = EvalSky(top.B, middle.B, horizon.B, v);
 
             // The band along the horizon, over the lower 60%
             var bandAlpha = 0f;
             if (v > 0.4f)
             {
                 var u = (v - 0.4f) / 0.6f;
-                bandAlpha =
-                    u <= 0.6f
-                        ? strength * 0.4f * (u / 0.6f)
-                        : strength * (0.4f + 0.5f * (u - 0.6f) / 0.4f);
+                bandAlpha = strength * 0.9f * u * u * (1.25f - 0.25f * u);
             }
 
             skyR += (glow.R - skyR) * bandAlpha;
@@ -1641,10 +1668,16 @@ public class WallpaperService : IDisposable
                 var dx = (x - centerX) / radiusX;
                 var t = MathF.Sqrt(dx * dx + dy * dy);
 
-                var alpha =
-                    t >= 1 ? 0
-                    : t <= 0.45f ? strength * (1 - 0.55f * t / 0.45f)
-                    : strength * 0.45f * (1 - (t - 0.45f) / 0.55f);
+                float alpha;
+                if (t >= 1)
+                {
+                    alpha = 0;
+                }
+                else
+                {
+                    var w = 1 - t;
+                    alpha = strength * w * w * (1 + 1.1f * t);
+                }
 
                 var i = x * 4;
                 row[i] = Dither(skyR + (glow.R - skyR) * alpha, x, y, 0);

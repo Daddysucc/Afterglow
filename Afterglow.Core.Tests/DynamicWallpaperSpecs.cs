@@ -21,7 +21,7 @@ public class DynamicWallpaperSpecs
         // Assert
         night.SkyTop.Should().Be(new WallpaperColor(6, 10, 34));
         night.GlowStrength.Should().Be(0);
-        day.SkyTop.Should().Be(new WallpaperColor(72, 110, 236));
+        day.SkyTop.Should().Be(new WallpaperColor(52, 114, 218));
     }
 
     [Fact]
@@ -381,5 +381,225 @@ public class DynamicWallpaperSpecs
         // Act & Assert
         DynamicWallpaper.GetSunElevation(north, summer).Should().BeGreaterThan(0);
         DynamicWallpaper.GetSunElevation(north, winter).Should().BeLessThan(0);
+    }
+
+    [Fact]
+    public void I_get_desaturated_pale_mist_in_daytime_fog_without_low_clouds_and_muted_night_fog()
+    {
+        // Act
+        var dayFog = DynamicWallpaper.GetPalette(30, new SkyConditions(Fog: 1));
+        var nightClear = DynamicWallpaper.GetPalette(-18, SkyConditions.Clear);
+        var nightFog = DynamicWallpaper.GetPalette(-18, new SkyConditions(Fog: 1));
+
+        // Assert (day fog desaturates and rises monotonically toward the horizon)
+        Saturation(dayFog.SkyTop).Should().BeLessThan(40);
+        dayFog.SkyTop.Red.Should().BeGreaterThan(150);
+        dayFog.SkyHorizon.Red.Should().BeGreaterThanOrEqualTo(dayFog.SkyTop.Red);
+
+        // (night fog stays dark and muted rather than bright blue)
+        (nightFog.SkyTop.Red + nightFog.SkyTop.Green + nightFog.SkyTop.Blue)
+            .Should()
+            .BeLessThan(95);
+        nightFog.SkyHorizon.Blue.Should().BeLessThan(nightClear.SkyHorizon.Blue);
+    }
+
+    [Fact]
+    public void I_get_dark_night_skies_without_flat_lift_washout()
+    {
+        // Act
+        var nightClear = DynamicWallpaper.GetPalette(-18, SkyConditions.Clear);
+        var nightStorm = DynamicWallpaper.GetPalette(
+            -18,
+            new SkyConditions(
+                LowClouds: 1,
+                MidClouds: 1,
+                HighClouds: 1,
+                Rain: 1,
+                Storm: 1,
+                CloudThickness: 0.8
+            )
+        );
+        var nightSnow = DynamicWallpaper.GetPalette(
+            -18,
+            new SkyConditions(LowClouds: 0.85, MidClouds: 0.5, Snow: 1)
+        );
+
+        // Assert
+        nightStorm.SkyTop.Red.Should().BeLessThanOrEqualTo(nightClear.SkyTop.Red);
+        (nightStorm.SkyTop.Red + nightStorm.SkyTop.Green + nightStorm.SkyTop.Blue)
+            .Should()
+            .BeLessThan(nightClear.SkyTop.Red + nightClear.SkyTop.Green + nightClear.SkyTop.Blue);
+        (nightSnow.SkyTop.Red + nightSnow.SkyTop.Green + nightSnow.SkyTop.Blue)
+            .Should()
+            .BeLessThan(65);
+    }
+
+    [Fact]
+    public void I_get_warm_tan_dust_at_midday_that_stays_dark_under_clouds_and_storms()
+    {
+        // Act
+        var clearDust = DynamicWallpaper.GetPalette(30, new SkyConditions(Dust: 1));
+        var overcastDust = DynamicWallpaper.GetPalette(
+            30,
+            new SkyConditions(LowClouds: 1, Dust: 1, CloudThickness: 0.5)
+        );
+        var stormDust = DynamicWallpaper.GetPalette(
+            30,
+            new SkyConditions(LowClouds: 1, Rain: 1, Storm: 1, Dust: 1, CloudThickness: 1)
+        );
+
+        // Assert
+        clearDust.SkyTop.Red.Should().BeGreaterThan(clearDust.SkyTop.Green);
+        clearDust.SkyTop.Green.Should().BeGreaterThan(clearDust.SkyTop.Blue);
+        (overcastDust.SkyTop.Red + overcastDust.SkyTop.Green + overcastDust.SkyTop.Blue)
+            .Should()
+            .BeLessThan(clearDust.SkyTop.Red + clearDust.SkyTop.Green + clearDust.SkyTop.Blue);
+        (stormDust.SkyTop.Red + stormDust.SkyTop.Green + stormDust.SkyTop.Blue)
+            .Should()
+            .BeLessThan(
+                overcastDust.SkyTop.Red + overcastDust.SkyTop.Green + overcastDust.SkyTop.Blue
+            );
+    }
+
+    [Fact]
+    public void I_get_high_clouds_lit_warmly_at_sunset_without_dulling_the_glow()
+    {
+        // Act
+        var clearSunset = DynamicWallpaper.GetPalette(-2, SkyConditions.Clear);
+        var highSunset = DynamicWallpaper.GetPalette(-2, new SkyConditions(HighClouds: 1));
+
+        // Assert
+        highSunset.Glow.Red.Should().BeGreaterThanOrEqualTo(clearSunset.Glow.Red);
+        highSunset.GlowStrength.Should().Be(1);
+        highSunset.SkyMiddle.Red.Should().BeGreaterThan(clearSunset.SkyMiddle.Red);
+    }
+
+    [Fact]
+    public void I_get_bright_silver_thin_overcast_and_darker_thick_overcast()
+    {
+        // Act
+        var thin = DynamicWallpaper.GetPalette(
+            30,
+            new SkyConditions(LowClouds: 1, CloudThickness: 0)
+        );
+        var thick = DynamicWallpaper.GetPalette(
+            30,
+            new SkyConditions(LowClouds: 1, CloudThickness: 1)
+        );
+
+        // Assert
+        (thin.SkyTop.Red + thin.SkyTop.Green + thin.SkyTop.Blue)
+            .Should()
+            .BeGreaterThan(thick.SkyTop.Red + thick.SkyTop.Green + thick.SkyTop.Blue + 50);
+    }
+
+    [Fact]
+    public void I_get_a_softer_brighter_horizon_in_high_humidity_and_no_change_when_dry()
+    {
+        // Act
+        var dry = DynamicWallpaper.GetPalette(30, SkyConditions.Clear);
+        var humid = DynamicWallpaper.GetPalette(30, new SkyConditions(Humidity: 1));
+
+        // Assert
+        Saturation(humid.SkyHorizon).Should().BeLessThan(Saturation(dry.SkyHorizon));
+        (humid.SkyHorizon.Red + humid.SkyHorizon.Green + humid.SkyHorizon.Blue)
+            .Should()
+            .BeGreaterThan(dry.SkyHorizon.Red + dry.SkyHorizon.Green + dry.SkyHorizon.Blue);
+    }
+
+    [Fact]
+    public void I_ignore_invisible_glow_color_differences_when_glow_strength_is_zero()
+    {
+        // Arrange
+        var a = new WallpaperPalette(
+            new(6, 10, 34),
+            new(17, 25, 84),
+            new(36, 50, 156),
+            new(36, 50, 156),
+            0
+        );
+        var b = a with { Glow = new(120, 40, 20) };
+
+        // Act & assert
+        DynamicWallpaper.GetDifference(a, b).Should().Be(0);
+    }
+
+    [Fact]
+    public void I_keep_warm_glow_in_foggy_sunset_and_separate_daytime_from_dusk_storms()
+    {
+        // Act
+        var foggySunset = DynamicWallpaper.GetPalette(-2, new SkyConditions(Fog: 1));
+        var middaySnow = DynamicWallpaper.GetPalette(
+            30,
+            new SkyConditions(LowClouds: 0.85, MidClouds: 0.5, Snow: 0.8)
+        );
+        var storm = new SkyConditions(
+            LowClouds: 1,
+            MidClouds: 1,
+            HighClouds: 1,
+            Rain: 1,
+            Storm: 1,
+            CloudThickness: 1
+        );
+        var middayStorm = DynamicWallpaper.GetPalette(30, storm);
+        var duskStorm = DynamicWallpaper.GetPalette(-6, storm);
+        var nightStorm = DynamicWallpaper.GetPalette(-18, storm);
+
+        // Assert
+        (foggySunset.Glow.Red - foggySunset.Glow.Blue)
+            .Should()
+            .BeGreaterThan(50);
+        foggySunset.GlowStrength.Should().BeGreaterThanOrEqualTo(0.5);
+        middaySnow.SkyHorizon.Red.Should().BeLessThan(240);
+
+        static int Brightness(WallpaperPalette p) => p.SkyTop.Red + p.SkyTop.Green + p.SkyTop.Blue;
+        Brightness(middayStorm).Should().BeGreaterThan(Brightness(duskStorm) + 50);
+        Brightness(duskStorm).Should().BeGreaterThan(Brightness(nightStorm));
+    }
+
+    [Fact]
+    public void I_keep_overcast_rain_storm_snow_and_fog_visually_distinct_by_brightness_and_contrast()
+    {
+        var overcast = new SkyConditions(LowClouds: 1, CloudThickness: 0.5);
+        var rain = new SkyConditions(
+            LowClouds: 0.9,
+            MidClouds: 0.5,
+            Rain: 0.65,
+            CloudThickness: 0.65
+        );
+        var storm = new SkyConditions(
+            LowClouds: 1,
+            MidClouds: 1,
+            HighClouds: 1,
+            Rain: 1,
+            Storm: 1,
+            CloudThickness: 1
+        );
+        var snow = new SkyConditions(LowClouds: 0.85, MidClouds: 0.5, Snow: 0.8);
+
+        static int HorizonBrightness(WallpaperPalette p) =>
+            p.SkyHorizon.Red + p.SkyHorizon.Green + p.SkyHorizon.Blue;
+
+        foreach (var elev in new[] { 30.0, -2.0, -18.0 })
+        {
+            var ov = HorizonBrightness(DynamicWallpaper.GetPalette(elev, overcast));
+            var rn = HorizonBrightness(DynamicWallpaper.GetPalette(elev, rain));
+            var st = HorizonBrightness(DynamicWallpaper.GetPalette(elev, storm));
+            var sn = HorizonBrightness(DynamicWallpaper.GetPalette(elev, snow));
+
+            sn.Should().BeGreaterThan(ov);
+            ov.Should().BeGreaterThan(rn);
+            rn.Should().BeGreaterThan(st);
+        }
+
+        // At night, fog reads clearly flatter top-to-horizon than overcast
+        var nightOvercast = DynamicWallpaper.GetPalette(-18, overcast);
+        var nightFog = DynamicWallpaper.GetPalette(-18, new SkyConditions(Fog: 1));
+        WallpaperColor
+            .GetDifference(nightFog.SkyTop, nightFog.SkyHorizon)
+            .Should()
+            .BeLessThan(
+                WallpaperColor.GetDifference(nightOvercast.SkyTop, nightOvercast.SkyHorizon)
+            );
     }
 }

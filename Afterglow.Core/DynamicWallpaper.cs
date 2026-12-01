@@ -67,10 +67,13 @@ public static class DynamicWallpaper
         (-6, new(new(34, 32, 62), new(72, 60, 108), new(132, 100, 138), new(210, 124, 80), 0.6)),
         (-2, new(new(58, 42, 66), new(104, 64, 86), new(196, 96, 70), new(236, 104, 40), 1)),
         (2, new(new(50, 52, 110), new(96, 90, 156), new(206, 156, 140), new(244, 160, 70), 0.9)),
-        (10, new(new(58, 80, 192), new(92, 118, 236), new(166, 176, 240), new(244, 214, 168), 0.6)),
+        (
+            10,
+            new(new(48, 86, 184), new(86, 130, 224), new(174, 192, 234), new(246, 214, 166), 0.55)
+        ),
         (
             30,
-            new(new(72, 110, 236), new(100, 140, 245), new(170, 190, 245), new(240, 230, 215), 0.3)
+            new(new(52, 114, 218), new(88, 152, 236), new(176, 208, 242), new(246, 238, 224), 0.25)
         ),
     ];
 
@@ -135,12 +138,16 @@ public static class DynamicWallpaper
     // from nothing, so a clear sky stays exactly as it is, and a little weather changes it a
     // little:
     // - clouds turn the colors towards a grey of the same brightness (slightly cool, as clouds
-    //   are) and hide the glow on the horizon: low ones the most, and high, thin ones only soften
-    //   and whiten the sky (and leave the glow, which lights them up at sunset)
-    // - rain and storms darken it, and snow makes it paler (snow clouds are pale even at night)
-    // - fog washes the sky's colors out towards one another
-    // - haze (smoke and pollution) whitens the sky and reddens the glow
-    // - dust turns it a dusty tan
+    //   are) and hide the glow on the horizon: low ones the most, while high, thin ones lighten
+    //   the sky and catch the glow from underneath at sunset
+    // - cloud optical thickness (from solar radiation) separates bright silver overcast from
+    //   brooding opaque stratus
+    // - rain and storms darken it, and snow makes it paler (bright by day, softly pale at night)
+    // - fog desaturates and washes the sky towards pale horizon mist by day (and dark mist at
+    //   night)
+    // - humidity adds a subtle milky veil near the daytime horizon
+    // - haze (smoke and pollution) warms/dims the lower sky toward ochre-grey and reddens the glow
+    // - dust turns it a warm sandy tan while keeping cloud/storm darkening
     // - high up (where there's less air overhead), the sky above is a deeper blue by day
     private static void ApplyWeather(double[] levels, SkyConditions conditions, double sunElevation)
     {
@@ -156,23 +163,58 @@ public static class DynamicWallpaper
         var fog = Part(conditions.Fog);
         var haze = Part(conditions.Haze);
         var dust = Part(conditions.Dust);
+        var thick = Part(conditions.CloudThickness);
+        var hum = Part(conditions.Humidity);
+
+        var day = Math.Clamp((sunElevation + 6) / 16, 0, 1);
+        var twilight = Math.Clamp(1 - Math.Abs(sunElevation + 1) / 9, 0, 1);
+        var glowVisible = Math.Clamp((sunElevation + 12) / 14, 0, 1);
 
         // (only by day: from the end of civil twilight to the sun being well up)
-        var altitude = Part(conditions.Altitude) * Math.Clamp((sunElevation + 6) / 16, 0, 1);
+        var altitude = Part(conditions.Altitude) * day;
 
-        // (each layer covers what the ones before it leave)
-        var grey = 1 - (1 - 0.8 * low) * (1 - 0.6 * mid) * (1 - 0.25 * high) * (1 - 0.05 * snow);
+        // (each layer covers what the ones before it leave; high clouds leave the sunset glow vivid)
+        var cloudGrey =
+            1 - (1 - 0.84 * low) * (1 - 0.62 * mid) * (1 - 0.22 * high) * (1 - 0.35 * snow);
+        var skyGrey = 1 - (1 - cloudGrey) * (1 - 0.85 * fog);
+        var glowGrey = 1 - (1 - 0.82 * low) * (1 - 0.55 * mid) * (1 - 0.30 * fog);
+
+        var deck = 1 - (1 - low) * (1 - mid);
+        var minBrightness = 0.24 + 0.14 * day;
         var brightness = Math.Max(
-            1 - 0.15 * low - 0.08 * mid - 0.2 * rain - 0.25 * storm + 0.15 * snow,
-            0.3
+            1
+                - 0.08 * low
+                - 0.04 * mid
+                - 0.16 * thick * deck
+                - 0.36 * rain
+                - 0.32 * storm
+                + 0.18 * snow,
+            minBrightness
         );
-        var lift = 14 * snow + 10 * fog + 6 * high + 8 * haze;
+
+        var overcastLift =
+            (24 * day + 14 * twilight * (1 - day) + 6 * (1 - day) * (1 - twilight))
+            * deck
+            * (1 - 0.78 * thick)
+            * (1 - 0.90 * rain)
+            * (1 - 0.95 * storm)
+            * (1 - 0.85 * snow)
+            * (1 - 0.85 * fog);
+        var snowLift = (18 * day + 12 * twilight * (1 - day) + 7 * (1 - day)) * snow;
+        var highLift = 24 * day * high * (1 - 0.7 * deck);
+
+        var underlight =
+            twilight
+            * Math.Clamp(0.85 * high + 0.45 * mid, 0, 1)
+            * (1 - 0.85 * low)
+            * (1 - 0.7 * fog);
         var glow = Math.Max(
             (1 - 0.75 * low)
                 * (1 - 0.5 * mid)
-                * (1 - 0.15 * rain)
-                * (1 - 0.5 * fog)
-                * (1 + 0.3 * haze),
+                * (1 - 0.20 * rain)
+                * (1 - 0.35 * fog)
+                * (1 + 0.3 * haze)
+                * (1 + 0.25 * underlight),
             0.05
         );
 
@@ -181,16 +223,22 @@ public static class DynamicWallpaper
         {
             var (r, g, b) = (levels[i], levels[i + 1], levels[i + 2]);
             var luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            var grey = i == 9 ? glowGrey : skyGrey;
+            var coolRed = 0.99 - 0.05 * rain - 0.04 * storm;
+            var coolGreen = 1.00 - 0.01 * rain - 0.01 * storm;
+            var coolBlue = 1.03 + 0.07 * rain + 0.08 * storm - 0.01 * snow - 0.02 * fog;
 
             double Tint(double value, double cool) =>
                 (value + (luminance * cool - value) * grey) * brightness;
 
-            (r, g, b) = (Tint(r, 0.97), Tint(g, 0.99), Tint(b, 1.06));
+            (r, g, b) = (Tint(r, coolRed), Tint(g, coolGreen), Tint(b, coolBlue));
 
-            // Dust: towards a tan of the same brightness
-            r += (luminance * 1.2 - r) * 0.75 * dust;
-            g += (luminance * 1.0 - g) * 0.75 * dust;
-            b += (luminance * 0.7 - b) * 0.75 * dust;
+            // Dust: computed after brightness so clouds/storms stay dark, towards a warm sandy tan
+            var lumAfter = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            var dustAmount = 0.88 * dust;
+            r += (lumAfter * 1.26 - r) * dustAmount;
+            g += (lumAfter * 1.00 - g) * dustAmount;
+            b += (lumAfter * 0.60 - b) * dustAmount;
 
             (levels[i], levels[i + 1], levels[i + 2]) = (r, g, b);
         }
@@ -200,26 +248,82 @@ public static class DynamicWallpaper
         foreach (var (i, amount) in new[] { (0, 1.0), (3, 0.5), (6, 0.25) })
         {
             levels[i] *= 1 - 0.25 * altitude * amount;
-            levels[i + 1] *= 1 - 0.2 * altitude * amount;
+            levels[i + 1] *= 1 - 0.20 * altitude * amount;
             levels[i + 2] *= 1 - 0.05 * altitude * amount;
         }
 
-        // Haze: the sky (not the glow) less blue, and the glow redder
-        for (var i = 0; i < 9; i += 3)
-            levels[i + 2] -= levels[i + 2] * 0.15 * haze;
-        levels[9] += 25 * haze;
-        levels[11] -= 30 * haze;
-
-        // Fog: the top, the middle and the horizon towards their average
-        for (var channel = 0; channel < 3; channel++)
+        // High/mid clouds lit from underneath by the sunset/sunrise glow
+        if (underlight > 0)
         {
-            var average = (levels[channel] + levels[3 + channel] + levels[6 + channel]) / 3;
-            for (var i = channel; i < 9; i += 3)
-                levels[i] += (average - levels[i]) * 0.6 * fog;
+            foreach (var (idx, amount) in new[] { (6, 0.22), (3, 0.32), (0, 0.10) })
+            {
+                for (var c = 0; c < 3; c++)
+                    levels[idx + c] += (levels[9 + c] - levels[idx + c]) * amount * underlight;
+            }
         }
 
+        // Humidity: milky horizon veil on humid days, fading up towards the zenith
+        if (hum > 0 && day > 0)
+        {
+            foreach (var (idx, weight) in new[] { (0, 0.06), (3, 0.24), (6, 0.55) })
+            {
+                var (r, g, b) = (levels[idx], levels[idx + 1], levels[idx + 2]);
+                var luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                var target = Math.Min(255, luminance + 38 * day);
+                var amount = weight * hum * day * (1 - 0.6 * deck);
+
+                levels[idx] += (target * 0.99 - r) * amount;
+                levels[idx + 1] += (target * 1.00 - g) * amount;
+                levels[idx + 2] += (target * 1.02 - b) * amount;
+            }
+        }
+
+        // Haze: vertically weighted ochre-grey veil near the horizon, and redder visible glow
+        if (haze > 0)
+        {
+            foreach (var (idx, weight) in new[] { (0, 0.20), (3, 0.45), (6, 0.70) })
+            {
+                var (r, g, b) = (levels[idx], levels[idx + 1], levels[idx + 2]);
+                var luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                var amount = weight * haze * (0.45 + 0.55 * day);
+                var liftH = 14 * day * haze * weight;
+
+                levels[idx] += (luminance * 1.12 - r) * amount + liftH;
+                levels[idx + 1] += (luminance * 1.02 - g) * amount + liftH * 0.75;
+                levels[idx + 2] += (luminance * 0.80 - b) * amount + liftH * 0.40;
+            }
+
+            levels[9] += 25 * haze * glowVisible;
+            levels[11] -= 30 * haze * glowVisible;
+        }
+
+        // Fog: pulls upper sky monotonically towards bright horizon mist by day (dark mist at night)
+        if (fog > 0)
+        {
+            for (var channel = 0; channel < 3; channel++)
+            {
+                var average = (levels[channel] + levels[3 + channel] + levels[6 + channel]) / 3;
+                var horSoft =
+                    levels[6 + channel] + (levels[3 + channel] - levels[6 + channel]) * 0.15 * fog;
+                var tgtTop = average + (horSoft - average) * day;
+                var tgtMid = average + (horSoft - average) * (0.35 + 0.65 * day);
+                var tgtHor = average + (horSoft - average) * (0.30 + 0.70 * day);
+
+                levels[channel] += (tgtTop - levels[channel]) * 0.70 * fog;
+                levels[3 + channel] += (tgtMid - levels[3 + channel]) * 0.78 * fog;
+                levels[6 + channel] += (tgtHor - levels[6 + channel]) * 0.70 * fog;
+            }
+
+            var fogLift = (24 * day + 4 * (1 - day)) * fog * (1 - 0.7 * rain) * (1 - 0.85 * storm);
+            for (var i = 0; i < 9; i++)
+                levels[i] += fogLift;
+            for (var i = 9; i < 12; i++)
+                levels[i] += fogLift * 0.5;
+        }
+
+        var totalLift = overcastLift + snowLift + highLift;
         for (var i = 0; i < 12; i++)
-            levels[i] = Math.Clamp(levels[i] + lift, 0, 255);
+            levels[i] = Math.Clamp(levels[i] + totalLift, 0, 255);
 
         levels[12] = Math.Clamp(levels[12] * glow, 0, 255);
     }
@@ -500,7 +604,7 @@ public static class DynamicWallpaper
 
     /// <summary>
     /// How different two wallpapers look: the largest difference in any color channel (0 to 255),
-    /// with the glow's strength counted on the same scale.
+    /// with the glow's color weighted by how much glow shows and its strength on the same scale.
     /// </summary>
     public static int GetDifference(WallpaperPalette a, WallpaperPalette b) =>
         Math.Max(
@@ -511,7 +615,11 @@ public static class DynamicWallpaper
             Math.Max(
                 Math.Max(
                     WallpaperColor.GetDifference(a.SkyHorizon, b.SkyHorizon),
-                    WallpaperColor.GetDifference(a.Glow, b.Glow)
+                    (int)
+                        Math.Round(
+                            WallpaperColor.GetDifference(a.Glow, b.Glow)
+                                * Math.Max(a.GlowStrength, b.GlowStrength)
+                        )
                 ),
                 (int)Math.Round(Math.Abs(a.GlowStrength - b.GlowStrength) * 255)
             )

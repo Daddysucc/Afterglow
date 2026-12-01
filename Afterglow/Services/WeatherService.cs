@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Text.Json;
 using System.Threading;
@@ -138,9 +140,19 @@ public class WeatherService : IDisposable
             ? WeatherForecast.GetUrl(location)
             : null;
 
+    private string? FallbackUrl =>
+        _settingsService.Location is { IsValid: true } location
+            ? WeatherForecast.GetFallbackUrl(location)
+            : null;
+
     private string? AirQualityUrl =>
         _settingsService.Location is { IsValid: true } location
             ? WeatherForecast.GetAirQualityUrl(location)
+            : null;
+
+    private string? AirQualityFallbackUrl =>
+        _settingsService.Location is { IsValid: true } location
+            ? WeatherForecast.GetAirQualityFallbackUrl(location)
             : null;
 
     /// <summary>
@@ -336,27 +348,47 @@ public class WeatherService : IDisposable
         _timer.Start();
     }
 
-    // Gets the response, or null if there isn't a usable one (whatever went wrong)
-    private static async Task<JsonElement?> TryGetJsonAsync(string? url)
+    // Gets the response, or null if there isn't a usable one (also noting whether the request was
+    // explicitly rejected with HTTP 400 / an API error object so a minimal fallback can be tried)
+    private static async Task<(JsonElement? Json, bool IsRejected)> TryGetJsonAsync(string? url)
     {
         if (url is null)
-            return null;
+            return (null, false);
 
         try
         {
             using var cancellation = new CancellationTokenSource(RequestTimeout);
             var json = await Http.Client.GetJsonAsync(url, cancellation.Token);
 
-            // (an error, e.g. a location the service doesn't cover, comes back as its reason)
-            return json.ValueKind == JsonValueKind.Object && !json.TryGetProperty("error", out _)
-                ? json
-                : null;
+            // (an error, e.g. an unsupported parameter or uncovered location, comes back as its reason)
+            if (json.ValueKind != JsonValueKind.Object)
+                return (null, false);
+
+            return json.TryGetProperty("error", out _) ? (null, true) : (json, false);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            Debug.WriteLine($"Weather: {ex}");
+            return (null, true);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Weather: {ex}");
-            return null;
+            return (null, false);
         }
+    }
+
+    private static async Task<JsonElement?> TryGetJsonWithFallbackAsync(
+        string? url,
+        string? fallbackUrl
+    )
+    {
+        var (json, isRejected) = await TryGetJsonAsync(url);
+        if (json is not null || !isRejected || fallbackUrl is null)
+            return json;
+
+        var (fallbackJson, _) = await TryGetJsonAsync(fallbackUrl);
+        return fallbackJson;
     }
 
     private async Task FetchAsync(string url)
@@ -368,8 +400,8 @@ public class WeatherService : IDisposable
         try
         {
             // The weather and the air come from separate services, so either can fail on its own
-            var weatherTask = TryGetJsonAsync(url);
-            var airTask = TryGetJsonAsync(AirQualityUrl);
+            var weatherTask = TryGetJsonWithFallbackAsync(url, FallbackUrl);
+            var airTask = TryGetJsonWithFallbackAsync(AirQualityUrl, AirQualityFallbackUrl);
             var (weather, air) = (await weatherTask, await airTask);
 
             var forecast = WeatherForecast.Parse(weather, air);

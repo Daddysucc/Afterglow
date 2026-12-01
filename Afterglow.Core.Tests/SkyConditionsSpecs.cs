@@ -397,6 +397,271 @@ public class SkyConditionsSpecs
         read.Value.Forecast.Temperatures.Should().BeEmpty();
     }
 
+    [Fact]
+    public void I_never_get_hourly_weather_codes_interpolated_into_unrelated_codes()
+    {
+        // Arrange (clear 0 at T0, thunderstorm 95 at T0 + 3600)
+        var hourly = Json(
+            $$"""
+            {
+              "hourly": {
+                "time": [{{T0}}, {{T0 + 3600}}],
+                "weather_code": [0, 95]
+              }
+            }
+            """
+        );
+
+        // Act
+        var forecast = WeatherForecast.Parse(hourly);
+
+        // Assert (quarters must stay clear or storm, never invented fog 48 or snow 71)
+        forecast.Slots.Should().HaveCount(8);
+        forecast.Slots[0].Conditions.IsClear.Should().BeTrue();
+        forecast.Slots[1].Conditions.IsClear.Should().BeTrue();
+        forecast.Slots[2].Conditions.IsClear.Should().BeTrue();
+        forecast.Slots[3].Conditions.Storm.Should().BeGreaterThan(0);
+        forecast.Slots.Should().OnlyContain(s => s.Conditions.Fog == 0 && s.Conditions.Snow == 0);
+    }
+
+    [Fact]
+    public void I_get_cape_boosting_storms_during_rain_but_not_on_dry_clear_days()
+    {
+        // Act
+        var dryCape = SkyConditions.FromReading(new WeatherReading(CloudCover: 0, Cape: 2500));
+        var wetCape = SkyConditions.FromReading(new WeatherReading(RainPerHour: 2.5, Cape: 2000));
+
+        // Assert
+        dryCape.Storm.Should().Be(0);
+        wetCape.Storm.Should().BeGreaterThan(0.8);
+    }
+
+    [Fact]
+    public void I_get_surface_smoke_haze_from_pm25_and_humidity_only_above_dry_baseline()
+    {
+        // Act
+        var dry = SkyConditions.FromReading(
+            new WeatherReading(CloudCover: 0, RelativeHumidity: 65, Pm25: 10)
+        );
+        var smokyHumid = SkyConditions.FromReading(
+            new WeatherReading(CloudCover: 0, RelativeHumidity: 100, Pm25: 150)
+        );
+
+        // Assert
+        dry.IsClear.Should().BeTrue();
+        smokyHumid.Humidity.Should().Be(1);
+        smokyHumid.Haze.Should().Be(1);
+    }
+
+    [Fact]
+    public void I_get_cloud_thickness_from_solar_radiation_when_coordinates_are_present()
+    {
+        // Arrange (midday UTC at equator around equinox -> high sun)
+        var noon = new DateTimeOffset(2026, 3, 20, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var thinOvercast = Json(
+            $$"""
+            {
+              "latitude": 0.0,
+              "longitude": 0.0,
+              "minutely_15": {
+                "time": [{{noon}}],
+                "cloud_cover_low": [100],
+                "cloud_cover_mid": [0],
+                "cloud_cover_high": [0],
+                "shortwave_radiation": [850]
+              }
+            }
+            """
+        );
+        var thickOvercast = Json(
+            $$"""
+            {
+              "latitude": 0.0,
+              "longitude": 0.0,
+              "minutely_15": {
+                "time": [{{noon}}],
+                "cloud_cover_low": [100],
+                "cloud_cover_mid": [0],
+                "cloud_cover_high": [0],
+                "shortwave_radiation": [80]
+              }
+            }
+            """
+        );
+
+        // Act
+        var thin = WeatherForecast.Parse(thinOvercast).Slots[0].Conditions;
+        var thick = WeatherForecast.Parse(thickOvercast).Slots[0].Conditions;
+
+        // Assert
+        thin.CloudThickness.Should().BeLessThan(0.2);
+        thick.CloudThickness.Should().BeGreaterThan(0.8);
+    }
+
+    [Fact]
+    public void I_get_hourly_cloud_layers_reconciled_with_15_minute_total_cover()
+    {
+        // Arrange (15-min total says 20%, hourly layers still say 100% low + 50% mid)
+        var weather = Json(
+            $$"""
+            {
+              "minutely_15": {
+                "time": [{{T0}}],
+                "cloud_cover": [20]
+              },
+              "hourly": {
+                "time": [{{T0}}],
+                "cloud_cover_low": [100],
+                "cloud_cover_mid": [50],
+                "cloud_cover_high": [0]
+              }
+            }
+            """
+        );
+
+        // Act
+        var c = WeatherForecast.Parse(weather).Slots[0].Conditions;
+        var total = 1 - (1 - c.LowClouds) * (1 - c.MidClouds) * (1 - c.HighClouds);
+
+        // Assert
+        total.Should().BeApproximately(0.2, 0.01);
+        c.LowClouds.Should().BeGreaterThan(c.MidClouds);
+    }
+
+    [Fact]
+    public void I_get_smooth_low_clouds_floor_for_trace_precipitation_and_full_floor_above_quarter()
+    {
+        // Act
+        var trace = SkyConditions.FromReading(new WeatherReading(RainPerHour: 0.2));
+        var steady = SkyConditions.FromReading(new WeatherReading(RainPerHour: 1.0));
+
+        // Assert (0.2 mm/h -> rain = 0.05 -> floor = 0.85 * 0.2 = 0.17; 1.0 mm/h -> rain = 0.25 -> 0.85)
+        trace.LowClouds.Should().BeApproximately(0.17, 1e-9);
+        steady.LowClouds.Should().BeApproximately(0.85, 1e-9);
+    }
+
+    [Fact]
+    public void I_get_extended_forecast_fields_round_tripped_and_urls_updated()
+    {
+        // Arrange
+        var start = DateTimeOffset.FromUnixTimeSeconds(T0);
+        var forecast = new WeatherForecast([
+            (start, new SkyConditions(LowClouds: 0.8, CloudThickness: 0.65, Humidity: 0.4)),
+        ]);
+
+        // Act
+        var json = forecast.Write("https://example/forecast", start);
+        var read = WeatherForecast.TryRead(json);
+        var weatherUrl = WeatherForecast.GetUrl(new GeoLocation(47.6, -122.3));
+        var airUrl = WeatherForecast.GetAirQualityUrl(new GeoLocation(47.6, -122.3));
+
+        // Assert
+        read.Should().NotBeNull();
+        read!.Value.Forecast.Slots.Should().Equal(forecast.Slots);
+        weatherUrl.Should().Contain("relative_humidity_2m").And.Contain("cape");
+        weatherUrl.Should().Contain("past_minutely_15=1").And.Contain("past_hours=1");
+        airUrl.Should().Contain("pm2_5").And.Contain("past_hours=1");
+    }
+
+    [Fact]
+    public void I_degrade_cleanly_when_regional_data_is_partial_or_out_of_range()
+    {
+        // Arrange (invalid 15-min cloud_cover, missing airQuality/coords/radiation/cape/humidity)
+        var outOfRange = Json(
+            $$"""
+            {
+              "minutely_15": {
+                "time": [{{T0}}],
+                "cloud_cover": [200]
+              },
+              "hourly": {
+                "time": [{{T0}}],
+                "cloud_cover_low": [80],
+                "cloud_cover_mid": [20],
+                "cloud_cover_high": [0]
+              }
+            }
+            """
+        );
+        var hourlyOnly = Json(
+            $$"""
+            {
+              "hourly": {
+                "time": [{{T0}}],
+                "cloud_cover_low": [100],
+                "cloud_cover_mid": [0],
+                "cloud_cover_high": [0]
+              }
+            }
+            """
+        );
+
+        // Act
+        var guarded = WeatherForecast.Parse(outOfRange).Slots[0].Conditions;
+        var hourlyFallback = WeatherForecast.Parse(hourlyOnly).Slots[0].Conditions;
+        var partialLayer = SkyConditions.FromReading(new WeatherReading(CloudCoverLow: 80));
+
+        // Assert
+        guarded.LowClouds.Should().BeApproximately(0.8, 1e-9);
+        guarded.MidClouds.Should().BeApproximately(0.2, 1e-9);
+        hourlyFallback.LowClouds.Should().Be(1);
+        hourlyFallback.CloudThickness.Should().BeApproximately(0.55, 1e-9);
+        partialLayer.LowClouds.Should().BeApproximately(0.8, 1e-9);
+    }
+
+    [Fact]
+    public void I_provide_minimal_fallback_urls_that_parse_cleanly_with_core_variables_only()
+    {
+        // Arrange
+        var location = new GeoLocation(47.64, -122.36);
+        var fallbackPayload = Json(
+            $$"""
+            {
+              "hourly": {
+                "time": [{{T0}}],
+                "weather_code": [61],
+                "cloud_cover": [85],
+                "rain": [1.2],
+                "snowfall": [0.0],
+                "temperature_2m": [8.5]
+              }
+            }
+            """
+        );
+
+        // Act
+        var fallbackUrl = WeatherForecast.GetFallbackUrl(location);
+        var airFallbackUrl = WeatherForecast.GetAirQualityFallbackUrl(location);
+        var forecast = WeatherForecast.Parse(fallbackPayload);
+        var c = forecast.Slots[0].Conditions;
+
+        // Assert
+        fallbackUrl.Should().Contain("latitude=47.6&longitude=-122.4");
+        fallbackUrl
+            .Should()
+            .Contain("hourly=weather_code,cloud_cover,rain,snowfall,temperature_2m");
+        fallbackUrl
+            .Should()
+            .NotContain("minutely_15")
+            .And.NotContain("past_minutely_15")
+            .And.NotContain("past_hours")
+            .And.NotContain("cape")
+            .And.NotContain("relative_humidity_2m");
+
+        airFallbackUrl.Should().Contain("hourly=aerosol_optical_depth,dust");
+        airFallbackUrl.Should().NotContain("pm2_5").And.NotContain("past_hours");
+
+        forecast.Slots.Should().HaveCount(4);
+        c.MidClouds.Should().BeApproximately(0.85, 1e-9);
+        c.Rain.Should().BeApproximately(0.3, 1e-9);
+        c.LowClouds.Should().BeApproximately(0.85, 1e-9);
+        c.CloudThickness.Should().BeGreaterThan(0);
+        c.Humidity.Should().Be(0);
+        c.Haze.Should().Be(0);
+        c.Dust.Should().Be(0);
+        forecast.Temperatures[0].Temperature.Should().Be(8.5);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not json")]

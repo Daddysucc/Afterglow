@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.11.4
+
+- Clearer, smoother sky gradients and more distinct weather colors.
+- More reliable weather skies across regions and air conditions.
+
 ## 3.11.3
 
 - Runs on .NET 11, the latest version of .NET.
