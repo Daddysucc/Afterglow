@@ -2,6 +2,12 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.1
+
+- Simultaneous room-level Philips Hue updates with automatic per-bulb confirmation and fallback.
+- Faster, more reliable Hue syncing during preview and rapid changes while respecting external overrides.
+- Lower idle overhead and improved timer, gamma, and shutdown reliability.
+
 ## 3.12.0
 
 - Live GPU-rendered spectral sky wallpaper behind desktop icons.

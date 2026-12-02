@@ -12,6 +12,7 @@ public class ExternalApplicationService
     private readonly System.Threading.Lock _foregroundCacheLock = new();
     private nint _cachedForegroundHandle;
     private int _cachedForegroundPid;
+    private string? _cachedForegroundExecutablePath;
     private bool _cachedForegroundIsIgnored;
 
     // Applications that we don't want to show to the user
@@ -40,7 +41,7 @@ public class ExternalApplicationService
             || _ignoredApplicationNames.Contains(executableFileName);
     }
 
-    private bool IsIgnoredForegroundWindow(Window window)
+    private (string? ExecutableFilePath, bool IsIgnored) GetForegroundWindowInfo(Window window)
     {
         var handle = window.Handle;
         var pid = window.GetProcessId();
@@ -48,7 +49,7 @@ public class ExternalApplicationService
         using (_foregroundCacheLock.EnterScope())
         {
             if (handle == _cachedForegroundHandle && pid == _cachedForegroundPid)
-                return _cachedForegroundIsIgnored;
+                return (_cachedForegroundExecutablePath, _cachedForegroundIsIgnored);
         }
 
         var executableFilePath = TryGetExecutableFilePath(window);
@@ -59,11 +60,18 @@ public class ExternalApplicationService
         {
             _cachedForegroundHandle = handle;
             _cachedForegroundPid = pid;
+            _cachedForegroundExecutablePath = executableFilePath;
             _cachedForegroundIsIgnored = isIgnored;
         }
 
-        return isIgnored;
+        return (executableFilePath, isIgnored);
     }
+
+    private string? TryGetForegroundExecutableFilePath(Window window) =>
+        GetForegroundWindowInfo(window).ExecutableFilePath;
+
+    private bool IsIgnoredForegroundWindow(Window window) =>
+        GetForegroundWindowInfo(window).IsIgnored;
 
     public IEnumerable<ExternalApplication> GetAllRunningApplications()
     {
@@ -83,13 +91,14 @@ public class ExternalApplicationService
     }
 
     // The window in focus, as checked against the whitelist
-    private sealed class WhitelistWindow(Window window) : IWhitelistWindow
+    private sealed class WhitelistWindow(Window window, Func<Window, string?> getExecutableFilePath)
+        : IWhitelistWindow
     {
         public string? TryGetTitle() => window.TryGetTitle();
 
         // Normalized the same way as the whitelisted applications, so that they can be compared
         public string? TryGetExecutableFilePath() =>
-            ExternalApplicationService.TryGetExecutableFilePath(window) is { } path
+            getExecutableFilePath(window) is { } path
                 ? new ExternalApplication(path).ExecutableFilePath
                 : null;
 
@@ -114,7 +123,7 @@ public class ExternalApplicationService
             return null;
         }
 
-        return new WhitelistWindow(window);
+        return new WhitelistWindow(window, TryGetForegroundExecutableFilePath);
     }
 
     /// <summary>

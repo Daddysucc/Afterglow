@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using PowerKit;
 
 namespace Afterglow.PlatformInterop.Internal;
@@ -15,6 +16,7 @@ internal partial class WndProcSponge(
     // We only need the reference to the delegate to prevent it from being garbage collected too early
     // ReSharper disable once UnusedMember.Local
     private readonly WndProc _wndProc = wndProc;
+    private int _isDisposed;
 
     ~WndProcSponge() => Dispose();
 
@@ -35,6 +37,9 @@ internal partial class WndProcSponge(
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+            return;
+
         if (!NativeMethods.DestroyWindow(windowHandle))
         {
             Debug.WriteLine(
@@ -50,6 +55,8 @@ internal partial class WndProcSponge(
                     + $"Error {Marshal.GetLastWin32Error()}."
             );
         }
+
+        GC.SuppressFinalize(this);
     }
 }
 

@@ -20,7 +20,7 @@ public partial class GammaService : IDisposable
     private bool _isDisposed;
 
     // Keyed by GDI device name (e.g. \.DISPLAY1), which stays valid as long as the display is connected
-    private IReadOnlyDictionary<string, DeviceContext> _deviceContexts =
+    private volatile IReadOnlyDictionary<string, DeviceContext> _deviceContexts =
         new Dictionary<string, DeviceContext>();
     private bool _areDeviceContextsValid;
     private DateTimeOffset _lastGammaInvalidationTimestamp = DateTimeOffset.MinValue;
@@ -197,6 +197,7 @@ public partial class GammaService : IDisposable
         var isForegroundCheck = _isForegroundCheckPending;
         _isForegroundCheckPending = false;
         var isUpdated = false;
+        var isVerified = false;
         var detectedExternalOverride = false;
         var instant = DateTimeOffset.Now;
 
@@ -223,9 +224,10 @@ public partial class GammaService : IDisposable
                     )
                         continue;
 
-                    var red = GetRed(configuration) * configuration.Brightness;
-                    var green = GetGreen(configuration) * configuration.Brightness;
-                    var blue = GetBlue(configuration) * configuration.Brightness;
+                    var (r, g, b) = WhitePoint.GetRgb(configuration.Temperature);
+                    var red = r * configuration.Brightness;
+                    var green = g * configuration.Brightness;
+                    var blue = b * configuration.Brightness;
 
                     // When triggered only by polling or focus change and our target hasn't moved,
                     // verify hardware LUT first and skip redundant SetDeviceGammaRamp writes
@@ -236,6 +238,7 @@ public partial class GammaService : IDisposable
                     )
                     {
                         _writeTracker.RecordSuccess(deviceName, configuration);
+                        isVerified = true;
                         continue;
                     }
 
@@ -273,7 +276,7 @@ public partial class GammaService : IDisposable
         if (detectedExternalOverride)
             _lastGammaInvalidationTimestamp = DateTimeOffset.Now;
 
-        if (isUpdated)
+        if (isUpdated || isVerified)
             _lastUpdateTimestamp = DateTimeOffset.Now;
     }
 
@@ -331,16 +334,4 @@ public partial class GammaService : IDisposable
         _eventSubscription.Dispose();
         Disposable.Merge(_deviceContexts.Values).Dispose();
     }
-}
-
-public partial class GammaService
-{
-    private static double GetRed(ColorConfiguration configuration) =>
-        WhitePoint.GetRgb(configuration.Temperature).Red;
-
-    private static double GetGreen(ColorConfiguration configuration) =>
-        WhitePoint.GetRgb(configuration.Temperature).Green;
-
-    private static double GetBlue(ColorConfiguration configuration) =>
-        WhitePoint.GetRgb(configuration.Temperature).Blue;
 }

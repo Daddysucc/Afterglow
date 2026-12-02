@@ -53,9 +53,15 @@ public class HueServiceSpecs : IDisposable
 
         public bool IsReachable { get; set; } = true;
 
-        // How many light commands are answered with "too many requests", or accepted but lost
+        // How many light commands are answered with "too many requests", accepted but lost,
+        // or answered with CLIP v2 JSON error body
         public int BusyPuts { get; set; }
+        public int BusyErrorPuts { get; set; }
         public int DroppedPuts { get; set; }
+        public bool ExposeGroupedLight { get; set; }
+        public bool FailGroupedLight { get; set; }
+        public TaskCompletionSource? PauseNextLightGet { get; set; }
+        public TaskCompletionSource? PauseNextPut { get; set; }
 
         private int _pairingAttempts;
 
@@ -63,6 +69,15 @@ public class HueServiceSpecs : IDisposable
             Requests
                 .Where(r => r.Method == HttpMethod.Put)
                 .Select(r => (r.Path.Split('/').Last(), r.Body));
+
+        public IEnumerable<(string Resource, string Id, string Body)> ResourcePuts =>
+            Requests
+                .Where(r => r.Method == HttpMethod.Put)
+                .Select(r =>
+                {
+                    var parts = r.Path.Split('/');
+                    return (parts[^2], parts[^1], r.Body);
+                });
 
         public async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -113,6 +128,12 @@ public class HueServiceSpecs : IDisposable
             switch (request.Method.Method, uri.AbsolutePath)
             {
                 case ("GET", "/clip/v2/resource/light"):
+                    if (PauseNextLightGet is { } gate)
+                    {
+                        PauseNextLightGet = null;
+                        await gate.Task;
+                    }
+
                     lock (Lights)
                     {
                         return Json(
@@ -125,8 +146,13 @@ public class HueServiceSpecs : IDisposable
                 case ("GET", "/clip/v2/resource/room"):
                     lock (Lights)
                     {
+                        var services = ExposeGroupedLight
+                            ? ",\"services\":[{\"rid\":\"group-1\",\"rtype\":\"grouped_light\"}]"
+                            : "";
                         return Json(
-                            "{\"errors\":[],\"data\":[{\"id\":\"room-1\",\"metadata\":{\"name\":\"Living room\"},\"children\":["
+                            "{\"errors\":[],\"data\":[{\"id\":\"room-1\",\"metadata\":{\"name\":\"Living room\"}"
+                                + services
+                                + ",\"children\":["
                                 + string.Join(
                                     ",",
                                     Lights.Keys.Select(id =>
@@ -140,12 +166,71 @@ public class HueServiceSpecs : IDisposable
                 case ("GET", "/clip/v2/resource/zone"):
                     return Json("""{"errors":[],"data":[]}""");
 
-                case ("PUT", var path) when path.StartsWith("/clip/v2/resource/light/"):
+                case ("PUT", "/clip/v2/resource/grouped_light/group-1"):
                 {
+                    if (!ExposeGroupedLight || FailGroupedLight)
+                        return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
                     if (BusyPuts > 0)
                     {
                         BusyPuts--;
                         return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                    }
+
+                    if (BusyErrorPuts > 0)
+                    {
+                        BusyErrorPuts--;
+                        return Json("""{"errors":[{"description":"bridge busy"}],"data":[]}""");
+                    }
+
+                    using var document = JsonDocument.Parse(body);
+                    var root = document.RootElement;
+
+                    lock (Lights)
+                    {
+                        foreach (var id in Lights.Keys.ToArray())
+                        {
+                            var light = Lights[id];
+                            if (!light.IsOn)
+                                continue;
+
+                            if (root.TryGetProperty("color_temperature", out var temperature))
+                                light = light with
+                                {
+                                    Mirek = temperature.GetProperty("mirek").GetInt32(),
+                                };
+
+                            if (root.TryGetProperty("dimming", out var dimming))
+                                light = light with
+                                {
+                                    Brightness = dimming.GetProperty("brightness").GetDouble(),
+                                };
+
+                            Lights[id] = light;
+                        }
+                    }
+
+                    return Json("""{"errors":[],"data":[]}""");
+                }
+
+                case ("PUT", var path) when path.StartsWith("/clip/v2/resource/light/"):
+                {
+                    if (PauseNextPut is { } putGate)
+                    {
+                        PauseNextPut = null;
+                        await putGate.Task;
+                    }
+
+                    if (BusyPuts > 0)
+                    {
+                        BusyPuts--;
+                        return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                    }
+
+                    if (BusyErrorPuts > 0)
+                    {
+                        BusyErrorPuts--;
+                        return Json("""{"errors":[{"description":"bridge busy"}],"data":[]}""");
                     }
 
                     if (DroppedPuts > 0)
@@ -1241,6 +1326,207 @@ public class HueServiceSpecs : IDisposable
         HueService.IsCertificateAccepted("ABCD", null).Should().BeTrue();
         HueService.IsCertificateAccepted("ABCD", "abcd").Should().BeTrue();
         HueService.IsCertificateAccepted("ABCD", "1234").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task I_get_multiple_bulbs_in_a_room_updated_simultaneously_via_grouped_light_and_confirmed()
+    {
+        var settings = CreateSettings();
+        settings.IsHueBrightnessFollowed = true;
+        var bridge = new FakeBridge
+        {
+            ExposeGroupedLight = true,
+            Lights =
+            {
+                ["lamp1"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp2"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp3"] = new FakeBridge.Light(true, 200, 90),
+            },
+        };
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+        service.Start();
+
+        await service.PollAsync();
+
+        bridge.Lights["lamp1"].Should().Be(new FakeBridge.Light(true, 387, 60));
+        bridge.Lights["lamp2"].Should().Be(new FakeBridge.Light(true, 387, 60));
+        bridge.Lights["lamp3"].Should().Be(new FakeBridge.Light(true, 387, 60));
+        bridge
+            .ResourcePuts.Should()
+            .ContainSingle()
+            .Which.Should()
+            .Match<(string Resource, string Id, string Body)>(p =>
+                p.Resource == "grouped_light" && p.Id == "group-1"
+            );
+
+        // Once settled, a single one-shot APS-ACKed unicast confirms each bulb cleanly
+        _now += TimeSpan.FromSeconds(5);
+        await service.PollAsync();
+
+        bridge
+            .ResourcePuts.Count(p => p.Resource == "light")
+            .Should()
+            .Be(3, "each bulb receives one confirmation unicast after settling");
+    }
+
+    [Fact]
+    public async Task I_do_not_overwrite_an_externally_changed_bulb_when_other_bulbs_in_the_room_update()
+    {
+        var settings = CreateSettings();
+        var bridge = new FakeBridge
+        {
+            ExposeGroupedLight = true,
+            Lights =
+            {
+                ["lamp1"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp2"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp3"] = new FakeBridge.Light(true, 200, 90),
+            },
+        };
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+        service.Start();
+
+        await service.PollAsync();
+        bridge.Requests.Clear();
+
+        // Externally change lamp2 (e.g. Alexa / Hue switch) after settle
+        bridge.Lights["lamp2"] = bridge.Lights["lamp2"] with
+        {
+            Mirek = 160,
+        };
+        _now += TimeSpan.FromSeconds(5);
+        await service.PollAsync();
+
+        // Now move the target significantly so lamp1 & lamp3 need updates
+        settings.DayConfiguration = new ColorConfiguration(3000, 0.6);
+        settings.EveningConfiguration = settings.DayConfiguration;
+        settings.NightConfiguration = settings.DayConfiguration;
+        _now += TimeSpan.FromSeconds(5);
+        bridge.Requests.Clear();
+        await service.PollAsync();
+
+        bridge.Lights["lamp1"].Mirek.Should().Be(454);
+        bridge.Lights["lamp3"].Mirek.Should().Be(454);
+        bridge
+            .Lights["lamp2"]
+            .Mirek.Should()
+            .Be(160, "externally changed bulb must stay untouched");
+        bridge
+            .ResourcePuts.Where(p => p.Resource == "grouped_light")
+            .Should()
+            .BeEmpty("room must fall back to unicasts when one bulb is left alone");
+        bridge.ResourcePuts.Select(p => p.Id).Should().BeEquivalentTo(["lamp1", "lamp3"]);
+    }
+
+    [Fact]
+    public async Task I_fall_back_to_individual_bulbs_when_grouped_light_fails()
+    {
+        var settings = CreateSettings();
+        var bridge = new FakeBridge
+        {
+            ExposeGroupedLight = true,
+            FailGroupedLight = true,
+            Lights =
+            {
+                ["lamp1"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp2"] = new FakeBridge.Light(true, 200, 90),
+            },
+        };
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+        service.Start();
+
+        await service.PollAsync();
+
+        bridge.Lights["lamp1"].Mirek.Should().Be(387);
+        bridge.Lights["lamp2"].Mirek.Should().Be(387);
+        bridge.ResourcePuts.Count(p => p.Resource == "light").Should().Be(2);
+    }
+
+    [Fact]
+    public async Task I_coalesce_a_target_change_that_arrives_while_a_poll_is_in_flight()
+    {
+        var settings = CreateSettings();
+        var bridge = new FakeBridge { Lights = { ["lamp"] = new FakeBridge.Light(true, 200, 90) } };
+        var gate = new TaskCompletionSource();
+        bridge.PauseNextLightGet = gate;
+
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+        var target = new HueTarget(new ColorConfiguration(6500, 1), false, true);
+        service.SetTargetSource(() => target);
+        service.Start();
+
+        var firstPoll = service.PollAsync(true);
+
+        // Target changes while the first GET is in flight
+        target = new HueTarget(new ColorConfiguration(1900, 1), false, false);
+        service.NotifyTargetChanged();
+
+        gate.SetResult();
+        await firstPoll;
+
+        bridge
+            .Lights["lamp"]
+            .Mirek.Should()
+            .Be(454, "latest target after preview ends must be applied");
+    }
+
+    [Fact]
+    public async Task I_retry_when_the_bridge_returns_a_transient_error_body()
+    {
+        var settings = CreateSettings();
+        var (service, bridge) = CreateService(settings);
+        using var _ = service;
+        bridge.BusyErrorPuts = 1;
+
+        await service.PollAsync();
+
+        bridge.Lights["lamp"].Mirek.Should().Be(387);
+        service.FollowedLightCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task I_ignore_unforced_overlapping_poll_but_coalesce_forced_poll_during_send()
+    {
+        var settings = CreateSettings();
+        var bridge = new FakeBridge { Lights = { ["lamp"] = new FakeBridge.Light(true, 200, 90) } };
+        var getGate = new TaskCompletionSource();
+        bridge.PauseNextLightGet = getGate;
+
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+        service.Start();
+
+        var firstPoll = service.PollAsync(isForced: false);
+
+        // Background (unforced) poll arriving while a poll is already in flight must be ignored
+        await service.PollAsync(isForced: false);
+        getGate.SetResult();
+        await firstPoll;
+
+        bridge
+            .Requests.Count(r => r.Method == HttpMethod.Get && r.Path == "/clip/v2/resource/light")
+            .Should()
+            .Be(1, "unforced overlap should not enqueue a second immediate poll");
+
+        // Forced change arriving during SendBatchAsync (after target was read) must coalesce and run
+        var putGate = new TaskCompletionSource();
+        bridge.PauseNextPut = putGate;
+        var target = new HueTarget(new ColorConfiguration(6500, 1), false, false);
+        service.SetTargetSource(() => target);
+        var secondPoll = service.PollAsync(isForced: true);
+
+        await WaitForAsync(() => bridge.PauseNextPut is null);
+        target = new HueTarget(new ColorConfiguration(1900, 1), false, false);
+        await service.PollAsync(isForced: true);
+
+        putGate.SetResult();
+        await secondPoll;
+
+        bridge.Lights["lamp"].Mirek.Should().Be(454);
     }
 
     public void Dispose()

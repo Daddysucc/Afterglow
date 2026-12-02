@@ -74,8 +74,16 @@ public sealed class SingleInstance : IDisposable
     /// </summary>
     public static bool TryActivateRunningInstance(string name)
     {
-        if (!EventWaitHandle.TryOpenExisting(GetActivationEventName(name), out var activationEvent))
+        EventWaitHandle? activationEvent;
+        try
+        {
+            if (!EventWaitHandle.TryOpenExisting(GetActivationEventName(name), out activationEvent))
+                return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
             return false;
+        }
 
         using (activationEvent)
         {

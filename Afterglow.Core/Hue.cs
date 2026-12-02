@@ -41,7 +41,8 @@ public sealed record HueRoom(
     string Id,
     string Name,
     IReadOnlyList<string> DeviceIds,
-    IReadOnlyList<string> LightIds
+    IReadOnlyList<string> LightIds,
+    string? GroupedLightId = null
 )
 {
     public bool Contains(HueLight light) => Contains(light.Id, light.DeviceId);
@@ -66,7 +67,26 @@ public readonly record struct HueCommand(
     double? ColorY,
     int TransitionMilliseconds,
     // Turns it on or off (or leaves it as it is, without)
-    bool? IsOn = null
+    bool? IsOn = null,
+    bool IsConfirmation = false
+);
+
+/// <summary>
+/// A simultaneous room/zone command sent to a CLIP v2 grouped_light resource, along with its
+/// member per-light commands for state tracking and automatic unicast fallback.
+/// </summary>
+public sealed record HueGroupCommand(
+    string GroupedLightId,
+    HueCommand Payload,
+    IReadOnlyList<HueCommand> MemberCommands
+);
+
+/// <summary>
+/// Room-level multicast group commands paired with any remaining individual light commands.
+/// </summary>
+public sealed record HueCommandBatch(
+    IReadOnlyList<HueGroupCommand> GroupCommands,
+    IReadOnlyList<HueCommand> LightCommands
 );
 
 /// <summary>
@@ -188,9 +208,34 @@ public static class HueJson
                 }
             }
 
+            string? groupedLightId = null;
+            if (
+                item.TryGetProperty("services", out var services)
+                && services.ValueKind == JsonValueKind.Array
+            )
+            {
+                foreach (var service in services.EnumerateArray())
+                {
+                    if (
+                        GetString(service, "rtype") == "grouped_light"
+                        && GetString(service, "rid") is { } groupRid
+                    )
+                    {
+                        groupedLightId = groupRid;
+                        break;
+                    }
+                }
+            }
+
             var name = GetString(GetObject(item, "metadata"), "name");
             rooms.Add(
-                new HueRoom(id, string.IsNullOrWhiteSpace(name) ? id : name, deviceIds, lightIds)
+                new HueRoom(
+                    id,
+                    string.IsNullOrWhiteSpace(name) ? id : name,
+                    deviceIds,
+                    lightIds,
+                    groupedLightId
+                )
             );
         }
 
@@ -511,6 +556,10 @@ public sealed class HueLightController
         // What it was last set to didn't get there (e.g. the bridge was busy), so it's sent again
         public bool IsUnconfirmed { get; set; }
 
+        // Sent via room grouped_light multicast (unacknowledged on Zigbee); confirm once by unicast
+        public bool NeedsUnicastConfirm { get; set; }
+        public int LastTransitionMilliseconds { get; set; }
+
         public bool IsFollowed => !IsReleased && (HasSentColor || SentBrightness is not null);
     }
 
@@ -560,6 +609,246 @@ public sealed class HueLightController
     public int UnresponsiveLightCount =>
         _states.Values.Count(s => s.IsFollowed && s.MissedCount > 0);
 
+    public bool IsReleased(string lightId) =>
+        _states.TryGetValue(lightId, out var state) && state.IsReleased;
+
+    /// <summary>
+    /// Marks lights as having received a room-level grouped_light multicast at the given time so
+    /// their settle deadline starts post-send and they are verified once via unicast afterwards.
+    /// </summary>
+    public void MarkMulticastSent(IEnumerable<string> lightIds, DateTimeOffset sentAt)
+    {
+        foreach (var id in lightIds)
+        {
+            if (_states.TryGetValue(id, out var state) && !state.IsReleased)
+            {
+                state.SentAt = sentAt;
+                state.SettledAt = sentAt + GetSettleTime(state.LastTransitionMilliseconds);
+                if (!state.IsUnconfirmed)
+                    state.NeedsUnicastConfirm = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Updates post-send settle timestamps for lights updated via acknowledged unicast.
+    /// </summary>
+    public void MarkUnicastSent(IEnumerable<string> lightIds, DateTimeOffset sentAt)
+    {
+        foreach (var id in lightIds)
+        {
+            if (_states.TryGetValue(id, out var state) && !state.IsReleased)
+            {
+                state.SentAt = sentAt;
+                state.SettledAt = sentAt + GetSettleTime(state.LastTransitionMilliseconds);
+                state.NeedsUnicastConfirm = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets when the next verification poll should run for any settling or multicast-updated lights.
+    /// </summary>
+    public TimeSpan? GetNextVerifyDelay(DateTimeOffset now)
+    {
+        TimeSpan? soonest = null;
+        foreach (var state in _states.Values)
+        {
+            if (!state.IsFollowed)
+                continue;
+
+            if (state.SettledAt > now || state.NeedsUnicastConfirm)
+            {
+                var remaining = state.SettledAt > now ? state.SettledAt - now : TimeSpan.Zero;
+                var candidate = remaining + TimeSpan.FromSeconds(0.5);
+                if (soonest is null || candidate < soonest.Value)
+                    soonest = candidate;
+            }
+        }
+
+        return soonest;
+    }
+
+    /// <summary>
+    /// Batches identical per-light commands into simultaneous room/zone grouped_light multicasts
+    /// when every affected on light in the room is eligible and agrees on the exact state.
+    /// </summary>
+    public static HueCommandBatch BatchByRooms(
+        IReadOnlyList<HueLight> allLights,
+        IReadOnlyList<HueRoom> selectedRooms,
+        IReadOnlyList<HueCommand> commands,
+        IReadOnlySet<string> excludedLightIds,
+        Func<string, bool> isReleased
+    )
+    {
+        if (commands.Count < 2 || selectedRooms.Count == 0)
+            return new HueCommandBatch([], commands);
+
+        var lightsById = new Dictionary<string, HueLight>(allLights.Count, StringComparer.Ordinal);
+        foreach (var l in allLights)
+            lightsById[l.Id] = l;
+
+        var commandById = new Dictionary<string, HueCommand>(StringComparer.Ordinal);
+        foreach (var cmd in commands)
+        {
+            if (cmd.IsOn is null && !cmd.IsConfirmation)
+                commandById[cmd.LightId] = cmd;
+        }
+
+        var claimedIds = new HashSet<string>(StringComparer.Ordinal);
+        var groupCommands = new List<HueGroupCommand>();
+
+        var orderedRooms = selectedRooms
+            .Where(r => !string.IsNullOrEmpty(r.GroupedLightId))
+            .OrderByDescending(r =>
+                allLights.Count(l => r.Contains(l) && commandById.ContainsKey(l.Id))
+            );
+
+        foreach (var room in orderedRooms)
+        {
+            var members = new List<HueCommand>();
+            foreach (var cmd in commands)
+            {
+                if (
+                    cmd.IsOn is null
+                    && !cmd.IsConfirmation
+                    && !claimedIds.Contains(cmd.LightId)
+                    && lightsById.TryGetValue(cmd.LightId, out var light)
+                    && room.Contains(light)
+                )
+                {
+                    members.Add(cmd);
+                }
+            }
+
+            if (members.Count < 2)
+                continue;
+
+            var transitionMs = members[0].TransitionMilliseconds;
+            int? templateMirek = null;
+            double? templateX = null;
+            double? templateY = null;
+            double? templateBrightness = null;
+            var hasColorTemplate = false;
+            var conflict = false;
+
+            foreach (var m in members)
+            {
+                if (m.TransitionMilliseconds != transitionMs)
+                {
+                    conflict = true;
+                    break;
+                }
+
+                var mHasColor =
+                    m.Mirek is not null || (m.ColorX is not null && m.ColorY is not null);
+                if (mHasColor)
+                {
+                    if (!hasColorTemplate)
+                    {
+                        templateMirek = m.Mirek;
+                        templateX = m.ColorX;
+                        templateY = m.ColorY;
+                        hasColorTemplate = true;
+                    }
+                    else if (
+                        m.Mirek != templateMirek
+                        || m.ColorX != templateX
+                        || m.ColorY != templateY
+                    )
+                    {
+                        conflict = true;
+                        break;
+                    }
+                }
+
+                if (m.Brightness is { } b)
+                {
+                    if (templateBrightness is null)
+                    {
+                        templateBrightness = b;
+                    }
+                    else if (templateBrightness != b)
+                    {
+                        conflict = true;
+                        break;
+                    }
+                }
+            }
+
+            if (conflict || (!hasColorTemplate && templateBrightness is null))
+                continue;
+
+            var memberById = members.ToDictionary(m => m.LightId, StringComparer.Ordinal);
+            var roomSafe = true;
+
+            foreach (var light in allLights)
+            {
+                if (!room.Contains(light) || !light.IsOn)
+                    continue;
+
+                var affectedByColor =
+                    hasColorTemplate && (light.SupportsColorTemperature || light.SupportsColor);
+                var affectedByBrightness =
+                    templateBrightness is not null && light.SupportsBrightness;
+
+                if (!affectedByColor && !affectedByBrightness)
+                    continue;
+
+                if (
+                    excludedLightIds.Contains(light.Id)
+                    || isReleased(light.Id)
+                    || !memberById.TryGetValue(light.Id, out var cmd)
+                )
+                {
+                    roomSafe = false;
+                    break;
+                }
+
+                if (
+                    affectedByColor
+                    && (
+                        cmd.Mirek != templateMirek
+                        || cmd.ColorX != templateX
+                        || cmd.ColorY != templateY
+                    )
+                )
+                {
+                    roomSafe = false;
+                    break;
+                }
+
+                if (affectedByBrightness && cmd.Brightness != templateBrightness)
+                {
+                    roomSafe = false;
+                    break;
+                }
+            }
+
+            if (!roomSafe)
+                continue;
+
+            var payload = new HueCommand(
+                room.GroupedLightId!,
+                templateMirek,
+                templateBrightness,
+                templateX,
+                templateY,
+                transitionMs
+            );
+            groupCommands.Add(new HueGroupCommand(room.GroupedLightId!, payload, members));
+
+            foreach (var m in members)
+                claimedIds.Add(m.LightId);
+        }
+
+        if (groupCommands.Count == 0)
+            return new HueCommandBatch([], commands);
+
+        var remaining = commands.Where(c => !claimedIds.Contains(c.LightId)).ToArray();
+        return new HueCommandBatch(groupCommands, remaining);
+    }
+
     /// <summary>
     /// Works out what to send to the given lights (those in the chosen rooms, as they are now), so
     /// that they follow the given color temperature and brightness.
@@ -574,7 +863,9 @@ public sealed class HueLightController
         // Whether it's because of something the user did (rather than the cycle moving on)
         bool isUserChange = false,
         // Whether lights that are off are turned on (when the user asked for it)
-        bool isTurningOn = false
+        bool isTurningOn = false,
+        // Whether settled multicast-updated lights emit a one-shot APS-ACKed confirmation unicast
+        bool allowUnicastConfirm = true
     )
     {
         var commands = new List<HueCommand>();
@@ -681,6 +972,7 @@ public sealed class HueLightController
                 else
                 {
                     state.IsReleased = true;
+                    state.NeedsUnicastConfirm = false;
                     state.ReleasedAt = now;
                     state.ReleasedAs = light;
                     continue;
@@ -697,8 +989,12 @@ public sealed class HueLightController
             }
 
             // A light that keeps missing what it's set to is set again less and less often (until
-            // it gets there), rather than on every check
-            if (state.IsUnconfirmed && now - state.SentAt < GetRetryDelay(state.MissedCount))
+            // it gets there), rather than on every check (except when the user actively changes target)
+            if (
+                state.IsUnconfirmed
+                && !isUserChange
+                && now - state.SentAt < GetRetryDelay(state.MissedCount)
+            )
                 continue;
 
             var isUnconfirmed = state.IsUnconfirmed;
@@ -839,6 +1135,30 @@ public sealed class HueLightController
                         now
                     );
 
+                if (
+                    allowUnicastConfirm
+                    && state.NeedsUnicastConfirm
+                    && now >= state.SettledAt
+                    && !state.IsReleased
+                    && state.IsFollowed
+                )
+                {
+                    state.NeedsUnicastConfirm = false;
+                    var confirmCmd = new HueCommand(
+                        light.Id,
+                        followsTemperature ? state.SentMirek : null,
+                        followsBrightness ? state.SentBrightness : null,
+                        followsTemperature ? state.SentX : null,
+                        followsTemperature ? state.SentY : null,
+                        PreviewTransitionMilliseconds,
+                        IsConfirmation: true
+                    );
+                    commands.Add(confirmCmd);
+                    state.SentAt = now;
+                    state.LastTransitionMilliseconds = confirmCmd.TransitionMilliseconds;
+                    state.SettledAt = now + GetSettleTime(confirmCmd.TransitionMilliseconds);
+                }
+
                 continue;
             }
 
@@ -861,8 +1181,10 @@ public sealed class HueLightController
             if (isUserChange && isFollowing)
                 state.LastUserChangeAt = now;
 
+            state.NeedsUnicastConfirm = false;
+            state.LastTransitionMilliseconds = commands[^1].TransitionMilliseconds;
             state.SentAt = now;
-            state.SettledAt = now + GetSettleTime(commands[^1].TransitionMilliseconds);
+            state.SettledAt = now + GetSettleTime(state.LastTransitionMilliseconds);
             state.IsReclaimed = false;
             state.Remember(state.SentMirek, state.SentX, state.SentY, state.SentBrightness, now);
         }
@@ -901,6 +1223,7 @@ public sealed class HueLightController
             SentY = y,
             SentBrightness = brightness,
             SentAt = now,
+            LastTransitionMilliseconds = InitialTransitionMilliseconds,
             SettledAt = now + GetSettleTime(InitialTransitionMilliseconds),
             // As the user asked for it, it isn't let go of while it's catching up
             LastUserChangeAt = now,
@@ -1379,6 +1702,7 @@ public sealed class HueLightController
         if (_states.TryGetValue(lightId, out var state))
         {
             state.IsUnconfirmed = true;
+            state.NeedsUnicastConfirm = false;
             state.MissedCount++;
         }
     }
@@ -1436,6 +1760,8 @@ public sealed class HueLightController
 
             // Set back afterwards (right away, as it didn't miss anything)
             state.IsUnconfirmed = true;
+            state.NeedsUnicastConfirm = false;
+            state.LastTransitionMilliseconds = PreviewTransitionMilliseconds;
             state.LastUserChangeAt = now;
             state.SentAt = now;
         }

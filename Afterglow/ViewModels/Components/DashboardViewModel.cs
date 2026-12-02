@@ -502,6 +502,7 @@ public partial class DashboardViewModel : ViewModelBase
 
         _steppedInstant = dayStart + PreviewTimeStep * steps;
         _lastSteppedAt = DateTimeOffset.Now;
+        Instant = _steppedInstant.Value;
         IsCyclePreviewEnabled = true;
 
         OnPropertyChanged(nameof(IsSteppingThroughDay));
@@ -1683,11 +1684,16 @@ public partial class DashboardViewModel : ViewModelBase
 
     partial void OnIsCyclePreviewEnabledChanged(bool value)
     {
-        if (!value && _steppedInstant is not null)
+        if (!value)
         {
-            _steppedInstant = null;
-            OnPropertyChanged(nameof(IsSteppingThroughDay));
-            OnPropertyChanged(nameof(SteppedTimeText));
+            if (_steppedInstant is not null)
+            {
+                _steppedInstant = null;
+                OnPropertyChanged(nameof(IsSteppingThroughDay));
+                OnPropertyChanged(nameof(SteppedTimeText));
+            }
+
+            Instant = DateTimeOffset.Now;
         }
 
         UpdateGrayscale();

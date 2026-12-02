@@ -617,6 +617,7 @@ public class WeatherService : IDisposable
 
     public void Dispose()
     {
+        _isStarted = false;
         SetNetworkListened(false);
         _settingsSubscription.Dispose();
         _sessionSubscription?.Dispose();

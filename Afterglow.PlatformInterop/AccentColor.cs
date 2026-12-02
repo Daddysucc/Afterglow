@@ -215,14 +215,15 @@ public static partial class AccentColor
             switch (kind)
             {
                 case "binary":
-                    key.SetValue(name, Convert.FromBase64String(data), RegistryValueKind.Binary);
+                {
+                    var buffer = new byte[(data.Length * 3 + 3) / 4];
+                    if (Convert.TryFromBase64String(data, buffer, out var bytesWritten))
+                        key.SetValue(name, buffer[..bytesWritten], RegistryValueKind.Binary);
                     break;
+                }
                 case "dword":
-                    key.SetValue(
-                        name,
-                        int.Parse(data, CultureInfo.InvariantCulture),
-                        RegistryValueKind.DWord
-                    );
+                    if (int.TryParse(data, CultureInfo.InvariantCulture, out var dword))
+                        key.SetValue(name, dword, RegistryValueKind.DWord);
                     break;
                 case "string":
                     key.SetValue(name, data, RegistryValueKind.String);

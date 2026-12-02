@@ -71,12 +71,15 @@ public partial class HueService : ObservableObject, IDisposable
     private const int MaxParallelRequests = 3;
 
     // The bridge drops commands to lights when it gets more than about 10 a second, so they're
-    // spaced out
+    // spaced out (room-level Zigbee multicasts have a stricter throughput limit around 1–3/s)
     private static readonly TimeSpan SendSpacing = TimeSpan.FromMilliseconds(110);
     private static readonly TimeSpan MaxSendSpacing = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan GroupSendSpacing = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan MaxGroupSendSpacing = TimeSpan.FromMilliseconds(1000);
+    private static readonly TimeSpan FailedVerifyDelay = TimeSpan.FromSeconds(2);
 
-    // When the bridge says it's busy, a command is tried again after a moment (a few times)
-    private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromSeconds(1);
+    // When the bridge says it's busy or returns a transient CLIP error, retry briefly with backoff
+    private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMilliseconds(350);
     private const int MaxBusyRetries = 2;
 
     // Lights are checked soon after they were set (once their transitions are over), so that any
@@ -100,12 +103,15 @@ public partial class HueService : ObservableObject, IDisposable
     // When the next command may be sent (spaced out, for the bridge to keep up), in milliseconds
     // of Environment.TickCount64
     private readonly TimeSpan _sendSpacing;
+    private readonly TimeSpan _groupSendSpacing;
     private readonly Lock _sendSlotLock = new();
     private long _nextSendSlot;
+    private long _nextGroupSendSlot;
 
     // The spacing right now (in milliseconds), which grows while the bridge says it's busy, and
     // shrinks back gradually afterwards
     private long _currentSpacing;
+    private long _currentGroupSpacing;
 
     // The certificate the bridge must present (null while connecting for the first time), and
     // the last one seen at each address (while connecting). Used on the thread pool.
@@ -190,7 +196,9 @@ public partial class HueService : ObservableObject, IDisposable
         _getNow = getNow;
         _isScheduled = isScheduled;
         _sendSpacing = isScheduled ? SendSpacing : TimeSpan.Zero;
+        _groupSendSpacing = isScheduled ? GroupSendSpacing : TimeSpan.Zero;
         _currentSpacing = (long)_sendSpacing.TotalMilliseconds;
+        _currentGroupSpacing = (long)_groupSendSpacing.TotalMilliseconds;
 
         _enabledSubscription = settingsService.WatchProperty(o => o.IsHueEnabled, _ => Evaluate());
     }
@@ -320,6 +328,9 @@ public partial class HueService : ObservableObject, IDisposable
 
     // Lights that are off are turned on with the next check (as the user asked for it)
     private bool _hasPendingTurnOn;
+    private bool _hasPendingPoll;
+    private bool _pendingPollIsForced;
+    private bool _isEndingPreview;
 
     /// <summary>
     /// Turns on the lights in the chosen rooms that are off (except those left out), straight to
@@ -402,10 +413,28 @@ public partial class HueService : ObservableObject, IDisposable
 
         if (target.IsPreview != _isPreview || isScreenPaused != _isScreenPaused)
         {
+            if (target.IsPreview != _isPreview)
+            {
+                _hasPendingUserChange = true;
+                if (_isPreview && !target.IsPreview)
+                    _isEndingPreview = true;
+            }
+
             _isPreview = target.IsPreview;
             _isScreenPaused = isScreenPaused;
             Evaluate();
-            QueuePoll(TimeSpan.Zero);
+            if (_isFollowing)
+            {
+                if (_isPolling)
+                {
+                    _hasPendingPoll = true;
+                    _pendingPollIsForced = true;
+                }
+                else
+                {
+                    QueuePoll(TimeSpan.Zero);
+                }
+            }
             return;
         }
 
@@ -419,6 +448,13 @@ public partial class HueService : ObservableObject, IDisposable
             && !IsVisiblyDifferent(last, target.Configuration)
         )
         {
+            return;
+        }
+
+        if (_isPolling)
+        {
+            _hasPendingPoll = true;
+            _pendingPollIsForced = true;
             return;
         }
 
@@ -674,6 +710,9 @@ public partial class HueService : ObservableObject, IDisposable
         _isFollowing = false;
         IsFollowingLights = false;
         _hasPendingTurnOn = false;
+        _hasPendingPoll = false;
+        _pendingPollIsForced = false;
+        _isEndingPreview = false;
         _previewLook = null;
         _previewEnd?.Dispose();
         _previewEnd = null;
@@ -998,8 +1037,18 @@ public partial class HueService : ObservableObject, IDisposable
     /// </summary>
     internal async Task PollAsync(bool isForced = false)
     {
-        if (!_isFollowing || _isPolling)
+        if (!_isFollowing)
             return;
+
+        if (_isPolling)
+        {
+            if (isForced)
+            {
+                _hasPendingPoll = true;
+                _pendingPollIsForced = true;
+            }
+            return;
+        }
 
         var now = _getNow();
 
@@ -1015,6 +1064,7 @@ public partial class HueService : ObservableObject, IDisposable
         _lastAttempt = now;
         _lastPollStart = now;
         var generation = _generation;
+        Task? pendingFollowUp = null;
 
         try
         {
@@ -1035,15 +1085,19 @@ public partial class HueService : ObservableObject, IDisposable
             _lastLights = lights;
             _unreachableSince = null;
 
+            var commandTime = _getNow();
+            _hasPendingPoll = false;
+            _pendingPollIsForced = false;
             var roomIds = _settingsService.HueRoomIds ?? [];
             var selectedRooms = Rooms.Where(r => roomIds.Contains(r.Id)).ToArray();
             var excludedIds = _settingsService.HueExcludedLightIds ?? [];
+            var excludedSet = excludedIds.ToHashSet(StringComparer.Ordinal);
             var roomLights = lights.Where(l => selectedRooms.Any(r => r.Contains(l))).ToArray();
-            var selectedLights = roomLights.Where(l => !excludedIds.Contains(l.Id)).ToArray();
+            var selectedLights = roomLights.Where(l => !excludedSet.Contains(l.Id)).ToArray();
             var selectedIds = selectedLights.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
 
             // Taken now (rather than when the poll started), as the preview moves on meanwhile
-            var target = GetTarget(now);
+            var target = GetTarget(commandTime);
             _lastTarget = target.Configuration;
             _controller.Warmth = Math.Clamp(
                 double.IsFinite(_settingsService.LightWarmth)
@@ -1067,11 +1121,15 @@ public partial class HueService : ObservableObject, IDisposable
             _hasPendingUserChange = false;
             var isTurningOn = _hasPendingTurnOn;
             _hasPendingTurnOn = false;
+            var isEndingPreview = _isEndingPreview;
+            _isEndingPreview = false;
 
             // A look being picked in the settings is shown for a moment (rather than the cycle),
             // after which the lights are set back to exactly what they follow
             var previewLook =
-                _previewLook is { } look && now < _previewUntil ? look : (ColorConfiguration?)null;
+                _previewLook is { } look && commandTime < _previewUntil
+                    ? look
+                    : (ColorConfiguration?)null;
             if (previewLook is null && _previewLook is not null)
             {
                 _previewLook = null;
@@ -1085,25 +1143,39 @@ public partial class HueService : ObservableObject, IDisposable
             }
 
             // Lights that are no longer in the chosen rooms go back to how they were
-            var commands = _controller
-                .Restore(lights, now, id => !selectedIds.Contains(id))
-                .Concat(
-                    previewLook is { } shown
-                        ? _controller.Preview(selectedLights, shown, now)
-                        : _controller.Update(
-                            selectedLights,
-                            target.Configuration,
-                            _settingsService.IsHueTemperatureFollowed,
-                            _settingsService.IsHueBrightnessFollowed,
-                            now,
-                            target.IsPreview
-                                ? PreviewTransitionMilliseconds
-                                : HueLightController.FollowTransitionMilliseconds,
-                            isUserChange,
-                            isTurningOn
-                        )
-                )
+            var restoreCommands = _controller
+                .Restore(lights, commandTime, id => !selectedIds.Contains(id))
                 .ToArray();
+            var followTransitionMs =
+                target.IsPreview ? PreviewTransitionMilliseconds
+                : isEndingPreview ? HueLightController.InitialTransitionMilliseconds
+                : HueLightController.FollowTransitionMilliseconds;
+            var activeCommands = previewLook is { } shown
+                ? _controller.Preview(selectedLights, shown, commandTime)
+                : _controller.Update(
+                    selectedLights,
+                    target.Configuration,
+                    _settingsService.IsHueTemperatureFollowed,
+                    _settingsService.IsHueBrightnessFollowed,
+                    commandTime,
+                    followTransitionMs,
+                    isUserChange,
+                    isTurningOn,
+                    allowUnicastConfirm: !target.IsPreview
+                );
+
+            var batch = HueLightController.BatchByRooms(
+                lights,
+                selectedRooms,
+                activeCommands,
+                excludedSet,
+                _controller.IsReleased
+            );
+            var combinedBatch = new HueCommandBatch(
+                batch.GroupCommands,
+                [.. restoreCommands, .. batch.LightCommands]
+            );
+            var allCommands = restoreCommands.Concat(activeCommands).ToArray();
 
             FollowedLightCount = _controller.FollowedLightCount;
             UnresponsiveLightCount = _controller.UnresponsiveLightCount;
@@ -1115,7 +1187,7 @@ public partial class HueService : ObservableObject, IDisposable
                     l.DeviceId,
                     l.Name,
                     l.IsOn,
-                    excludedIds.Contains(l.Id),
+                    excludedSet.Contains(l.Id),
                     _controller.GetState(l.Id),
                     l.SupportsColorTemperature || l.SupportsColor || l.SupportsBrightness,
                     (
@@ -1131,24 +1203,60 @@ public partial class HueService : ObservableObject, IDisposable
                 Lights = lightInfos;
             Status = HueStatus.Following;
 
-            if (commands.Length > 0 && _followedBridge is { } bridge)
+            if (
+                (combinedBatch.GroupCommands.Count > 0 || combinedBatch.LightCommands.Count > 0)
+                && _followedBridge is { } bridge
+            )
             {
-                var failed = await SendCommandsAsync(
+                var (multicastSucceeded, unicastSucceeded, failed) = await SendBatchAsync(
                     bridge,
-                    commands,
-                    false,
+                    combinedBatch,
+                    true,
                     () => generation == _generation
                 );
                 if (generation == _generation)
                 {
+                    var sentAt = _getNow();
+                    _controller.MarkMulticastSent(multicastSucceeded, sentAt);
+                    _controller.MarkUnicastSent(unicastSucceeded, sentAt);
+
                     foreach (var id in failed)
                         _controller.MarkFailed(id);
 
+                    var latest = GetTarget(sentAt);
+                    if (
+                        latest.IsPreview != target.IsPreview
+                        || (
+                            target.IsPreview
+                            && IsVisiblyDifferent(latest.Configuration, target.Configuration)
+                        )
+                    )
+                    {
+                        _hasPendingPoll = true;
+                        _pendingPollIsForced = true;
+                    }
+
                     // Checked again once they had time to get there, so that any that didn't
                     // are set again (the preview checks often enough on its own)
-                    if (!target.IsPreview && _pendingPoll is null)
-                        QueuePoll(GetVerifyDelay(commands));
+                    if (!target.IsPreview)
+                    {
+                        var verifyDelay = GetVerifyDelay(allCommands);
+                        if (failed.Count > 0 && verifyDelay > FailedVerifyDelay)
+                            verifyDelay = FailedVerifyDelay;
+
+                        if (_pendingPoll is null || _pendingPollAt > sentAt + verifyDelay)
+                            QueuePoll(verifyDelay);
+                    }
                 }
+            }
+            else if (
+                generation == _generation
+                && !target.IsPreview
+                && _controller.GetNextVerifyDelay(commandTime) is { } nextVerify
+                && (_pendingPoll is null || _pendingPollAt > commandTime + nextVerify)
+            )
+            {
+                QueuePoll(nextVerify);
             }
         }
         catch (Exception ex) when (ex is HueRequestException or JsonException)
@@ -1179,7 +1287,30 @@ public partial class HueService : ObservableObject, IDisposable
         finally
         {
             _isPolling = false;
+            if (_hasPendingPoll && _isFollowing)
+            {
+                var rerunForced = _pendingPollIsForced;
+                _hasPendingPoll = false;
+                _pendingPollIsForced = false;
+                if (_unreachableSince is null)
+                {
+                    if (_isScheduled)
+                    {
+                        var delay = _isPreview
+                            ? PreviewPollInterval - (_getNow() - _lastPollStart)
+                            : TimeSpan.Zero;
+                        QueuePoll(delay < TimeSpan.Zero ? TimeSpan.Zero : delay);
+                    }
+                    else
+                    {
+                        pendingFollowUp = PollAsync(rerunForced);
+                    }
+                }
+            }
         }
+
+        if (pendingFollowUp is not null)
+            await pendingFollowUp;
     }
 
     // If the bridge's address changed (e.g. it was given a new one by the router), finds it
@@ -1529,6 +1660,76 @@ public partial class HueService : ObservableObject, IDisposable
         return await SendForTextAsync(request);
     }
 
+    private async Task<(
+        IReadOnlyList<string> MulticastSucceeded,
+        IReadOnlyList<string> UnicastSucceeded,
+        IReadOnlyList<string> Failed
+    )> SendBatchAsync(
+        (string Address, string Key) bridge,
+        HueCommandBatch batch,
+        bool isParallel,
+        Func<bool>? shouldContinue = null
+    )
+    {
+        var multicastSucceeded = new List<string>();
+        var unicastSucceeded = new List<string>();
+        var failed = new List<string>();
+        var individualCommands = new List<HueCommand>(batch.LightCommands);
+
+        if (batch.GroupCommands.Count > 0)
+        {
+            var (address, key) = bridge;
+            await _writeLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                foreach (var group in batch.GroupCommands)
+                {
+                    if (shouldContinue?.Invoke() == false)
+                        break;
+
+                    var isSent = await TryPutResourceAsync(
+                            address,
+                            key,
+                            "grouped_light",
+                            group.GroupedLightId,
+                            group.Payload,
+                            isGroup: true
+                        )
+                        .ConfigureAwait(false);
+
+                    if (isSent)
+                    {
+                        multicastSucceeded.AddRange(group.MemberCommands.Select(m => m.LightId));
+                    }
+                    else
+                    {
+                        // Group broadcast failed: fall back automatically to individual unicasts
+                        individualCommands.AddRange(group.MemberCommands);
+                    }
+                }
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
+        }
+
+        if (individualCommands.Count > 0 && shouldContinue?.Invoke() != false)
+        {
+            var (sentIds, failedIds) = await SendCommandsWithResultsAsync(
+                    bridge,
+                    individualCommands,
+                    isParallel,
+                    shouldContinue
+                )
+                .ConfigureAwait(false);
+            unicastSucceeded.AddRange(sentIds);
+            failed.AddRange(failedIds);
+        }
+
+        return (multicastSucceeded, unicastSucceeded, failed);
+    }
+
     // Returns the lights that couldn't be set (so that they're tried again). May run on any
     // thread, as it doesn't touch the settings.
     private async Task<IReadOnlyList<string>> SendCommandsAsync(
@@ -1538,7 +1739,28 @@ public partial class HueService : ObservableObject, IDisposable
         Func<bool>? shouldContinue = null
     )
     {
+        var (_, failed) = await SendCommandsWithResultsAsync(
+                bridge,
+                commands,
+                isParallel,
+                shouldContinue
+            )
+            .ConfigureAwait(false);
+        return failed;
+    }
+
+    private async Task<(
+        IReadOnlyList<string> Succeeded,
+        IReadOnlyList<string> Failed
+    )> SendCommandsWithResultsAsync(
+        (string Address, string Key) bridge,
+        IReadOnlyList<HueCommand> commands,
+        bool isParallel,
+        Func<bool>? shouldContinue = null
+    )
+    {
         var (address, key) = bridge;
+        var succeeded = new List<string>();
         var failed = new List<string>();
 
         // Without returning to the UI thread, which may be waiting for this (when shutting down)
@@ -1551,13 +1773,26 @@ public partial class HueService : ObservableObject, IDisposable
                 var results = await Task.WhenAll(
                         commands.Select(async command =>
                         {
+                            if (shouldContinue?.Invoke() == false)
+                                return (command.LightId, IsSent: (bool?)null);
+
                             await throttle.WaitAsync().ConfigureAwait(false);
                             try
                             {
+                                if (shouldContinue?.Invoke() == false)
+                                    return (command.LightId, IsSent: (bool?)null);
+
                                 return (
                                     command.LightId,
-                                    IsSent: await TrySendCommandAsync(address, key, command)
-                                        .ConfigureAwait(false)
+                                    IsSent: (bool?)
+                                        await TryPutResourceAsync(
+                                                address,
+                                                key,
+                                                "light",
+                                                command.LightId,
+                                                command
+                                            )
+                                            .ConfigureAwait(false)
                                 );
                             }
                             finally
@@ -1568,7 +1803,13 @@ public partial class HueService : ObservableObject, IDisposable
                     )
                     .ConfigureAwait(false);
 
-                failed.AddRange(results.Where(r => !r.IsSent).Select(r => r.LightId));
+                foreach (var r in results)
+                {
+                    if (r.IsSent == true)
+                        succeeded.Add(r.LightId);
+                    else if (r.IsSent == false)
+                        failed.Add(r.LightId);
+                }
             }
             else
             {
@@ -1577,7 +1818,12 @@ public partial class HueService : ObservableObject, IDisposable
                     if (shouldContinue?.Invoke() == false)
                         break;
 
-                    if (!await TrySendCommandAsync(address, key, command).ConfigureAwait(false))
+                    if (
+                        await TryPutResourceAsync(address, key, "light", command.LightId, command)
+                            .ConfigureAwait(false)
+                    )
+                        succeeded.Add(command.LightId);
+                    else
                         failed.Add(command.LightId);
                 }
             }
@@ -1587,23 +1833,33 @@ public partial class HueService : ObservableObject, IDisposable
             _writeLock.Release();
         }
 
-        return failed;
+        return (succeeded, failed);
     }
 
     // Waits until the next command may be sent, so that they reach the bridge spaced out (even
     // when several are sent at once)
-    private async Task WaitForSendSlotAsync()
+    private async Task WaitForSendSlotAsync(bool isGroup = false)
     {
-        if (_sendSpacing <= TimeSpan.Zero)
+        var baseSpacing = isGroup ? _groupSendSpacing : _sendSpacing;
+        if (baseSpacing <= TimeSpan.Zero)
             return;
 
         long wait;
         lock (_sendSlotLock)
         {
             var now = Environment.TickCount64;
-            var slot = Math.Max(now, _nextSendSlot);
-            _nextSendSlot = slot + _currentSpacing;
-            wait = slot - now;
+            if (isGroup)
+            {
+                var slot = Math.Max(now, _nextGroupSendSlot);
+                _nextGroupSendSlot = slot + _currentGroupSpacing;
+                wait = slot - now;
+            }
+            else
+            {
+                var slot = Math.Max(now, _nextSendSlot);
+                _nextSendSlot = slot + _currentSpacing;
+                wait = slot - now;
+            }
         }
 
         if (wait > 0)
@@ -1612,32 +1868,51 @@ public partial class HueService : ObservableObject, IDisposable
 
     // Spaces commands further apart while the bridge says it's busy (up to a limit), and back to
     // normal gradually once it keeps up
-    private void AdjustSpacing(bool isBusy)
+    private void AdjustSpacing(bool isBusy, bool isGroup = false)
     {
-        if (_sendSpacing <= TimeSpan.Zero)
+        var baseSpacing = isGroup ? _groupSendSpacing : _sendSpacing;
+        if (baseSpacing <= TimeSpan.Zero)
             return;
 
-        var normal = (long)_sendSpacing.TotalMilliseconds;
+        var normal = (long)baseSpacing.TotalMilliseconds;
+        var max = (long)(isGroup ? MaxGroupSendSpacing : MaxSendSpacing).TotalMilliseconds;
+        var stepDown = isGroup ? 25L : 10L;
         lock (_sendSlotLock)
         {
-            _currentSpacing = isBusy
-                ? Math.Min(_currentSpacing * 2, (long)MaxSendSpacing.TotalMilliseconds)
-                : Math.Max(_currentSpacing - 10, normal);
+            if (isGroup)
+            {
+                _currentGroupSpacing = isBusy
+                    ? Math.Min(_currentGroupSpacing * 2, max)
+                    : Math.Max(_currentGroupSpacing - stepDown, normal);
+            }
+            else
+            {
+                _currentSpacing = isBusy
+                    ? Math.Min(_currentSpacing * 2, max)
+                    : Math.Max(_currentSpacing - stepDown, normal);
+            }
         }
     }
 
-    private async Task<bool> TrySendCommandAsync(string address, string key, HueCommand command)
+    private async Task<bool> TryPutResourceAsync(
+        string address,
+        string key,
+        string resourceType,
+        string resourceId,
+        HueCommand command,
+        bool isGroup = false
+    )
     {
         for (var attempt = 0; ; attempt++)
         {
-            await WaitForSendSlotAsync().ConfigureAwait(false);
+            await WaitForSendSlotAsync(isGroup).ConfigureAwait(false);
 
             try
             {
                 using var request = new HttpRequestMessage(
                     HttpMethod.Put,
                     new Uri(
-                        $"https://{address}/clip/v2/resource/light/{Uri.EscapeDataString(command.LightId)}"
+                        $"https://{address}/clip/v2/resource/{resourceType}/{Uri.EscapeDataString(resourceId)}"
                     )
                 )
                 {
@@ -1651,29 +1926,40 @@ public partial class HueService : ObservableObject, IDisposable
 
                 var response = await SendForTextAsync(request).ConfigureAwait(false);
 
-                // The bridge can accept a request, but report that it couldn't carry it out
+                // The bridge can accept a request, but report errors in its JSON body (or be transiently busy)
                 if (HueJson.ParseErrors(response) is { Count: > 0 } errors)
                 {
+                    AdjustSpacing(true, isGroup);
                     Debug.WriteLine(
-                        $"Hue light {command.LightId} wasn't set: {string.Join("; ", errors)}"
+                        $"Hue {resourceType} {resourceId} wasn't set: {string.Join("; ", errors)}"
                     );
+                    if (attempt < MaxBusyRetries)
+                    {
+                        if (_isScheduled)
+                        {
+                            await Task.Delay(BusyRetryDelay * (attempt + 1)).ConfigureAwait(false);
+                        }
+                        continue;
+                    }
+
                     return false;
                 }
 
-                AdjustSpacing(false);
+                AdjustSpacing(false, isGroup);
                 return true;
             }
             catch (HueRequestException ex) when (ex.IsBusy && attempt < MaxBusyRetries)
             {
-                AdjustSpacing(true);
-                await Task.Delay(BusyRetryDelay).ConfigureAwait(false);
+                AdjustSpacing(true, isGroup);
+                if (_isScheduled)
+                    await Task.Delay(BusyRetryDelay * (attempt + 1)).ConfigureAwait(false);
             }
             catch (HueRequestException ex)
             {
                 if (ex.IsBusy)
-                    AdjustSpacing(true);
+                    AdjustSpacing(true, isGroup);
 
-                Debug.WriteLine($"Failed to set Hue light {command.LightId}: {ex.Message}");
+                Debug.WriteLine($"Failed to set Hue {resourceType} {resourceId}: {ex.Message}");
                 return false;
             }
         }

@@ -1297,4 +1297,187 @@ public class HueSpecs
         // Assert
         commands.Should().ContainSingle().Which.TransitionMilliseconds.Should().Be(500);
     }
+
+    [Fact]
+    public void I_can_read_grouped_light_service_id_from_rooms_and_zones()
+    {
+        const string json = """
+            {"errors":[],"data":[
+              {"id":"r1","metadata":{"name":"Living room"},
+               "children":[{"rid":"dev-a","rtype":"device"}],
+               "services":[{"rid":"home-1","rtype":"home"},{"rid":"gl-1","rtype":"grouped_light"}]}
+            ]}
+            """;
+
+        var rooms = HueJson.ParseRooms(json);
+
+        rooms.Should().ContainSingle().Which.GroupedLightId.Should().Be("gl-1");
+    }
+
+    [Fact]
+    public void I_can_batch_identical_commands_in_a_room_into_a_single_grouped_light_command()
+    {
+        var allLights = new[]
+        {
+            Light("a"),
+            Light("b"),
+            Light("plug", mirek: null, brightness: null) with
+            {
+                MirekMinimum = null,
+                MirekMaximum = null,
+            },
+            Light("off", isOn: false),
+        };
+        var room = new HueRoom(
+            "r1",
+            "Living room",
+            ["device-a", "device-b", "device-plug", "device-off"],
+            [],
+            "gl-1"
+        );
+        var cmdA = new HueCommand("a", 387, 60, null, null, 4000);
+        var cmdB = new HueCommand("b", 387, 60, null, null, 4000);
+
+        var batch = HueLightController.BatchByRooms(
+            allLights,
+            [room],
+            [cmdA, cmdB],
+            new HashSet<string>(StringComparer.Ordinal),
+            _ => false
+        );
+
+        batch.LightCommands.Should().BeEmpty();
+        var group = batch.GroupCommands.Should().ContainSingle().Subject;
+        group.GroupedLightId.Should().Be("gl-1");
+        group.Payload.Should().Be(new HueCommand("gl-1", 387, 60, null, null, 4000));
+        group.MemberCommands.Should().Equal(cmdA, cmdB);
+    }
+
+    [Fact]
+    public void I_do_not_batch_a_room_when_one_light_is_externally_changed_or_excluded()
+    {
+        var allLights = new[] { Light("a"), Light("b"), Light("c") };
+        var room = new HueRoom(
+            "r1",
+            "Living room",
+            ["device-a", "device-b", "device-c"],
+            [],
+            "gl-1"
+        );
+        var cmdA = new HueCommand("a", 387, 60, null, null, 4000);
+        var cmdB = new HueCommand("b", 387, 60, null, null, 4000);
+
+        // Light "c" is ON in the room and controlled elsewhere (released) -> must not overwrite via grouped_light
+        var releasedBatch = HueLightController.BatchByRooms(
+            allLights,
+            [room],
+            [cmdA, cmdB],
+            new HashSet<string>(StringComparer.Ordinal),
+            id => id == "c"
+        );
+        releasedBatch.GroupCommands.Should().BeEmpty();
+        releasedBatch.LightCommands.Should().Equal(cmdA, cmdB);
+
+        // Light "c" is excluded -> must not overwrite via grouped_light
+        var excludedBatch = HueLightController.BatchByRooms(
+            allLights,
+            [room],
+            [cmdA, cmdB],
+            new HashSet<string>(StringComparer.Ordinal) { "c" },
+            _ => false
+        );
+        excludedBatch.GroupCommands.Should().BeEmpty();
+        excludedBatch.LightCommands.Should().Equal(cmdA, cmdB);
+    }
+
+    [Fact]
+    public void I_bypass_retry_backoff_when_the_user_changes_the_target_quickly()
+    {
+        var controller = new HueLightController { Warmth = 2, Dimming = 1 };
+        controller.Update([Light()], Warm, true, false, Start);
+        controller.MarkFailed("light-1");
+        controller.MarkFailed("light-1"); // MissedCount = 2 -> normal retry delay is 10 s
+
+        var deferred = controller.Update([Light()], Warm, true, false, Start.AddSeconds(2));
+        var immediate = controller.Update(
+            [Light()],
+            new ColorConfiguration(3500, 0.6),
+            true,
+            false,
+            Start.AddSeconds(3),
+            400,
+            isUserChange: true
+        );
+
+        deferred.Should().BeEmpty("background poll respects 10 s backoff");
+        immediate.Should().ContainSingle("user/preview change must bypass backoff");
+    }
+
+    [Fact]
+    public void I_emit_a_one_shot_unicast_confirmation_after_multicast_settles_unless_changed_elsewhere()
+    {
+        var controller = new HueLightController { Warmth = 2, Dimming = 1 };
+        controller.Update([Light("a"), Light("b")], Warm, true, true, Start);
+        controller.MarkMulticastSent(["a", "b"], Start);
+
+        // While preview is still playing or before settle (1s transition + 2s margin = 3s), no confirmation yet
+        controller
+            .Update(
+                [Light("a", mirek: 387, brightness: 60), Light("b", mirek: 387, brightness: 60)],
+                Warm,
+                true,
+                true,
+                Start.AddSeconds(2),
+                allowUnicastConfirm: true
+            )
+            .Should()
+            .BeEmpty();
+
+        // After settle: "a" matches target so gets 1-shot confirmation; "b" was changed externally so is left alone
+        var confirm = controller.Update(
+            [Light("a", mirek: 387, brightness: 60), Light("b", mirek: 160, brightness: 60)],
+            Warm,
+            true,
+            true,
+            Start.AddSeconds(4),
+            allowUnicastConfirm: true
+        );
+
+        var cmd = confirm.Should().ContainSingle().Subject;
+        cmd.LightId.Should().Be("a");
+        cmd.IsConfirmation.Should().BeTrue();
+        cmd.Mirek.Should().Be(387);
+        cmd.Brightness.Should().Be(60);
+        controller.GetState("b").Should().Be(HueLightState.LeftAlone);
+
+        // Subsequent poll does not repeat confirmation
+        controller
+            .Update(
+                [Light("a", mirek: 387, brightness: 60), Light("b", mirek: 160, brightness: 60)],
+                Warm,
+                true,
+                true,
+                Start.AddSeconds(15),
+                allowUnicastConfirm: true
+            )
+            .Should()
+            .BeEmpty();
+    }
+
+    [Fact]
+    public void I_do_not_arm_unicast_confirmation_during_unconfirmed_preview_multicast()
+    {
+        var controller = new HueLightController { Warmth = 2, Dimming = 1 };
+        controller.Update([Light("a")], Warm, true, true, Start);
+
+        controller.Preview(
+            [Light("a", mirek: 387, brightness: 60)],
+            new ColorConfiguration(2500, 0.5),
+            Start
+        );
+        controller.MarkMulticastSent(["a"], Start);
+
+        // Once settled, preview state stays unconfirmed (for snap-back) and does not schedule a stale confirmation
+        controller.GetNextVerifyDelay(Start.AddSeconds(5)).Should().BeNull();
+    }
 }

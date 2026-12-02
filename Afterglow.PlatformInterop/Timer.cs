@@ -13,7 +13,6 @@ public partial class Timer : IDisposable
     private readonly System.Threading.Timer _internalTimer;
 
     private bool _isActive;
-    private bool _isBusy;
     private bool _isDisposed;
 
     public Timer(TimeSpan firstTickDelay, TimeSpan interval, Action tick)
@@ -38,34 +37,33 @@ public partial class Timer : IDisposable
     private void Tick()
     {
         // Prevent multiple reentry
-        if (_isBusy)
+        if (!System.Threading.Monitor.TryEnter(_lock))
             return;
 
-        lock (_lock)
+        try
         {
             // Prevent executing when already disposed (race condition)
             if (_isDisposed)
                 return;
 
-            try
-            {
-                _isBusy = true;
-                _tick();
-            }
-            finally
-            {
-                _isBusy = false;
-            }
+            _tick();
+        }
+        finally
+        {
+            System.Threading.Monitor.Exit(_lock);
         }
     }
 
     public void Start()
     {
-        if (_isActive)
-            return;
+        lock (_lock)
+        {
+            if (_isDisposed || _isActive)
+                return;
 
-        _internalTimer.Change(_firstTickDelay, _interval);
-        _isActive = true;
+            _internalTimer.Change(_firstTickDelay, _interval);
+            _isActive = true;
+        }
     }
 
     /// <summary>
@@ -88,18 +86,24 @@ public partial class Timer : IDisposable
 
     public void Stop()
     {
-        if (!_isActive)
-            return;
+        lock (_lock)
+        {
+            if (_isDisposed || !_isActive)
+                return;
 
-        _internalTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _isActive = false;
+            _internalTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _isActive = false;
+        }
     }
 
     public void Dispose()
     {
-        // Lock so that the timer doesn't trigger after disposing (bad idea?)
+        // Lock so that the timer doesn't trigger after disposing
         lock (_lock)
         {
+            if (_isDisposed)
+                return;
+
             _isActive = false;
             _isDisposed = true;
             _internalTimer.Dispose();
@@ -111,7 +115,22 @@ public partial class Timer
 {
     public static IDisposable QueueDelayedAction(TimeSpan delay, Action callback)
     {
-        var timer = new Timer(delay, Timeout.InfiniteTimeSpan, callback);
+        Timer? timer = null;
+        timer = new Timer(
+            delay,
+            Timeout.InfiniteTimeSpan,
+            () =>
+            {
+                try
+                {
+                    callback();
+                }
+                finally
+                {
+                    timer?.Dispose();
+                }
+            }
+        );
         timer.Start();
 
         return timer;

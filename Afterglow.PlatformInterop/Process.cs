@@ -10,7 +10,7 @@ public partial class Process(nint handle) : NativeResource(handle)
     public string? TryGetExecutableFilePath()
     {
         var buffer = new StringBuilder(1024);
-        var bufferSize = (uint)buffer.Capacity + 1;
+        var bufferSize = (uint)buffer.Capacity;
 
         return NativeMethods.QueryFullProcessImageName(Handle, 0, buffer, ref bufferSize)
             ? buffer.ToString()
