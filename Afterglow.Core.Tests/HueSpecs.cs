@@ -485,8 +485,8 @@ public class HueSpecs
         amber.X.Should().BeInRange(0.53, 0.57);
         amber.Y.Should().BeInRange(0.38, 0.42);
 
-        // No further than a deep orange, which every color light can show
-        deepest.X.Should().BeInRange(0.59, 0.62);
+        // No further than a deep orange, which follows the Planckian blackbody locus (1000 K)
+        deepest.X.Should().BeInRange(0.62, 0.66);
         deepest.Y.Should().BeInRange(0.34, 0.37);
     }
 
@@ -702,12 +702,13 @@ public class HueSpecs
     }
 
     [Theory]
-    // An untinted screen: as much light as it gives off at that brightness level
-    [InlineData(0.6, 6600, 32.5)]
+    // An untinted screen: dimmer in mid-tones/evenings while untinted full brightness stays full
+    [InlineData(0.6, 6600, 19.5)]
     [InlineData(1, 6600, 100)]
-    // A warm tint holds back green and blue, so a warm screen gives off less light
-    [InlineData(1, 4500, 75.4)]
-    [InlineData(0.6, 4500, 24.5)]
+    // A warm tint holds back green and blue, so a warm screen dims lights more noticeably
+    [InlineData(1, 4500, 59.5)]
+    [InlineData(0.95, 4500, 50.5)]
+    [InlineData(0.85, 3900, 28.8)]
     public void I_get_lights_giving_off_as_much_light_as_the_screen_by_default(
         double screenBrightness,
         double screenKelvin,
@@ -1479,5 +1480,66 @@ public class HueSpecs
 
         // Once settled, preview state stays unconfirmed (for snap-back) and does not schedule a stale confirmation
         controller.GetNextVerifyDelay(Start.AddSeconds(5)).Should().BeNull();
+    }
+
+    [Fact]
+    public void I_parse_clip_v2_put_responses_distinguishing_soft_warnings_from_busy_errors()
+    {
+        var soft = HueJson.ParsePutResponse(
+            """{"errors":[{"description":"device (light) has communication issues, command may not have effect"}],"data":[{"rid":"g1","rtype":"grouped_light"}]}"""
+        );
+        soft.HasData.Should().BeTrue();
+        soft.IsTransientBusy.Should().BeFalse();
+        soft.Errors.Should().ContainSingle();
+
+        var busy = HueJson.ParsePutResponse(
+            """{"errors":[{"description":"bridge busy"}],"data":[]}"""
+        );
+        busy.HasData.Should().BeFalse();
+        busy.IsTransientBusy.Should().BeTrue();
+        busy.Errors.Should().ContainSingle();
+
+        var rejected = HueJson.ParsePutResponse(
+            """{"errors":[{"description":"invalid property"}],"data":[]}"""
+        );
+        rejected.HasData.Should().BeFalse();
+        rejected.IsTransientBusy.Should().BeFalse();
+        rejected.Errors.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void I_keep_room_grouped_during_preview_even_when_one_bulb_is_newly_seen()
+    {
+        var controller = new HueLightController { Warmth = 2, Dimming = 1 };
+        var lights = new[] { Light("a", mirek: 200), Light("b", mirek: 200) };
+
+        // Bulb "a" is already following, while "b" joins fresh during Preview (350 ms)
+        controller.Update([lights[0]], ColorConfiguration.Default, true, false, Start);
+
+        var commands = controller.Update(
+            lights,
+            Warm,
+            true,
+            false,
+            Start.AddSeconds(5),
+            followTransitionMilliseconds: 350,
+            isUserChange: true
+        );
+
+        commands.Should().HaveCount(2);
+        commands.Should().OnlyContain(c => c.TransitionMilliseconds == 350);
+
+        var room = new HueRoom("room-1", "Living room", [], ["a", "b"], "group-1");
+        var batch = HueLightController.BatchByRooms(
+            lights,
+            [room],
+            commands,
+            new HashSet<string>(),
+            _ => false
+        );
+
+        batch.GroupCommands.Should().ContainSingle();
+        batch.GroupCommands[0].Payload.TransitionMilliseconds.Should().Be(350);
+        batch.LightCommands.Should().BeEmpty();
     }
 }

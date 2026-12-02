@@ -311,7 +311,7 @@ public partial class LocalizationManager
             "Les lumières reviennent aussi à leur état précédent tant que l'écran est suspendu automatiquement (applications en plein écran, applications de la liste blanche, streaming à distance, écran verrouillé)",
         [nameof(LightDimmingLabel)] = "Atténuation",
         [nameof(LightDimmingTooltip)] =
-            "À quel point les lumières baissent quand l'écran baisse. À ×2.2, elles émettent autant de lumière que l'écran (un écran assombri et chaud émet bien moins de lumière que sa luminosité ne le laisse penser) ; des valeurs plus basses les gardent plus lumineuses, des valeurs plus élevées les baissent davantage. La pleine luminosité d'un écran non teinté reste toujours pleine.",
+            "À quel point les lumières baissent quand l'écran baisse. À ×3.2, elles trouvent un équilibre entre une ambiance tamisée le soir et une pleine luminosité le jour (un écran assombri et chaud émet bien moins de lumière que sa luminosité ne le laisse penser) ; des valeurs plus basses les gardent plus lumineuses, des valeurs plus élevées les baissent davantage. La pleine luminosité d'un écran non teinté reste toujours pleine.",
         [nameof(DynamicWallpaperCardTitle)] = "Fond d'écran dynamique",
         [nameof(DynamicWallpaperCardSubtitle)] =
             "Un ciel spectral en direct derrière vos icônes du bureau, suivant le soleil et la météo avec une charge quasi nulle.",

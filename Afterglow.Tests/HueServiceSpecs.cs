@@ -60,6 +60,7 @@ public class HueServiceSpecs : IDisposable
         public int DroppedPuts { get; set; }
         public bool ExposeGroupedLight { get; set; }
         public bool FailGroupedLight { get; set; }
+        public bool SoftWarningGroupedLight { get; set; }
         public TaskCompletionSource? PauseNextLightGet { get; set; }
         public TaskCompletionSource? PauseNextPut { get; set; }
 
@@ -210,7 +211,11 @@ public class HueServiceSpecs : IDisposable
                         }
                     }
 
-                    return Json("""{"errors":[],"data":[]}""");
+                    return Json(
+                        SoftWarningGroupedLight
+                            ? """{"errors":[{"description":"device (light) has communication issues, command may not have effect"}],"data":[{"rid":"group-1","rtype":"grouped_light"}]}"""
+                            : """{"errors":[],"data":[{"rid":"group-1","rtype":"grouped_light"}]}"""
+                    );
                 }
 
                 case ("PUT", var path) when path.StartsWith("/clip/v2/resource/light/"):
@@ -1527,6 +1532,71 @@ public class HueServiceSpecs : IDisposable
         await secondPoll;
 
         bridge.Lights["lamp"].Mirek.Should().Be(454);
+    }
+
+    [Fact]
+    public async Task I_accept_grouped_light_soft_warnings_without_retrying_or_falling_back()
+    {
+        var settings = CreateSettings();
+        var bridge = new FakeBridge
+        {
+            ExposeGroupedLight = true,
+            SoftWarningGroupedLight = true,
+            Lights =
+            {
+                ["lamp1"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp2"] = new FakeBridge.Light(true, 200, 90),
+            },
+        };
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+        service.Start();
+
+        await service.PollAsync();
+
+        bridge.Lights["lamp1"].Mirek.Should().Be(387);
+        bridge.Lights["lamp2"].Mirek.Should().Be(387);
+        bridge
+            .ResourcePuts.Should()
+            .ContainSingle(p => p.Resource == "grouped_light" && p.Id == "group-1");
+        bridge.ResourcePuts.Where(p => p.Resource == "light").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task I_use_snappy_transitions_for_user_changes_and_preview()
+    {
+        var settings = CreateSettings();
+        var bridge = new FakeBridge { Lights = { ["lamp"] = new FakeBridge.Light(true, 387, 90) } };
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+
+        var isPreview = false;
+        var currentConfig = new ColorConfiguration(6500, 1);
+        service.SetTargetSource(() => new HueTarget(currentConfig, false, isPreview));
+        service.Start();
+
+        // Initial match establishes baseline state
+        await service.PollAsync(true);
+
+        // Entering preview uses snappy 350 ms transitions
+        isPreview = true;
+        currentConfig = new ColorConfiguration(4500, 1);
+        service.NotifyTargetChanged();
+        await service.PollAsync(true);
+        bridge
+            .ResourcePuts.Last()
+            .Body.Should()
+            .Contain("\"duration\":350", "preview steps use fast 350 ms transitions");
+
+        // Ending preview or user changes snap within 500 ms
+        isPreview = false;
+        currentConfig = new ColorConfiguration(2700, 1);
+        service.NotifyTargetChanged();
+        await service.PollAsync(true);
+        bridge
+            .ResourcePuts.Last()
+            .Body.Should()
+            .Contain("\"duration\":500", "ending preview or user changes snap within 500 ms");
     }
 
     public void Dispose()

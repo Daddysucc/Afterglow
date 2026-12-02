@@ -61,11 +61,11 @@ public partial class HueService : ObservableObject, IDisposable
     private static readonly TimeSpan RediscoveryInterval = TimeSpan.FromMinutes(15);
 
     // While the cycle preview plays, lights keep up with it (as fast as the bridge allows)
-    private static readonly TimeSpan PreviewPollInterval = TimeSpan.FromSeconds(1);
-    private const int PreviewTransitionMilliseconds = 1000;
+    private static readonly TimeSpan PreviewPollInterval = TimeSpan.FromMilliseconds(350);
+    private const int PreviewTransitionMilliseconds = 350;
 
     // How soon lights catch up when what the screen shows changes (e.g. the slider is moved)
-    private static readonly TimeSpan TargetChangeDelay = TimeSpan.FromSeconds(0.3);
+    private static readonly TimeSpan TargetChangeDelay = TimeSpan.FromMilliseconds(150);
 
     // The bridge handles at most a few requests at once
     private const int MaxParallelRequests = 3;
@@ -74,12 +74,12 @@ public partial class HueService : ObservableObject, IDisposable
     // spaced out (room-level Zigbee multicasts have a stricter throughput limit around 1–3/s)
     private static readonly TimeSpan SendSpacing = TimeSpan.FromMilliseconds(110);
     private static readonly TimeSpan MaxSendSpacing = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan GroupSendSpacing = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan GroupSendSpacing = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan MaxGroupSendSpacing = TimeSpan.FromMilliseconds(1000);
     private static readonly TimeSpan FailedVerifyDelay = TimeSpan.FromSeconds(2);
 
     // When the bridge says it's busy or returns a transient CLIP error, retry briefly with backoff
-    private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMilliseconds(250);
     private const int MaxBusyRetries = 2;
 
     // Lights are checked soon after they were set (once their transitions are over), so that any
@@ -638,7 +638,7 @@ public partial class HueService : ObservableObject, IDisposable
             or nameof(SettingsService.IsHueTemperatureFollowed)
             or nameof(SettingsService.IsHueBrightnessFollowed):
                 Evaluate();
-                QueuePoll(TimeSpan.FromSeconds(0.5));
+                QueuePoll(TargetChangeDelay);
                 break;
 
             case nameof(SettingsService.IsHuePausedWithScreen):
@@ -1062,7 +1062,6 @@ public partial class HueService : ObservableObject, IDisposable
 
         _isPolling = true;
         _lastAttempt = now;
-        _lastPollStart = now;
         var generation = _generation;
         Task? pendingFollowUp = null;
 
@@ -1072,7 +1071,10 @@ public partial class HueService : ObservableObject, IDisposable
             if (generation != _generation)
                 return;
 
-            if (now - _lastRoomsRefresh >= RoomsRefreshInterval || Rooms.Count == 0)
+            if (
+                Rooms.Count == 0
+                || (!_isPreview && now - _lastRoomsRefresh >= RoomsRefreshInterval)
+            )
             {
                 var rooms = await GetRoomsAsync();
                 if (generation != _generation)
@@ -1148,7 +1150,8 @@ public partial class HueService : ObservableObject, IDisposable
                 .ToArray();
             var followTransitionMs =
                 target.IsPreview ? PreviewTransitionMilliseconds
-                : isEndingPreview ? HueLightController.InitialTransitionMilliseconds
+                : isEndingPreview || isUserChange
+                    ? HueLightController.UserChangeTransitionMilliseconds
                 : HueLightController.FollowTransitionMilliseconds;
             var activeCommands = previewLook is { } shown
                 ? _controller.Preview(selectedLights, shown, commandTime)
@@ -1217,6 +1220,7 @@ public partial class HueService : ObservableObject, IDisposable
                 if (generation == _generation)
                 {
                     var sentAt = _getNow();
+                    _lastPollStart = sentAt;
                     _controller.MarkMulticastSent(multicastSucceeded, sentAt);
                     _controller.MarkUnicastSent(unicastSucceeded, sentAt);
 
@@ -1926,23 +1930,38 @@ public partial class HueService : ObservableObject, IDisposable
 
                 var response = await SendForTextAsync(request).ConfigureAwait(false);
 
-                // The bridge can accept a request, but report errors in its JSON body (or be transiently busy)
-                if (HueJson.ParseErrors(response) is { Count: > 0 } errors)
+                // The bridge can accept a request with soft device-reachability warnings while
+                // still enqueueing it in data[], return a transient busy/rate-limit error, or reject it
+                var result = HueJson.ParsePutResponse(response);
+                if (result.IsTransientBusy)
                 {
                     AdjustSpacing(true, isGroup);
                     Debug.WriteLine(
-                        $"Hue {resourceType} {resourceId} wasn't set: {string.Join("; ", errors)}"
+                        $"Hue {resourceType} {resourceId} busy: {string.Join("; ", result.Errors)}"
                     );
                     if (attempt < MaxBusyRetries)
                     {
                         if (_isScheduled)
-                        {
                             await Task.Delay(BusyRetryDelay * (attempt + 1)).ConfigureAwait(false);
-                        }
                         continue;
                     }
 
                     return false;
+                }
+
+                if (!result.HasData && result.Errors.Count > 0)
+                {
+                    Debug.WriteLine(
+                        $"Hue {resourceType} {resourceId} wasn't set: {string.Join("; ", result.Errors)}"
+                    );
+                    return false;
+                }
+
+                if (result.Errors.Count > 0)
+                {
+                    Debug.WriteLine(
+                        $"Hue {resourceType} {resourceId} reported soft warnings: {string.Join("; ", result.Errors)}"
+                    );
                 }
 
                 AdjustSpacing(false, isGroup);

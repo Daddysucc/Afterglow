@@ -90,6 +90,16 @@ public sealed record HueCommandBatch(
 );
 
 /// <summary>
+/// Parsed CLIP v2 PUT response, distinguishing accepted soft warnings (when <see cref="HasData" />
+/// is true) from transient bridge busy errors and hard rejections.
+/// </summary>
+public readonly record struct HuePutResult(
+    bool HasData,
+    IReadOnlyList<string> Errors,
+    bool IsTransientBusy
+);
+
+/// <summary>
 /// Reads the responses of a Hue bridge (and of the Hue discovery service).
 /// </summary>
 public static class HueJson
@@ -286,28 +296,57 @@ public static class HueJson
     /// <summary>
     /// Errors that the bridge reports in a (CLIP v2) response, if any.
     /// </summary>
-    public static IReadOnlyList<string> ParseErrors(string json)
+    public static IReadOnlyList<string> ParseErrors(string json) => ParsePutResponse(json).Errors;
+
+    /// <summary>
+    /// Parses a CLIP v2 PUT response into its data presence, error messages, and whether any
+    /// error indicates transient bridge busyness or rate limiting.
+    /// </summary>
+    public static HuePutResult ParsePutResponse(string json)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return new HuePutResult(false, [], false);
+
+            var hasData =
+                document.RootElement.TryGetProperty("data", out var data)
+                && data.ValueKind == JsonValueKind.Array
+                && data.GetArrayLength() > 0;
+
+            var descriptions = new List<string>();
+            var isTransientBusy = false;
+
             if (
-                document.RootElement.ValueKind != JsonValueKind.Object
-                || !document.RootElement.TryGetProperty("errors", out var errors)
-                || errors.ValueKind != JsonValueKind.Array
+                document.RootElement.TryGetProperty("errors", out var errors)
+                && errors.ValueKind == JsonValueKind.Array
             )
             {
-                return [];
+                foreach (var error in errors.EnumerateArray())
+                {
+                    var text = GetString(error, "description") ?? error.ToString();
+                    descriptions.Add(text);
+
+                    if (
+                        text.Contains("busy", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("rate", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("too many", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("buffer", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("overloaded", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("timeout", StringComparison.OrdinalIgnoreCase)
+                    )
+                    {
+                        isTransientBusy = true;
+                    }
+                }
             }
 
-            return errors
-                .EnumerateArray()
-                .Select(e => GetString(e, "description") ?? e.ToString())
-                .ToArray();
+            return new HuePutResult(hasData, descriptions, isTransientBusy);
         }
         catch (JsonException)
         {
-            return [];
+            return new HuePutResult(false, [], false);
         }
     }
 
@@ -356,10 +395,11 @@ public static class HueJson
 public sealed class HueLightController
 {
     // How quickly lights change: gently while following, and quickly when they're first matched
-    // (e.g. right after being turned on) or put back
+    // (e.g. right after being turned on), adjusted by the user, or put back
     public const int FollowTransitionMilliseconds = 4000;
     public const int InitialTransitionMilliseconds = 1000;
     public const int RestoreTransitionMilliseconds = 1000;
+    public const int UserChangeTransitionMilliseconds = 500;
     public const int PreviewTransitionMilliseconds = 400;
 
     // Smaller changes aren't sent, as they couldn't be seen anyway (and each one sent is more
@@ -403,7 +443,7 @@ public sealed class HueLightController
             : TimeSpan.FromSeconds(Math.Min(10 * Math.Pow(2, missedCount - 2), 120));
 
     // How much warmer than the screen's tint lights are set, by default and at most
-    public const double DefaultWarmth = 4;
+    public const double DefaultWarmth = 5;
     public const double MinimumWarmth = 1;
     public const double MaximumWarmth = 8;
 
@@ -428,10 +468,11 @@ public sealed class HueLightController
     /// </summary>
     public double Warmth { get; set; } = DefaultWarmth;
 
-    // How strongly lights dim as the screen dims, by default and at least and most. At the
-    // default, a light gives off as much (relative to its full brightness) as the screen does
-    // (relative to its untinted white): see ToLightBrightness.
-    public const double DefaultDimming = ScreenGamma;
+    // How strongly lights dim as the screen dims, by default and at least and most. Slightly
+    // steeper than physical display gamma (×3.2 vs ×2.2) because room bulbs feel much brighter in
+    // peripheral vision during evening and night use, while untinted full daytime brightness
+    // still stays at 100%.
+    public const double DefaultDimming = 3.2;
     public const double MinimumDimming = 0.5;
     public const double MaximumDimming = 6;
 
@@ -1170,10 +1211,14 @@ public sealed class HueLightController
                     commandX,
                     commandY,
                         // Gently while following, but quickly to catch up after missing what it was
-                        // set to (so that it gets there, and is checked again, sooner)
+                        // set to (so that it gets there, and is checked again, sooner). During fast
+                        // preview or user updates, newly seen bulbs match the faster duration so
+                        // room grouped_light batching keeps all bulbs synchronized.
                         isFollowing && !isFirst && (!isUnconfirmed || state.IsReclaimed)
                             ? followTransitionMilliseconds
-                        : isFollowing || isRestoring ? InitialTransitionMilliseconds
+                        : isFollowing
+                            ? Math.Min(InitialTransitionMilliseconds, followTransitionMilliseconds)
+                        : isRestoring ? InitialTransitionMilliseconds
                         : RestoreTransitionMilliseconds
                 )
             );
@@ -1294,7 +1339,7 @@ public sealed class HueLightController
         }
         else if (light.SupportsColor)
         {
-            var (cx, cy) = WhitePoint.GetChromaticity(1_000_000 / mired);
+            var (cx, cy) = GetPlanckianChromaticity(mired);
             (x, y) = (Math.Round(cx, 4), Math.Round(cy, 4));
         }
 
@@ -2008,8 +2053,45 @@ public sealed class HueLightController
             return (null, null, null);
         }
 
-        var (x, y) = WhitePoint.GetChromaticity(1_000_000 / mired);
+        // Exact CIE 1931 Planckian blackbody locus (interpolated linearly in mireds) so color lights
+        // below 2000 K follow true warm candle/ember hues rather than clamping to green=0 sRGB.
+        var (x, y) = GetPlanckianChromaticity(mired);
         return (null, Math.Round(x, 4), Math.Round(y, 4));
+    }
+
+    private static readonly (double Mired, double X, double Y)[] PlanckianLocus =
+    [
+        (153.85, 0.3134, 0.3239), // 6500 K
+        (250.00, 0.3798, 0.3774), // 4000 K
+        (370.37, 0.4584, 0.4120), // 2700 K
+        (454.55, 0.5034, 0.4173), // 2200 K
+        (500.00, 0.5241, 0.4159), // 2000 K
+        (555.56, 0.5460, 0.4114), // 1800 K
+        (591.72, 0.5586, 0.4074), // 1690 K
+        (666.67, 0.5811, 0.3977), // 1500 K
+        (763.36, 0.6043, 0.3843), // 1310 K
+        (833.33, 0.6178, 0.3748), // 1200 K
+        (1000.00, 0.6419, 0.3554), // 1000 K
+    ];
+
+    internal static (double X, double Y) GetPlanckianChromaticity(double mired)
+    {
+        if (mired <= PlanckianLocus[0].Mired)
+            return (PlanckianLocus[0].X, PlanckianLocus[0].Y);
+
+        for (var i = 1; i < PlanckianLocus.Length; i++)
+        {
+            var prev = PlanckianLocus[i - 1];
+            var next = PlanckianLocus[i];
+            if (mired <= next.Mired)
+            {
+                var t = (mired - prev.Mired) / (next.Mired - prev.Mired);
+                return (prev.X + (next.X - prev.X) * t, prev.Y + (next.Y - prev.Y) * t);
+            }
+        }
+
+        var last = PlanckianLocus[^1];
+        return (last.X, last.Y);
     }
 }
 

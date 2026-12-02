@@ -295,7 +295,7 @@ public partial class LocalizationManager
                 "屏幕自动暂停时（全屏应用、白名单应用、远程串流、锁屏），灯也会恢复到之前的状态",
             [nameof(LightDimmingLabel)] = "调暗",
             [nameof(LightDimmingTooltip)] =
-                "屏幕变暗时灯变暗的程度。×2.2 时灯发出的光与屏幕相同（变暗、偏暖的屏幕发出的光远少于其亮度所示）；数值越低灯越亮，越高灯越暗。未着色屏幕的满亮度始终保持满亮度。",
+                "屏幕变暗时灯变暗的程度。×3.2 能在柔和的夜间调光与明亮的白天之间取得平衡（变暗、偏暖的屏幕发出的光远少于其亮度所示）；数值越低灯越亮，越高灯越暗。未着色屏幕的满亮度始终保持满亮度。",
             [nameof(DynamicWallpaperCardTitle)] = "动态壁纸",
             [nameof(DynamicWallpaperCardSubtitle)] =
                 "在桌面图标后方实时渲染物理光谱天空，跟随太阳与当地天气变化，静止时近乎零占用。",

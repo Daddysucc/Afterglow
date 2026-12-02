@@ -312,7 +312,7 @@ public partial class LocalizationManager
                 "Las luces también vuelven a su estado anterior mientras la pantalla está en pausa automáticamente (aplicaciones a pantalla completa, aplicaciones de la lista blanca, transmisión remota, pantalla bloqueada)",
             [nameof(LightDimmingLabel)] = "Atenuación",
             [nameof(LightDimmingTooltip)] =
-                "Cuánto se atenúan las luces cuando la pantalla se atenúa. Con ×2.2 emiten tanta luz como la pantalla (una pantalla atenuada y cálida emite mucha menos luz de lo que sugiere su brillo); los valores más bajos las mantienen más brillantes y los más altos las atenúan más. El brillo máximo de una pantalla sin tinte siempre se mantiene.",
+                "Cuánto se atenúan las luces cuando la pantalla se atenúa. Con ×3.2 equilibran una atenuación acogedora por la noche con el brillo completo de día (una pantalla atenuada y cálida emite mucha menos luz de lo que sugiere su brillo); los valores más bajos las mantienen más brillantes y los más altos las atenúan más. El brillo máximo de una pantalla sin tinte siempre se mantiene.",
             [nameof(DynamicWallpaperCardTitle)] = "Fondo de pantalla dinámico",
             [nameof(DynamicWallpaperCardSubtitle)] =
                 "Un cielo espectral en vivo detrás de los iconos del escritorio que sigue al sol y el tiempo casi sin consumo.",

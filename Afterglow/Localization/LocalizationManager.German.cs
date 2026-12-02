@@ -306,7 +306,7 @@ public partial class LocalizationManager
             "Lampen kehren auch in ihren vorherigen Zustand zurück, solange der Bildschirm automatisch pausiert ist (Vollbildanwendungen, Anwendungen auf der Whitelist, Remote-Streaming, gesperrter Bildschirm)",
         [nameof(LightDimmingLabel)] = "Dimmen",
         [nameof(LightDimmingTooltip)] =
-            "Wie stark die Lampen gedimmt werden, wenn der Bildschirm dunkler wird. Bei ×2.2 geben sie so viel Licht ab wie der Bildschirm (ein gedimmter, warmer Bildschirm gibt viel weniger Licht ab, als seine Helligkeit vermuten lässt); niedrigere Werte lassen sie heller, höhere dimmen sie stärker. Volle Helligkeit eines ungetönten Bildschirms bleibt immer voll.",
+            "Wie stark die Lampen gedimmt werden, wenn der Bildschirm dunkler wird. Bei ×3.2 entsteht eine ausgewogene Balance zwischen gemütlicher Abendstimmung und voller Tageshelligkeit (ein gedimmter, warmer Bildschirm gibt viel weniger Licht ab, als seine Helligkeit vermuten lässt); niedrigere Werte lassen sie heller, höhere dimmen sie stärker. Volle Helligkeit eines ungetönten Bildschirms bleibt immer voll.",
         [nameof(DynamicWallpaperCardTitle)] = "Dynamisches Hintergrundbild",
         [nameof(DynamicWallpaperCardSubtitle)] =
             "Ein physikalischer Live-Himmel hinter Ihren Desktopsymbolen, der Sonne und Wetter mit nahezu null Systemlast folgt.",

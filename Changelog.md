@@ -2,6 +2,12 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.2
+
+- Faster, more responsive Philips Hue updates during preview, sliders, and hotkeys.
+- Fixed Hue bridge soft warnings causing multi-second retries on room updates.
+- More accurate warm candlelight colors (CIE Planckian locus) and balanced default warmth (×5.0) and dimming (×3.2).
+
 ## 3.12.1
 
 - Simultaneous room-level Philips Hue updates with automatic per-bulb confirmation and fallback.
