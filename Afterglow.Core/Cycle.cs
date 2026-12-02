@@ -265,6 +265,12 @@ public static class Cycle
         DateTimeOffset instant
     )
     {
+        if (solarTimes.Kind == SolarDayKind.MidnightSun)
+            return new CyclePhase(CycleStage.Day, false);
+
+        if (solarTimes.Kind == SolarDayKind.PolarNight)
+            return new CyclePhase(CycleStage.Night, false);
+
         var plan = GetPlan(solarTimes, transitionDuration, transitionOffset, nightStart);
         var (current, _, elapsed) = Locate(plan, instant);
 
@@ -306,13 +312,18 @@ public static class Cycle
         double transitionOffset,
         DateTimeOffset instant
     ) =>
-        InterpolateConfiguration(
-            GetPlan(solarTimes, transitionDuration, transitionOffset, null),
-            dayConfiguration,
-            nightConfiguration,
-            nightConfiguration,
-            instant
-        );
+        solarTimes.Kind switch
+        {
+            SolarDayKind.MidnightSun => dayConfiguration,
+            SolarDayKind.PolarNight => nightConfiguration,
+            _ => InterpolateConfiguration(
+                GetPlan(solarTimes, transitionDuration, transitionOffset, null),
+                dayConfiguration,
+                nightConfiguration,
+                nightConfiguration,
+                instant
+            ),
+        };
 
     /// <summary>
     /// Three-stage cycle: day → (sunset) → evening → (night start) → night → (sunrise) → day.
@@ -328,11 +339,16 @@ public static class Cycle
         double transitionOffset,
         DateTimeOffset instant
     ) =>
-        InterpolateConfiguration(
-            GetPlan(solarTimes, transitionDuration, transitionOffset, nightStart),
-            dayConfiguration,
-            eveningConfiguration,
-            nightConfiguration,
-            instant
-        );
+        solarTimes.Kind switch
+        {
+            SolarDayKind.MidnightSun => dayConfiguration,
+            SolarDayKind.PolarNight => nightConfiguration,
+            _ => InterpolateConfiguration(
+                GetPlan(solarTimes, transitionDuration, transitionOffset, nightStart),
+                dayConfiguration,
+                eveningConfiguration,
+                nightConfiguration,
+                instant
+            ),
+        };
 }

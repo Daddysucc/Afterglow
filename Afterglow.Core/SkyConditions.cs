@@ -7,24 +7,10 @@ using System.Text.Json;
 namespace Afterglow.Core;
 
 /// <summary>
-/// The weather that the dynamic wallpaper's sky shows (see <see cref="DynamicWallpaper" />), each
-/// part from 0 (none) to 1 (as much as the sky shows).
+/// The weather and atmospheric measurements that the dynamic wallpaper's sky shows, each
+/// normalized condition from 0 (none) to 1 (full), plus optional physical measurements used
+/// by <see cref="SpectralAtmosphere" />.
 /// </summary>
-/// <param name="LowClouds">Low clouds (grey, heavy, and hiding the glow of sunset).</param>
-/// <param name="MidClouds">Clouds at middle height.</param>
-/// <param name="HighClouds">High, thin clouds (which only soften and whiten the sky).</param>
-/// <param name="Rain">How hard it rains (1 from about 4 mm an hour).</param>
-/// <param name="Snow">How hard it snows (1 from about 2 cm an hour).</param>
-/// <param name="Storm">How stormy it is (a thunderstorm, darker than its rain alone).</param>
-/// <param name="Fog">How thick the fog is (1 from about 1 km of visibility or less).</param>
-/// <param name="Haze">How hazy the air is (from fine particles, like smoke or pollution).</param>
-/// <param name="Dust">How much dust there is in the air (as from a dust storm).</param>
-/// <param name="Altitude">How high up the user is (from 0 up to about 500 m, to 1 at about 4 km),
-/// where there's less air overhead: a deeper blue by day.</param>
-/// <param name="CloudThickness">How thick and opaque the cloud deck is (from solar radiation,
-/// separating bright silver overcast from dark heavy stratus).</param>
-/// <param name="Humidity">How humid the air is above a dry baseline (adding a milky veil near the
-/// daytime horizon).</param>
 public readonly record struct SkyConditions(
     double LowClouds = 0,
     double MidClouds = 0,
@@ -37,7 +23,27 @@ public readonly record struct SkyConditions(
     double Dust = 0,
     double Altitude = 0,
     double CloudThickness = 0,
-    double Humidity = 0
+    double Humidity = 0,
+    double Smoke = 0,
+    double? VisibilityKm = null,
+    double? PressureHpa = null,
+    double? DewPointC = null,
+    double? TemperatureC = null,
+    double SnowDepthM = 0,
+    double? AerosolOpticalDepth550 = null,
+    double? DirectRadiationWm2 = null,
+    double? DiffuseRadiationWm2 = null,
+    double? ShortwaveRadiationWm2 = null,
+    double? UvTransmittance = null,
+    double? OzoneDobson = null,
+    double No2UgM3 = 0,
+    double So2UgM3 = 0,
+    double? ColumnWaterVaporKgM2 = null,
+    double? BoundaryLayerHeightM = null,
+    double? HorizonSunClearness = null,
+    double HorizonRidgeAngleDeg = 0,
+    double GeomagneticKp = 0,
+    double EclipseCoverage = 0
 )
 {
     /// <summary>
@@ -77,11 +83,34 @@ public readonly record struct SkyConditions(
             v.Length > 11 ? v[11] : 0
         );
 
-    public bool IsClear => ToArray().All(v => v <= 0);
+    internal bool HasExtendedValues =>
+        Smoke > 0
+        || VisibilityKm is not null
+        || PressureHpa is not null
+        || DewPointC is not null
+        || TemperatureC is not null
+        || SnowDepthM > 0
+        || AerosolOpticalDepth550 is not null
+        || DirectRadiationWm2 is not null
+        || DiffuseRadiationWm2 is not null
+        || ShortwaveRadiationWm2 is not null
+        || UvTransmittance is not null
+        || OzoneDobson is not null
+        || No2UgM3 > 0
+        || So2UgM3 > 0
+        || ColumnWaterVaporKgM2 is not null
+        || BoundaryLayerHeightM is not null
+        || HorizonSunClearness is not null
+        || HorizonRidgeAngleDeg > 0
+        || GeomagneticKp > 0
+        || EclipseCoverage > 0;
+
+    public bool IsClear =>
+        ToArray().All(v => v <= 0) && Smoke <= 0 && SnowDepthM <= 0 && EclipseCoverage <= 0;
 
     /// <summary>
     /// What this weather looks like, in a word or two: whatever stands out the most (a storm,
-    /// snow, rain, fog, dust or haze), or else how cloudy it is.
+    /// snow, rain, fog, dust, haze or smoke), or else how cloudy it is.
     /// </summary>
     public SkyKind Kind
     {
@@ -102,10 +131,9 @@ public readonly record struct SkyConditions(
                 return SkyKind.Fog;
             if (Dust >= 0.3)
                 return SkyKind.Dust;
-            if (Haze >= 0.3)
+            if (Haze >= 0.3 || Smoke >= 0.3)
                 return SkyKind.Haze;
 
-            // (each layer covers what the ones below it leave)
             var cover = 1 - (1 - LowClouds) * (1 - MidClouds) * (1 - HighClouds);
             return cover switch
             {
@@ -120,21 +148,167 @@ public readonly record struct SkyConditions(
 
     internal static SkyConditions Lerp(SkyConditions a, SkyConditions b, double amount)
     {
-        var (from, to) = (a.ToArray(), b.ToArray());
-        return FromArray(from.Select((v, i) => v + (to[i] - v) * amount).ToArray());
+        var t = Math.Clamp(amount, 0, 1);
+        static double Mix(double x, double y, double w) => x + (y - x) * w;
+        static double? MixOpt(double? x, double? y, double w) =>
+            (x, y) switch
+            {
+                ({ } vx, { } vy) => vx + (vy - vx) * w,
+                _ => w < 0.5 ? x : y,
+            };
+
+        return new SkyConditions(
+            LowClouds: Mix(a.LowClouds, b.LowClouds, t),
+            MidClouds: Mix(a.MidClouds, b.MidClouds, t),
+            HighClouds: Mix(a.HighClouds, b.HighClouds, t),
+            Rain: Mix(a.Rain, b.Rain, t),
+            Snow: Mix(a.Snow, b.Snow, t),
+            Storm: Mix(a.Storm, b.Storm, t),
+            Fog: Mix(a.Fog, b.Fog, t),
+            Haze: Mix(a.Haze, b.Haze, t),
+            Dust: Mix(a.Dust, b.Dust, t),
+            Altitude: Mix(a.Altitude, b.Altitude, t),
+            CloudThickness: Mix(a.CloudThickness, b.CloudThickness, t),
+            Humidity: Mix(a.Humidity, b.Humidity, t),
+            Smoke: Mix(a.Smoke, b.Smoke, t),
+            VisibilityKm: MixOpt(a.VisibilityKm, b.VisibilityKm, t),
+            PressureHpa: MixOpt(a.PressureHpa, b.PressureHpa, t),
+            DewPointC: MixOpt(a.DewPointC, b.DewPointC, t),
+            TemperatureC: MixOpt(a.TemperatureC, b.TemperatureC, t),
+            SnowDepthM: Mix(a.SnowDepthM, b.SnowDepthM, t),
+            AerosolOpticalDepth550: MixOpt(a.AerosolOpticalDepth550, b.AerosolOpticalDepth550, t),
+            DirectRadiationWm2: MixOpt(a.DirectRadiationWm2, b.DirectRadiationWm2, t),
+            DiffuseRadiationWm2: MixOpt(a.DiffuseRadiationWm2, b.DiffuseRadiationWm2, t),
+            ShortwaveRadiationWm2: MixOpt(a.ShortwaveRadiationWm2, b.ShortwaveRadiationWm2, t),
+            UvTransmittance: MixOpt(a.UvTransmittance, b.UvTransmittance, t),
+            OzoneDobson: MixOpt(a.OzoneDobson, b.OzoneDobson, t),
+            No2UgM3: Mix(a.No2UgM3, b.No2UgM3, t),
+            So2UgM3: Mix(a.So2UgM3, b.So2UgM3, t),
+            ColumnWaterVaporKgM2: MixOpt(a.ColumnWaterVaporKgM2, b.ColumnWaterVaporKgM2, t),
+            BoundaryLayerHeightM: MixOpt(a.BoundaryLayerHeightM, b.BoundaryLayerHeightM, t),
+            HorizonSunClearness: MixOpt(a.HorizonSunClearness, b.HorizonSunClearness, t),
+            HorizonRidgeAngleDeg: Mix(a.HorizonRidgeAngleDeg, b.HorizonRidgeAngleDeg, t),
+            GeomagneticKp: Mix(a.GeomagneticKp, b.GeomagneticKp, t),
+            EclipseCoverage: Mix(a.EclipseCoverage, b.EclipseCoverage, t)
+        );
     }
 
     internal static SkyConditions Average(IReadOnlyList<SkyConditions> all)
     {
+        if (all.Count == 1)
+            return all[0];
+
         var sum = new double[12];
-        foreach (var conditions in all)
+        double smokeSum = 0,
+            snowDepthSum = 0,
+            no2Sum = 0,
+            so2Sum = 0,
+            ridgeSum = 0,
+            kpSum = 0,
+            eclipseSum = 0;
+
+        static void Accumulate(double? v, ref double acc, ref int count)
         {
-            var values = conditions.ToArray();
-            for (var i = 0; i < sum.Length; i++)
-                sum[i] += values[i];
+            if (v is { } val && double.IsFinite(val))
+            {
+                acc += val;
+                count++;
+            }
         }
 
-        return FromArray(sum.Select(v => v / all.Count).ToArray());
+        static double? MeanOpt(double acc, int count) => count > 0 ? acc / count : null;
+
+        double visAcc = 0,
+            pressAcc = 0,
+            dewAcc = 0,
+            tempAcc = 0,
+            aodAcc = 0,
+            dirAcc = 0,
+            diffAcc = 0,
+            swAcc = 0,
+            uvAcc = 0,
+            o3Acc = 0,
+            tcwvAcc = 0,
+            blhAcc = 0,
+            hscAcc = 0;
+        int visN = 0,
+            pressN = 0,
+            dewN = 0,
+            tempN = 0,
+            aodN = 0,
+            dirN = 0,
+            diffN = 0,
+            swN = 0,
+            uvN = 0,
+            o3N = 0,
+            tcwvN = 0,
+            blhN = 0,
+            hscN = 0;
+
+        foreach (var c in all)
+        {
+            var values = c.ToArray();
+            for (var i = 0; i < sum.Length; i++)
+                sum[i] += values[i];
+
+            smokeSum += c.Smoke;
+            snowDepthSum += c.SnowDepthM;
+            no2Sum += c.No2UgM3;
+            so2Sum += c.So2UgM3;
+            ridgeSum += c.HorizonRidgeAngleDeg;
+            kpSum += c.GeomagneticKp;
+            eclipseSum += c.EclipseCoverage;
+
+            Accumulate(c.VisibilityKm, ref visAcc, ref visN);
+            Accumulate(c.PressureHpa, ref pressAcc, ref pressN);
+            Accumulate(c.DewPointC, ref dewAcc, ref dewN);
+            Accumulate(c.TemperatureC, ref tempAcc, ref tempN);
+            Accumulate(c.AerosolOpticalDepth550, ref aodAcc, ref aodN);
+            Accumulate(c.DirectRadiationWm2, ref dirAcc, ref dirN);
+            Accumulate(c.DiffuseRadiationWm2, ref diffAcc, ref diffN);
+            Accumulate(c.ShortwaveRadiationWm2, ref swAcc, ref swN);
+            Accumulate(c.UvTransmittance, ref uvAcc, ref uvN);
+            Accumulate(c.OzoneDobson, ref o3Acc, ref o3N);
+            Accumulate(c.ColumnWaterVaporKgM2, ref tcwvAcc, ref tcwvN);
+            Accumulate(c.BoundaryLayerHeightM, ref blhAcc, ref blhN);
+            Accumulate(c.HorizonSunClearness, ref hscAcc, ref hscN);
+        }
+
+        double n = all.Count;
+        return new SkyConditions(
+            LowClouds: sum[0] / n,
+            MidClouds: sum[1] / n,
+            HighClouds: sum[2] / n,
+            Rain: sum[3] / n,
+            Snow: sum[4] / n,
+            Storm: sum[5] / n,
+            Fog: sum[6] / n,
+            Haze: sum[7] / n,
+            Dust: sum[8] / n,
+            Altitude: sum[9] / n,
+            CloudThickness: sum[10] / n,
+            Humidity: sum[11] / n,
+            Smoke: smokeSum / n,
+            VisibilityKm: MeanOpt(visAcc, visN),
+            PressureHpa: MeanOpt(pressAcc, pressN),
+            DewPointC: MeanOpt(dewAcc, dewN),
+            TemperatureC: MeanOpt(tempAcc, tempN),
+            SnowDepthM: snowDepthSum / n,
+            AerosolOpticalDepth550: MeanOpt(aodAcc, aodN),
+            DirectRadiationWm2: MeanOpt(dirAcc, dirN),
+            DiffuseRadiationWm2: MeanOpt(diffAcc, diffN),
+            ShortwaveRadiationWm2: MeanOpt(swAcc, swN),
+            UvTransmittance: MeanOpt(uvAcc, uvN),
+            OzoneDobson: MeanOpt(o3Acc, o3N),
+            No2UgM3: no2Sum / n,
+            So2UgM3: so2Sum / n,
+            ColumnWaterVaporKgM2: MeanOpt(tcwvAcc, tcwvN),
+            BoundaryLayerHeightM: MeanOpt(blhAcc, blhN),
+            HorizonSunClearness: MeanOpt(hscAcc, hscN),
+            HorizonRidgeAngleDeg: ridgeSum / n,
+            GeomagneticKp: kpSum / n,
+            EclipseCoverage: eclipseSum / n
+        );
     }
 
     /// <summary>
@@ -148,61 +322,51 @@ public readonly record struct SkyConditions(
 
     /// <summary>
     /// Gets the conditions from what the weather service reports for a time. Anything it doesn't
-    /// report there (not every value is available everywhere) is worked out from what it does
-    /// report, as far as that goes (e.g. the clouds from the sunlight or the weather code), and is
-    /// left out otherwise.
+    /// report there is worked out from what it does report.
     /// </summary>
     public static SkyConditions FromReading(WeatherReading reading, double? sunElevation = null)
     {
-        // (anything that can't be right counts as not reported)
         reading = reading.Sanitized();
 
         var code = reading.WeatherCode ?? -1;
         static double Clamp(double value) => Math.Clamp(value, 0, 1);
 
-        // What the WMO weather code says (for whatever isn't reported as an amount)
         var (codeClouds, codeRain, codeSnow, codeStorm, codeFog) = code switch
         {
             0 => (0.0, 0.0, 0.0, 0.0, 0.0),
             1 => (0.25, 0, 0, 0, 0),
             2 => (0.5, 0, 0, 0, 0),
             3 => (1, 0, 0, 0, 0),
-            // Fog, and fog that leaves rime
             45 or 48 => (1, 0, 0, 0, 1),
-            // Drizzle (light, moderate, dense), and freezing drizzle
             51 => (1, 0.1, 0, 0, 0),
             53 => (1, 0.2, 0, 0, 0),
             55 => (1, 0.3, 0, 0, 0),
             56 => (1, 0.15, 0, 0, 0),
             57 => (1, 0.3, 0, 0, 0),
-            // Rain (slight, moderate, heavy), and freezing rain
             61 => (1, 0.3, 0, 0, 0),
             63 => (1, 0.6, 0, 0, 0),
             65 => (1, 1, 0, 0, 0),
             66 => (1, 0.4, 0, 0, 0),
             67 => (1, 0.9, 0, 0, 0),
-            // Snow (slight, moderate, heavy), and snow grains
             71 => (1, 0, 0.3, 0, 0),
             73 => (1, 0, 0.6, 0, 0),
             75 => (1, 0, 1, 0, 0),
             77 => (1, 0, 0.3, 0, 0),
-            // Rain showers (slight, moderate, violent)
             80 => (0.8, 0.3, 0, 0, 0),
             81 => (0.9, 0.6, 0, 0, 0),
             82 => (1, 1, 0, 0, 0),
-            // Snow showers (slight, heavy)
             85 => (0.9, 0, 0.4, 0, 0),
             86 => (1, 0, 0.9, 0, 0),
-            // Thunderstorms, and with hail
             95 => (1, 0.6, 0, 0.7, 0),
             96 => (1, 0.8, 0, 1, 0),
             99 => (1, 0.8, 0, 1, 0),
             _ => (0, 0, 0, 0, 0),
         };
 
-        // The clouds, from the most detailed report there is: at each height, or in all, or from
-        // how much of the sunlight comes through diffused (only while there's enough of it, by
-        // day), or from the weather code
+        var effectiveShortwave = reading.ShortwaveRadiationInstant ?? reading.ShortwaveRadiation;
+        var effectiveDirect = reading.DirectRadiationInstant ?? reading.DirectRadiation;
+        var effectiveDiffuse = reading.DiffuseRadiationInstant ?? reading.DiffuseRadiation;
+
         double low,
             mid,
             high;
@@ -221,12 +385,9 @@ public readonly record struct SkyConditions(
                 Clamp((reading.CloudCoverHigh ?? 0) / 100)
             );
         else if (
-            reading
-                is {
-                    ShortwaveRadiation: >= 50,
-                    DirectRadiation: { } direct,
-                    DiffuseRadiation: { } diffuse,
-                }
+            effectiveShortwave is >= 50
+            && effectiveDirect is { } direct
+            && effectiveDiffuse is { } diffuse
             && direct + diffuse > 0
         )
             (low, mid, high) = (0, Clamp((diffuse / (direct + diffuse) - 0.25) / 0.65), 0);
@@ -257,7 +418,6 @@ public readonly record struct SkyConditions(
             snow = codeSnow;
         }
 
-        // (lightning potential in Europe, or convective energy globally during precipitation)
         var capeStorm =
             (rain > 0 || codeStorm > 0) && reading.Cape is { } cape
                 ? Clamp((cape - 300) / 1700) * Math.Min(1, 0.4 + rain)
@@ -278,27 +438,29 @@ public readonly record struct SkyConditions(
             fog = codeFog;
         }
 
-        // (aerosol optical depth: about 0.1 in clean air, from 0.5 hazy, over 1 in smoke;
-        // PM2.5 in µg/m³ captures surface wildfire smoke)
         var aodHaze = reading.AerosolOpticalDepth is { } depth ? Clamp((depth - 0.15) / 0.85) : 0;
         var pmHaze = reading.Pm25 is { } pm ? Clamp((pm - 20) / 130) : 0;
         var haze = Math.Max(aodHaze, pmHaze);
 
-        // (in µg/m³: a few hundred is a dust storm)
         var dust = reading.Dust is { } amount ? Clamp(amount / 500) : 0;
+        var smoke =
+            reading.Pm25 is { } pmSmoke && dust < 0.35
+                ? Clamp((pmSmoke - 25) / 150) * (1 - dust)
+                : 0;
 
-        // (only above 65% RH so dry/normal clear days keep using the cached clear skies)
         var humidity = reading.RelativeHumidity is { } rh ? Clamp((rh - 65) / 35) : 0;
 
-        // Rain, snow and storms come from low, heavy clouds, ramping smoothly for light traces
         var precip = Math.Max(rain, snow);
         if (precip > 0)
             low = Math.Max(low, 0.85 * Math.Min(precip / 0.25, 1));
         if (storm > 0)
             low = Math.Max(low, storm);
 
-        // Cloud optical thickness from already-fetched solar radiation by day (falling back to
-        // layer weights at night or when radiation isn't available)
+        double? uvTransmittance = reading
+            is { UvIndex: { } uv, UvIndexClearSky: { } uvClr and > 0.4 }
+            ? Math.Clamp(uv / uvClr, 0.04, 1.0)
+            : null;
+
         var deckCover = 1 - (1 - low) * (1 - mid);
         double cloudThickness;
         if (deckCover <= 0)
@@ -308,7 +470,7 @@ public readonly record struct SkyConditions(
         else
         {
             var layerThickness = Clamp(0.55 * low + 0.35 * mid);
-            if (sunElevation is { } elev and >= 6 && reading.ShortwaveRadiation is { } sw)
+            if (sunElevation is { } elev and >= 6 && effectiveShortwave is { } sw)
             {
                 var clearSky = 950 * Math.Pow(Math.Sin(elev * Math.PI / 180), 1.15);
                 var attenuation = Clamp(1 - sw / Math.Max(clearSky, 50));
@@ -320,20 +482,42 @@ public readonly record struct SkyConditions(
             {
                 cloudThickness = layerThickness;
             }
+
+            if (uvTransmittance is { } uvRatio && sunElevation is >= 12)
+            {
+                var uvThick = Clamp((1.0 - uvRatio - 0.15) / 0.70) * deckCover;
+                cloudThickness = Math.Max(cloudThickness, uvThick * 0.85);
+            }
         }
 
         return new SkyConditions(
-            low,
-            mid,
-            high,
-            rain,
-            snow,
-            storm,
-            fog,
-            haze,
-            dust,
+            LowClouds: low,
+            MidClouds: mid,
+            HighClouds: high,
+            Rain: rain,
+            Snow: snow,
+            Storm: storm,
+            Fog: fog,
+            Haze: haze,
+            Dust: dust,
+            Altitude: 0,
             CloudThickness: cloudThickness,
-            Humidity: humidity
+            Humidity: humidity,
+            Smoke: smoke,
+            VisibilityKm: reading.Visibility / 1000.0,
+            PressureHpa: reading.SurfacePressure,
+            DewPointC: reading.DewPoint,
+            TemperatureC: reading.Temperature,
+            SnowDepthM: reading.SnowDepth ?? 0,
+            AerosolOpticalDepth550: reading.AerosolOpticalDepth,
+            DirectRadiationWm2: effectiveDirect,
+            DiffuseRadiationWm2: effectiveDiffuse,
+            ShortwaveRadiationWm2: effectiveShortwave,
+            UvTransmittance: uvTransmittance,
+            No2UgM3: reading.NitrogenDioxide ?? 0,
+            So2UgM3: reading.SulphurDioxide ?? 0,
+            ColumnWaterVaporKgM2: reading.TotalColumnWaterVapor,
+            BoundaryLayerHeightM: reading.BoundaryLayerHeight
         );
     }
 }
@@ -381,10 +565,23 @@ public readonly record struct WeatherReading(
     double? Dust = null,
     double? RelativeHumidity = null,
     double? Cape = null,
-    double? Pm25 = null
+    double? Pm25 = null,
+    double? SurfacePressure = null,
+    double? DewPoint = null,
+    double? Temperature = null,
+    double? SnowDepth = null,
+    double? TotalColumnWaterVapor = null,
+    double? BoundaryLayerHeight = null,
+    double? ShortwaveRadiationInstant = null,
+    double? DirectRadiationInstant = null,
+    double? DiffuseRadiationInstant = null,
+    double? Ozone = null,
+    double? NitrogenDioxide = null,
+    double? SulphurDioxide = null,
+    double? UvIndex = null,
+    double? UvIndexClearSky = null
 )
 {
-    // Whether there's anything to go on at all (a time that the models don't have yet has none)
     public bool HasAny =>
         Sanitized() is var r
         && (
@@ -397,13 +594,13 @@ public readonly record struct WeatherReading(
             || r.ShowersPerHour is not null
             || r.SnowfallPerHour is not null
             || r.ShortwaveRadiation is not null
+            || r.ShortwaveRadiationInstant is not null
             || r.Visibility is not null
             || r.AerosolOpticalDepth is not null
             || r.Dust is not null
             || r.Pm25 is not null
         );
 
-    // The same, without any value that can't be right (not a number, or out of its range)
     internal WeatherReading Sanitized()
     {
         static double? Range(double? value, double min, double max) =>
@@ -427,39 +624,37 @@ public readonly record struct WeatherReading(
             Range(Dust, 0, 100_000),
             Range(RelativeHumidity, 0, 100),
             Range(Cape, 0, 10_000),
-            Range(Pm25, 0, 5_000)
+            Range(Pm25, 0, 5_000),
+            Range(SurfacePressure, 400, 1100),
+            Range(DewPoint, -100, 60),
+            Range(Temperature, -100, 70),
+            Range(SnowDepth, 0, 20),
+            Range(TotalColumnWaterVapor, 0, 150),
+            Range(BoundaryLayerHeight, 20, 8000),
+            Range(ShortwaveRadiationInstant, 0, 1500),
+            Range(DirectRadiationInstant, 0, 1500),
+            Range(DiffuseRadiationInstant, 0, 1500),
+            Range(Ozone, 0, 2000),
+            Range(NitrogenDioxide, 0, 2000),
+            Range(SulphurDioxide, 0, 2000),
+            Range(UvIndex, 0, 30),
+            Range(UvIndexClearSky, 0, 30)
         );
     }
 }
 
 /// <summary>
-/// A weather forecast from Open-Meteo for the next few hours, in 15-minute slots.
+/// A weather forecast from Open-Meteo for the next few hours, in 15-minute slots,
+/// including instantaneous radiation, water vapor, boundary layer height, air quality,
+/// and 110 km cardinal horizon clearness.
 /// </summary>
-/// <remarks>
-/// <para>
-/// The weather comes in 15-minute steps from high-resolution models in North America and Central
-/// Europe, filled in from hourly ones everywhere else, along with the hourly forecast (for
-/// anything the 15-minute one doesn't have). The air (haze, smoke and dust) comes from the air
-/// quality forecast, hourly. Either way, a request or two covers hours ahead.
-/// </para>
-/// <para>
-/// Not every value is available everywhere (e.g. the lightning potential only in Europe), so
-/// each one is taken from the 15-minute forecast, or else the hourly one, or else worked out
-/// from the others (see <see cref="SkyConditions.FromReading" />).
-/// </para>
-/// </remarks>
 public sealed class WeatherForecast
 {
     public static readonly TimeSpan SlotDuration = TimeSpan.FromMinutes(15);
 
-    // How far ahead it's asked for (6 hours): the forecast is fetched again well before it runs
-    // out, and if it can't be, the sky goes back to clear rather than showing old weather
     private const int SlotCount = 24;
     private const int HourCount = 7;
 
-    // The weather shown at a time is the forecast's average from a little before it to a while
-    // after it, sampled every few minutes: so a change starts ahead of time (and is about halfway
-    // there when the forecast has it), and one that's over again soon barely shows
     private static readonly TimeSpan SmoothingBefore = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan SmoothingAfter = TimeSpan.FromMinutes(45);
     private static readonly TimeSpan SmoothingInterval = TimeSpan.FromMinutes(5);
@@ -467,43 +662,55 @@ public sealed class WeatherForecast
     private const string WeatherVariables =
         "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,rain,showers,"
         + "snowfall,visibility,shortwave_radiation,direct_radiation,diffuse_radiation,"
+        + "shortwave_radiation_instant,direct_radiation_instant,diffuse_radiation_instant,"
+        + "lightning_potential,temperature_2m,relative_humidity_2m,dew_point_2m,surface_pressure,"
+        + "snow_depth,cape,boundary_layer_height,total_column_integrated_water_vapour";
+
+    private const string CurrentWeatherVariables =
+        "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,"
+        + "rain,showers,snowfall,temperature_2m,relative_humidity_2m,dew_point_2m,surface_pressure";
+
+    private const string StandardHourlyWeatherVariables =
+        "weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,rain,showers,"
+        + "snowfall,visibility,shortwave_radiation,direct_radiation,diffuse_radiation,"
         + "lightning_potential,temperature_2m,relative_humidity_2m,cape";
 
     private const string FallbackWeatherVariables =
         "weather_code,cloud_cover,rain,snowfall,temperature_2m";
 
-    private const string AirVariables = "aerosol_optical_depth,dust,pm2_5";
+    private const string AirVariables =
+        "aerosol_optical_depth,dust,pm2_5,ozone,nitrogen_dioxide,sulphur_dioxide,uv_index,uv_index_clear_sky";
+
+    private const string StandardAirVariables = "aerosol_optical_depth,dust,pm2_5,nitrogen_dioxide";
 
     private const string FallbackAirVariables = "aerosol_optical_depth,dust";
+
+    public readonly record struct HorizonRingSlot(
+        DateTimeOffset Start,
+        double NorthBlock,
+        double EastBlock,
+        double SouthBlock,
+        double WestBlock
+    );
 
     public WeatherForecast(
         IReadOnlyList<(DateTimeOffset Start, SkyConditions Conditions)> slots,
         double altitude = 0,
-        IReadOnlyList<(DateTimeOffset Start, double Temperature)>? temperatures = null
+        IReadOnlyList<(DateTimeOffset Start, double Temperature)>? temperatures = null,
+        IReadOnlyList<HorizonRingSlot>? horizonRing = null
     )
     {
         Slots = slots.OrderBy(s => s.Start).ToArray();
         Altitude = altitude;
         Temperatures = (temperatures ?? []).OrderBy(t => t.Start).ToArray();
+        HorizonRing = (horizonRing ?? []).OrderBy(h => h.Start).ToArray();
     }
 
-    /// <summary>
-    /// How high up the place the forecast is for is (see <see cref="SkyConditions.Altitude" />),
-    /// 0 if that's unknown.
-    /// </summary>
     public double Altitude { get; }
-
     public IReadOnlyList<(DateTimeOffset Start, SkyConditions Conditions)> Slots { get; }
-
-    /// <summary>
-    /// The air temperature (in °C, 2 m above the ground) at the start of each slot that has it.
-    /// </summary>
     public IReadOnlyList<(DateTimeOffset Start, double Temperature)> Temperatures { get; }
+    public IReadOnlyList<HorizonRingSlot> HorizonRing { get; }
 
-    /// <summary>
-    /// Gets the air temperature (in °C) at the given time, in between the slots around it, or
-    /// null if the forecast doesn't have it then.
-    /// </summary>
     public double? GetTemperatureAt(DateTimeOffset instant)
     {
         if (
@@ -524,7 +731,6 @@ public sealed class WeatherForecast
 
             var (nextStart, next) = Temperatures[i + 1];
 
-            // (not across a gap, where the models are missing it)
             if (nextStart - start > SlotDuration)
                 return instant < start + SlotDuration ? temperature : null;
 
@@ -534,10 +740,79 @@ public sealed class WeatherForecast
         return null;
     }
 
+    public double? GetHorizonClearnessAt(DateTimeOffset instant, double azimuthDeg)
+    {
+        if (HorizonRing.Count == 0)
+            return null;
+
+        HorizonRingSlot? before = null;
+        HorizonRingSlot? after = null;
+        for (var i = 0; i < HorizonRing.Count; i++)
+        {
+            var h = HorizonRing[i];
+            if (h.Start <= instant)
+                before = h;
+            if (h.Start >= instant)
+            {
+                after = h;
+                break;
+            }
+        }
+
+        HorizonRingSlot resolved;
+        if (before is { } b && after is { } a)
+        {
+            if ((a.Start - b.Start).Duration() > TimeSpan.FromHours(2))
+            {
+                resolved = (instant - b.Start).Duration() <= (a.Start - instant).Duration() ? b : a;
+            }
+            else if (a.Start == b.Start)
+            {
+                resolved = b;
+            }
+            else
+            {
+                var frac = Math.Clamp((instant - b.Start) / (a.Start - b.Start), 0, 1);
+                resolved = new HorizonRingSlot(
+                    instant,
+                    b.NorthBlock + (a.NorthBlock - b.NorthBlock) * frac,
+                    b.EastBlock + (a.EastBlock - b.EastBlock) * frac,
+                    b.SouthBlock + (a.SouthBlock - b.SouthBlock) * frac,
+                    b.WestBlock + (a.WestBlock - b.WestBlock) * frac
+                );
+            }
+        }
+        else if (before is { } bOnly && (instant - bOnly.Start).Duration() <= TimeSpan.FromHours(2))
+        {
+            resolved = bOnly;
+        }
+        else if (after is { } aOnly && (aOnly.Start - instant).Duration() <= TimeSpan.FromHours(2))
+        {
+            resolved = aOnly;
+        }
+        else
+        {
+            return null;
+        }
+
+        var az = (azimuthDeg % 360.0 + 360.0) % 360.0;
+        var block = az switch
+        {
+            < 90.0 => resolved.NorthBlock
+                + (resolved.EastBlock - resolved.NorthBlock) * (az / 90.0),
+            < 180.0 => resolved.EastBlock
+                + (resolved.SouthBlock - resolved.EastBlock) * ((az - 90.0) / 90.0),
+            < 270.0 => resolved.SouthBlock
+                + (resolved.WestBlock - resolved.SouthBlock) * ((az - 180.0) / 90.0),
+            _ => resolved.WestBlock
+                + (resolved.NorthBlock - resolved.WestBlock) * ((az - 270.0) / 90.0),
+        };
+        return Math.Clamp(1.0 - block, 0.0, 1.0);
+    }
+
     private bool Covers(DateTimeOffset instant) =>
         Slots.Count > 0 && instant >= Slots[0].Start && instant < Slots[^1].Start + SlotDuration;
 
-    // Between two slots, the weather goes from one to the other (and after the last one, it stays)
     private SkyConditions GetInterpolatedAt(DateTimeOffset instant)
     {
         for (var i = Slots.Count - 1; i >= 0; i--)
@@ -558,13 +833,6 @@ public sealed class WeatherForecast
         return Slots[0].Conditions;
     }
 
-    /// <summary>
-    /// Gets the weather to show at the given time, or null if the forecast doesn't cover it.
-    /// </summary>
-    /// <remarks>
-    /// Smoothed over time (see the remarks on the smoothing above), so that the sky follows the
-    /// weather gently.
-    /// </remarks>
     public SkyConditions? GetAt(DateTimeOffset instant)
     {
         if (!Covers(instant))
@@ -577,7 +845,6 @@ public sealed class WeatherForecast
             sample += SmoothingInterval
         )
         {
-            // (only as far as the forecast goes)
             if (Covers(sample))
                 samples.Add(GetInterpolatedAt(sample));
         }
@@ -585,28 +852,17 @@ public sealed class WeatherForecast
         return SkyConditions.Average(samples);
     }
 
-    /// <summary>
-    /// Whether the weather is unsettled (rain, snow or a storm) at any time from the given one on,
-    /// when it's worth checking for a new forecast more often (a storm can come sooner, or bigger,
-    /// than the last one said).
-    /// </summary>
     public bool IsUnsettled(DateTimeOffset from) =>
         Slots.Any(s =>
             s.Start + SlotDuration > from
             && (s.Conditions.Rain > 0 || s.Conditions.Snow > 0 || s.Conditions.Storm > 0)
         );
 
-    /// <summary>
-    /// The same, but past the end of the forecast (e.g. while it can't be fetched again), the
-    /// weather it ended with fades away to clear over the given time, rather than stopping (as
-    /// the weather tends to stay as it was for a while).
-    /// </summary>
     public SkyConditions? GetAt(DateTimeOffset instant, TimeSpan fadeAfterEnd)
     {
         if (GetAt(instant) is { } conditions)
             return conditions;
 
-        // (a forecast that starts later than now means the clock was changed: nothing to go on)
         if (Slots.Count == 0 || instant < Slots[0].Start)
             return null;
 
@@ -618,10 +874,6 @@ public sealed class WeatherForecast
         return SkyConditions.Lerp(last, SkyConditions.Clear, sinceEnd / fadeAfterEnd);
     }
 
-    /// <summary>
-    /// Writes the forecast down (to be read back with <see cref="TryRead" />), along with where
-    /// it's for (to tell whether it still applies) and when it was fetched.
-    /// </summary>
     public string Write(string source, DateTimeOffset fetchedAt)
     {
         using var stream = new System.IO.MemoryStream();
@@ -642,6 +894,7 @@ public sealed class WeatherForecast
                 writer.WriteEndArray();
             }
             writer.WriteEndArray();
+
             writer.WriteStartArray("temperatures");
             foreach (var (start, temperature) in Temperatures)
             {
@@ -651,16 +904,74 @@ public sealed class WeatherForecast
                 writer.WriteEndArray();
             }
             writer.WriteEndArray();
+
+            if (Slots.Any(s => s.Conditions.HasExtendedValues))
+            {
+                writer.WriteStartArray("extras");
+                foreach (var (_, c) in Slots)
+                {
+                    if (!c.HasExtendedValues)
+                    {
+                        writer.WriteNullValue();
+                        continue;
+                    }
+
+                    writer.WriteStartArray();
+                    static void WriteOpt(Utf8JsonWriter w, double? v, int decimals = 3)
+                    {
+                        if (v is { } val && double.IsFinite(val))
+                            w.WriteNumberValue(Math.Round(val, decimals));
+                        else
+                            w.WriteNullValue();
+                    }
+
+                    writer.WriteNumberValue(Math.Round(c.Smoke, 4));
+                    WriteOpt(writer, c.VisibilityKm, 2);
+                    WriteOpt(writer, c.PressureHpa, 1);
+                    WriteOpt(writer, c.DewPointC, 1);
+                    WriteOpt(writer, c.TemperatureC, 1);
+                    writer.WriteNumberValue(Math.Round(c.SnowDepthM, 3));
+                    WriteOpt(writer, c.AerosolOpticalDepth550, 3);
+                    WriteOpt(writer, c.DirectRadiationWm2, 1);
+                    WriteOpt(writer, c.DiffuseRadiationWm2, 1);
+                    WriteOpt(writer, c.ShortwaveRadiationWm2, 1);
+                    WriteOpt(writer, c.UvTransmittance, 3);
+                    WriteOpt(writer, c.OzoneDobson, 1);
+                    writer.WriteNumberValue(Math.Round(c.No2UgM3, 2));
+                    writer.WriteNumberValue(Math.Round(c.So2UgM3, 2));
+                    WriteOpt(writer, c.ColumnWaterVaporKgM2, 2);
+                    WriteOpt(writer, c.BoundaryLayerHeightM, 0);
+                    WriteOpt(writer, c.HorizonSunClearness, 3);
+                    writer.WriteNumberValue(Math.Round(c.HorizonRidgeAngleDeg, 2));
+                    writer.WriteNumberValue(Math.Round(c.GeomagneticKp, 2));
+                    writer.WriteNumberValue(Math.Round(c.EclipseCoverage, 3));
+                    writer.WriteEndArray();
+                }
+                writer.WriteEndArray();
+            }
+
+            if (HorizonRing.Count > 0)
+            {
+                writer.WriteStartArray("horizonRing");
+                foreach (var r in HorizonRing)
+                {
+                    writer.WriteStartArray();
+                    writer.WriteNumberValue(r.Start.ToUnixTimeSeconds());
+                    writer.WriteNumberValue(Math.Round(r.NorthBlock, 3));
+                    writer.WriteNumberValue(Math.Round(r.EastBlock, 3));
+                    writer.WriteNumberValue(Math.Round(r.SouthBlock, 3));
+                    writer.WriteNumberValue(Math.Round(r.WestBlock, 3));
+                    writer.WriteEndArray();
+                }
+                writer.WriteEndArray();
+            }
+
             writer.WriteEndObject();
         }
 
         return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>
-    /// Reads back a forecast written with <see cref="Write" />, or null if it can't be read
-    /// (anything that isn't quite right counts as nothing).
-    /// </summary>
     public static (WeatherForecast Forecast, string Source, DateTimeOffset FetchedAt)? TryRead(
         string json
     )
@@ -683,7 +994,32 @@ public sealed class WeatherForecast
             );
             var altitude = root.GetProperty("altitude").GetDouble();
 
+            var extrasList = new List<JsonElement[]?>();
+            if (
+                root.TryGetProperty("extras", out var extrasEl)
+                && extrasEl.ValueKind == JsonValueKind.Array
+            )
+            {
+                foreach (var item in extrasEl.EnumerateArray())
+                {
+                    extrasList.Add(
+                        item.ValueKind == JsonValueKind.Array
+                            ? item.EnumerateArray().ToArray()
+                            : null
+                    );
+                }
+            }
+
+            static double? ReadOpt(JsonElement[] arr, int idx) =>
+                idx < arr.Length
+                && arr[idx].ValueKind == JsonValueKind.Number
+                && arr[idx].TryGetDouble(out var v)
+                && double.IsFinite(v)
+                    ? v
+                    : null;
+
             var slots = new List<(DateTimeOffset, SkyConditions)>();
+            var slotIndex = 0;
             foreach (var slot in root.GetProperty("slots").EnumerateArray())
             {
                 var values = slot.EnumerateArray().ToArray();
@@ -694,15 +1030,38 @@ public sealed class WeatherForecast
                 if (parts.Any(v => !double.IsFinite(v) || v < 0 || v > 1))
                     return null;
 
-                slots.Add(
-                    (
-                        DateTimeOffset.FromUnixTimeSeconds(values[0].GetInt64()),
-                        SkyConditions.FromArray(parts)
-                    )
-                );
+                var conditions = SkyConditions.FromArray(parts);
+                if (slotIndex < extrasList.Count && extrasList[slotIndex] is { Length: >= 20 } ex)
+                {
+                    conditions = conditions with
+                    {
+                        Smoke = ReadOpt(ex, 0) ?? 0,
+                        VisibilityKm = ReadOpt(ex, 1),
+                        PressureHpa = ReadOpt(ex, 2),
+                        DewPointC = ReadOpt(ex, 3),
+                        TemperatureC = ReadOpt(ex, 4),
+                        SnowDepthM = ReadOpt(ex, 5) ?? 0,
+                        AerosolOpticalDepth550 = ReadOpt(ex, 6),
+                        DirectRadiationWm2 = ReadOpt(ex, 7),
+                        DiffuseRadiationWm2 = ReadOpt(ex, 8),
+                        ShortwaveRadiationWm2 = ReadOpt(ex, 9),
+                        UvTransmittance = ReadOpt(ex, 10),
+                        OzoneDobson = ReadOpt(ex, 11),
+                        No2UgM3 = ReadOpt(ex, 12) ?? 0,
+                        So2UgM3 = ReadOpt(ex, 13) ?? 0,
+                        ColumnWaterVaporKgM2 = ReadOpt(ex, 14),
+                        BoundaryLayerHeightM = ReadOpt(ex, 15),
+                        HorizonSunClearness = ReadOpt(ex, 16),
+                        HorizonRidgeAngleDeg = ReadOpt(ex, 17) ?? 0,
+                        GeomagneticKp = ReadOpt(ex, 18) ?? 0,
+                        EclipseCoverage = ReadOpt(ex, 19) ?? 0,
+                    };
+                }
+
+                slots.Add((DateTimeOffset.FromUnixTimeSeconds(values[0].GetInt64()), conditions));
+                slotIndex++;
             }
 
-            // (the temperature came later, so a forecast written down before it has none)
             var temperatures = new List<(DateTimeOffset, double)>();
             if (root.TryGetProperty("temperatures", out var temperatureSlots))
             {
@@ -721,8 +1080,32 @@ public sealed class WeatherForecast
                 }
             }
 
+            var ring = new List<HorizonRingSlot>();
+            if (
+                root.TryGetProperty("horizonRing", out var ringEl)
+                && ringEl.ValueKind == JsonValueKind.Array
+            )
+            {
+                foreach (var item in ringEl.EnumerateArray())
+                {
+                    var values = item.EnumerateArray().ToArray();
+                    if (values.Length == 5)
+                    {
+                        ring.Add(
+                            new HorizonRingSlot(
+                                DateTimeOffset.FromUnixTimeSeconds(values[0].GetInt64()),
+                                values[1].GetDouble(),
+                                values[2].GetDouble(),
+                                values[3].GetDouble(),
+                                values[4].GetDouble()
+                            )
+                        );
+                    }
+                }
+            }
+
             return double.IsFinite(altitude) && altitude is >= 0 and <= 1
-                ? (new WeatherForecast(slots, altitude, temperatures), source, fetchedAt)
+                ? (new WeatherForecast(slots, altitude, temperatures, ring), source, fetchedAt)
                 : null;
         }
         catch (Exception ex)
@@ -738,7 +1121,6 @@ public sealed class WeatherForecast
         }
     }
 
-    // The values of a part of a response ("minutely_15" or "hourly"), by the time
     private sealed class Series
     {
         private readonly long[] _times;
@@ -758,7 +1140,6 @@ public sealed class WeatherForecast
                 .All(t => t.ValueKind == JsonValueKind.Number && t.TryGetInt64(out _))
             && times.EnumerateArray().Select(t => t.GetInt64()).ToArray() is var values
             && values.Length > 0
-            // (times out of order can't be read right, so that part isn't used at all)
             && values.Zip(values.Skip(1)).All(p => p.First < p.Second)
                 ? new Series(values, data)
                 : null;
@@ -773,9 +1154,6 @@ public sealed class WeatherForecast
                 ? value
                 : null;
 
-        // The value at the time, in between the two around it if it falls between them (or the
-        // nearest one when interpolation shouldn't be used, e.g. weather codes), or null if there's
-        // none within an hour
         public double? Get(string name, long time, bool interpolate = true)
         {
             var next = Array.FindIndex(_times, t => t >= time);
@@ -801,18 +1179,16 @@ public sealed class WeatherForecast
         }
     }
 
-    /// <summary>
-    /// Reads the forecast from Open-Meteo's responses: the weather (see <see cref="GetUrl" />),
-    /// and the air, if it's there (see <see cref="GetAirQualityUrl" />).
-    /// </summary>
-    public static WeatherForecast Parse(JsonElement? weather, JsonElement? airQuality = null)
+    public static WeatherForecast Parse(
+        JsonElement? weather,
+        JsonElement? airQuality = null,
+        JsonElement? horizonRing = null
+    )
     {
         var quarterly = Series.TryCreate(weather, "minutely_15");
         var hourly = Series.TryCreate(weather, "hourly");
         var air = Series.TryCreate(airQuality, "hourly");
 
-        // The slots of the 15-minute forecast, or else (where it's missing) the hourly one's
-        // hours, split into quarters (or the air's, if that's all there is)
         static long[] Quarters(Series series) =>
             series
                 .Times.SelectMany(t => Enumerable.Range(0, 4).Select(q => t + q * 900L))
@@ -824,13 +1200,58 @@ public sealed class WeatherForecast
             : air is not null ? Quarters(air)
             : [];
 
-        // (amounts over 15 minutes, made hourly)
         double? Get(string name, long time, bool isAmount = false, bool interpolate = true) =>
             quarterly?.Get(name, time, interpolate) is { } value
                 ? (isAmount ? value * 4 : value)
                 : hourly?.Get(name, time, interpolate);
 
-        // (the elevation of the ground and optional coordinates that the forecast is for)
+        // Extract optional current= snapshot to ground the nearest 15-min slot in real-time obs
+        long? currentTime = null;
+        JsonElement? currentObj = null;
+        if (
+            weather is { ValueKind: JsonValueKind.Object } wCur
+            && wCur.TryGetProperty("current", out var cur)
+            && cur.ValueKind == JsonValueKind.Object
+            && cur.TryGetProperty("time", out var curTimeEl)
+        )
+        {
+            if (curTimeEl.ValueKind == JsonValueKind.Number && curTimeEl.TryGetInt64(out var ct))
+            {
+                currentTime = ct;
+                currentObj = cur;
+            }
+            else if (
+                curTimeEl.ValueKind == JsonValueKind.String
+                && DateTimeOffset.TryParse(
+                    curTimeEl.GetString(),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                    out var dto
+                )
+            )
+            {
+                currentTime = dto.ToUnixTimeSeconds();
+                currentObj = cur;
+            }
+        }
+
+        double? GetCurDouble(string prop) =>
+            currentObj is { } curEl
+            && curEl.TryGetProperty(prop, out var p)
+            && p.ValueKind == JsonValueKind.Number
+            && p.TryGetDouble(out var v)
+            && double.IsFinite(v)
+                ? v
+                : null;
+
+        int? GetCurInt(string prop) =>
+            currentObj is { } curEl
+            && curEl.TryGetProperty(prop, out var p)
+            && p.ValueKind == JsonValueKind.Number
+            && p.TryGetInt32(out var v)
+                ? v
+                : null;
+
         var altitude = SkyConditions.GetAltitude(
             weather is { ValueKind: JsonValueKind.Object } w
             && w.TryGetProperty("elevation", out var elevation)
@@ -851,19 +1272,32 @@ public sealed class WeatherForecast
                 ? validLocation
                 : null;
 
+        var ringSlots = ParseHorizonRingSlots(horizonRing);
         var slots = new List<(DateTimeOffset, SkyConditions)>();
         var temperatures = new List<(DateTimeOffset, double)>();
+
         foreach (var time in times)
         {
-            if (Get("temperature_2m", time) is { } temperature && IsTemperature(temperature))
-                temperatures.Add((DateTimeOffset.FromUnixTimeSeconds(time), temperature));
+            var nearCurrent = currentTime is { } ct && Math.Abs(time - ct) <= 900;
 
-            var cloudTotal = Get("cloud_cover", time);
-            var cloudLow = Get("cloud_cover_low", time);
-            var cloudMid = Get("cloud_cover_mid", time);
-            var cloudHigh = Get("cloud_cover_high", time);
+            var temperature =
+                (nearCurrent ? GetCurDouble("temperature_2m") : null)
+                ?? Get("temperature_2m", time);
+            if (temperature is { } tempVal && IsTemperature(tempVal))
+                temperatures.Add((DateTimeOffset.FromUnixTimeSeconds(time), tempVal));
 
-            // Reconcile 15-minute total cloud cover with hourly layers when layers lack 15-min data
+            var cloudTotal =
+                (nearCurrent ? GetCurDouble("cloud_cover") : null) ?? Get("cloud_cover", time);
+            var cloudLow =
+                (nearCurrent ? GetCurDouble("cloud_cover_low") : null)
+                ?? Get("cloud_cover_low", time);
+            var cloudMid =
+                (nearCurrent ? GetCurDouble("cloud_cover_mid") : null)
+                ?? Get("cloud_cover_mid", time);
+            var cloudHigh =
+                (nearCurrent ? GetCurDouble("cloud_cover_high") : null)
+                ?? Get("cloud_cover_high", time);
+
             if (
                 quarterly?.Get("cloud_cover", time) is >= 0 and <= 100 and var qTotal
                 && quarterly?.Get("cloud_cover_low", time) is null
@@ -900,30 +1334,55 @@ public sealed class WeatherForecast
                 }
             }
 
+            var weatherCode =
+                (nearCurrent ? GetCurInt("weather_code") : null)
+                ?? (
+                    Get("weather_code", time, interpolate: false) is { } code
+                        ? (int)Math.Round(code)
+                        : null
+                );
+
             var reading = new WeatherReading(
-                Get("weather_code", time, interpolate: false) is { } code
-                    ? (int)Math.Round(code)
-                    : null,
-                cloudTotal,
-                cloudLow,
-                cloudMid,
-                cloudHigh,
-                Get("rain", time, isAmount: true),
-                Get("showers", time, isAmount: true),
-                Get("snowfall", time, isAmount: true),
-                Get("visibility", time),
-                Get("shortwave_radiation", time),
-                Get("direct_radiation", time),
-                Get("diffuse_radiation", time),
-                Get("lightning_potential", time),
-                air?.Get("aerosol_optical_depth", time),
-                air?.Get("dust", time),
-                Get("relative_humidity_2m", time),
-                Get("cape", time),
-                air?.Get("pm2_5", time)
+                WeatherCode: weatherCode,
+                CloudCover: cloudTotal,
+                CloudCoverLow: cloudLow,
+                CloudCoverMid: cloudMid,
+                CloudCoverHigh: cloudHigh,
+                RainPerHour: (nearCurrent ? GetCurDouble("rain") * 4.0 : null)
+                    ?? Get("rain", time, isAmount: true),
+                ShowersPerHour: (nearCurrent ? GetCurDouble("showers") * 4.0 : null)
+                    ?? Get("showers", time, isAmount: true),
+                SnowfallPerHour: (nearCurrent ? GetCurDouble("snowfall") * 4.0 : null)
+                    ?? Get("snowfall", time, isAmount: true),
+                Visibility: Get("visibility", time),
+                ShortwaveRadiation: Get("shortwave_radiation", time),
+                DirectRadiation: Get("direct_radiation", time),
+                DiffuseRadiation: Get("diffuse_radiation", time),
+                LightningPotential: Get("lightning_potential", time),
+                AerosolOpticalDepth: air?.Get("aerosol_optical_depth", time),
+                Dust: air?.Get("dust", time),
+                RelativeHumidity: (nearCurrent ? GetCurDouble("relative_humidity_2m") : null)
+                    ?? Get("relative_humidity_2m", time),
+                Cape: Get("cape", time),
+                Pm25: air?.Get("pm2_5", time),
+                SurfacePressure: (nearCurrent ? GetCurDouble("surface_pressure") : null)
+                    ?? Get("surface_pressure", time),
+                DewPoint: (nearCurrent ? GetCurDouble("dew_point_2m") : null)
+                    ?? Get("dew_point_2m", time),
+                Temperature: temperature,
+                SnowDepth: Get("snow_depth", time),
+                TotalColumnWaterVapor: Get("total_column_integrated_water_vapour", time),
+                BoundaryLayerHeight: Get("boundary_layer_height", time),
+                ShortwaveRadiationInstant: Get("shortwave_radiation_instant", time),
+                DirectRadiationInstant: Get("direct_radiation_instant", time),
+                DiffuseRadiationInstant: Get("diffuse_radiation_instant", time),
+                Ozone: air?.Get("ozone", time),
+                NitrogenDioxide: air?.Get("nitrogen_dioxide", time),
+                SulphurDioxide: air?.Get("sulphur_dioxide", time),
+                UvIndex: air?.Get("uv_index", time),
+                UvIndexClearSky: air?.Get("uv_index_clear_sky", time)
             );
 
-            // (a slot that the models don't have yet)
             if (!reading.HasAny)
                 continue;
 
@@ -932,31 +1391,96 @@ public sealed class WeatherForecast
                 ? DynamicWallpaper.GetSunElevation(loc, instant)
                 : null;
 
-            slots.Add(
-                (
-                    instant,
-                    SkyConditions.FromReading(reading, sunElevation) with
-                    {
-                        Altitude = altitude,
-                    }
+            double? ozoneDobson =
+                location is { } locOz && reading.Ozone is { } surfOz
+                    ? EstimateOzoneDobson(locOz.Latitude, instant.DayOfYear, surfOz)
+                    : null;
+
+            var conditions = SkyConditions.FromReading(reading, sunElevation) with
+            {
+                Altitude = altitude,
+                OzoneDobson = ozoneDobson,
+            };
+
+            slots.Add((instant, conditions));
+        }
+
+        return new WeatherForecast(slots, altitude, temperatures, ringSlots);
+    }
+
+    private static List<HorizonRingSlot> ParseHorizonRingSlots(JsonElement? doc)
+    {
+        var result = new List<HorizonRingSlot>();
+        if (doc is not { ValueKind: JsonValueKind.Array } arr || arr.GetArrayLength() < 4)
+            return result;
+
+        var dirs = new List<Series?>(4);
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (dirs.Count >= 4)
+                break;
+
+            dirs.Add(Series.TryCreate(item, "hourly"));
+        }
+
+        if (dirs.Count < 4 || dirs[0] is not { } northSeries)
+            return result;
+
+        static double BlockAt(Series? series, long t, double fallback)
+        {
+            if (series is null)
+                return fallback;
+
+            var total = (series.Get("cloud_cover", t) ?? 0) / 100.0;
+            var low = series.Get("cloud_cover_low", t) is { } l
+                ? Math.Clamp(l / 100.0, 0, 1)
+                : total * 0.7;
+            var mid = series.Get("cloud_cover_mid", t) is { } m
+                ? Math.Clamp(m / 100.0, 0, 1)
+                : total * 0.4;
+            return Math.Clamp(Math.Max(low * 0.90 + mid * 0.45, total * 0.65), 0.0, 1.0);
+        }
+
+        foreach (var t in northSeries.Times)
+        {
+            var n = BlockAt(northSeries, t, 0.0);
+            result.Add(
+                new HorizonRingSlot(
+                    DateTimeOffset.FromUnixTimeSeconds(t),
+                    n,
+                    BlockAt(dirs[1], t, n),
+                    BlockAt(dirs[2], t, n),
+                    BlockAt(dirs[3], t, n)
                 )
             );
         }
 
-        return new WeatherForecast(slots, altitude, temperatures);
+        return result;
     }
 
-    // (anything else can't be right)
+    private static double EstimateOzoneDobson(
+        double latitude,
+        int dayOfYear,
+        double surfaceOzoneUgM3
+    )
+    {
+        var absLat = Math.Abs(latitude);
+        var baseDu = 260.0 + 75.0 * Math.Pow(Math.Sin(absLat * Math.PI / 180.0), 1.3);
+        var springPeakDay = latitude >= 0 ? 85.0 : 270.0;
+        var seasonal =
+            32.0 * Math.Cos((dayOfYear - springPeakDay) * 2.0 * Math.PI / 365.25) * (absLat / 90.0);
+        var aqAdjust =
+            surfaceOzoneUgM3 > 0 ? Math.Clamp((surfaceOzoneUgM3 - 55.0) * 0.12, -8.0, 18.0) : 0.0;
+        return Math.Clamp(baseDu + seasonal + aqAdjust, 180.0, 500.0);
+    }
+
     private static bool IsTemperature(double value) =>
         double.IsFinite(value) && value is >= -100 and <= 70;
 
-    // The location rounded to a tenth of a degree (about 10 km), which doesn't change the weather,
-    // so that no more than that is sent
     private static string GetLocationQuery(GeoLocation location)
     {
         static string Format(double value)
         {
-            // (+ 0.0 turns a negative zero, e.g. from -0.04, into a plain one)
             var rounded = Math.Round(value, 1, MidpointRounding.AwayFromZero) + 0.0;
             return rounded.ToString("0.0", CultureInfo.InvariantCulture);
         }
@@ -964,42 +1488,67 @@ public sealed class WeatherForecast
         return $"latitude={Format(location.Latitude)}&longitude={Format(location.Longitude)}";
     }
 
-    /// <summary>
-    /// Gets the address of the weather forecast for the given location.
-    /// </summary>
     public static string GetUrl(GeoLocation location) =>
         "https://api.open-meteo.com/v1/forecast?"
         + GetLocationQuery(location)
+        + $"&current={CurrentWeatherVariables}"
         + $"&minutely_15={WeatherVariables}&forecast_minutely_15={SlotCount}&past_minutely_15=1"
         + $"&hourly={WeatherVariables}&forecast_hours={HourCount}&past_hours=1"
         + "&timeformat=unixtime";
 
-    /// <summary>
-    /// Gets a minimal fallback address with core hourly variables in case optional parameters
-    /// are rejected.
-    /// </summary>
     public static string GetFallbackUrl(GeoLocation location) =>
         "https://api.open-meteo.com/v1/forecast?"
         + GetLocationQuery(location)
         + $"&hourly={FallbackWeatherVariables}&forecast_hours={HourCount}"
         + "&timeformat=unixtime";
 
-    /// <summary>
-    /// Gets the address of the air quality forecast (haze, smoke and dust) for the given location.
-    /// </summary>
+    public static IReadOnlyList<string> GetWeatherUrls(GeoLocation location) =>
+        [
+            GetUrl(location),
+            "https://api.open-meteo.com/v1/forecast?"
+                + GetLocationQuery(location)
+                + $"&hourly={WeatherVariables}&forecast_hours={HourCount}&past_hours=1&timeformat=unixtime",
+            "https://api.open-meteo.com/v1/forecast?"
+                + GetLocationQuery(location)
+                + $"&hourly={StandardHourlyWeatherVariables}&forecast_hours={HourCount}&past_hours=1&timeformat=unixtime",
+            GetFallbackUrl(location),
+        ];
+
     public static string GetAirQualityUrl(GeoLocation location) =>
         "https://air-quality-api.open-meteo.com/v1/air-quality?"
         + GetLocationQuery(location)
         + $"&hourly={AirVariables}&forecast_hours={HourCount}&past_hours=1"
         + "&timeformat=unixtime";
 
-    /// <summary>
-    /// Gets a minimal fallback address with core air quality variables in case optional
-    /// parameters are rejected.
-    /// </summary>
     public static string GetAirQualityFallbackUrl(GeoLocation location) =>
         "https://air-quality-api.open-meteo.com/v1/air-quality?"
         + GetLocationQuery(location)
         + $"&hourly={FallbackAirVariables}&forecast_hours={HourCount}"
         + "&timeformat=unixtime";
+
+    public static IReadOnlyList<string> GetAirQualityUrls(GeoLocation location) =>
+        [
+            GetAirQualityUrl(location),
+            "https://air-quality-api.open-meteo.com/v1/air-quality?"
+                + GetLocationQuery(location)
+                + $"&hourly={StandardAirVariables}&forecast_hours={HourCount}&past_hours=1&timeformat=unixtime",
+            GetAirQualityFallbackUrl(location),
+        ];
+
+    public static string GetHorizonRingUrl(GeoLocation location)
+    {
+        var roundedCenter = new GeoLocation(
+            Math.Round(location.Latitude, 1, MidpointRounding.AwayFromZero),
+            Math.Round(location.Longitude, 1, MidpointRounding.AwayFromZero)
+        );
+        var n = Astronomy.ComputeHorizonOffsetLatLon(roundedCenter, 0.0, 110.0);
+        var e = Astronomy.ComputeHorizonOffsetLatLon(roundedCenter, 90.0, 110.0);
+        var s = Astronomy.ComputeHorizonOffsetLatLon(roundedCenter, 180.0, 110.0);
+        var w = Astronomy.ComputeHorizonOffsetLatLon(roundedCenter, 270.0, 110.0);
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"https://api.open-meteo.com/v1/forecast?latitude={n.Latitude:0.0},{e.Latitude:0.0},{s.Latitude:0.0},{w.Latitude:0.0}&longitude={n.Longitude:0.0},{e.Longitude:0.0},{s.Longitude:0.0},{w.Longitude:0.0}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid&forecast_hours={HourCount}&past_hours=1&timeformat=unixtime"
+        );
+    }
 }

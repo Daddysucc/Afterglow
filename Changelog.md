@@ -2,6 +2,12 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.0
+
+- Live GPU-rendered spectral sky wallpaper behind desktop icons.
+- Real-time weather, moonlight, horizon clouds, and aurora skies.
+- Lower idle CPU/GPU usage and smoother accent color updates.
+
 ## 3.11.4
 
 - Clearer, smoother sky gradients and more distinct weather colors.

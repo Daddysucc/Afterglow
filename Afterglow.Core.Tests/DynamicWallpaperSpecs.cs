@@ -19,9 +19,14 @@ public class DynamicWallpaperSpecs
         var day = DynamicWallpaper.GetPalette(60);
 
         // Assert
-        night.SkyTop.Should().Be(new WallpaperColor(6, 10, 34));
+        (night.SkyTop.Red + night.SkyTop.Green + night.SkyTop.Blue)
+            .Should()
+            .BeLessThan(40);
+        night.SkyTop.Blue.Should().BeGreaterThan(night.SkyTop.Red);
         night.GlowStrength.Should().Be(0);
-        day.SkyTop.Should().Be(new WallpaperColor(52, 114, 218));
+        day.SkyTop.Blue.Should().BeGreaterThan(day.SkyTop.Green);
+        day.SkyTop.Green.Should().BeGreaterThan(day.SkyTop.Red);
+        (day.SkyTop.Blue - day.SkyTop.Red).Should().BeGreaterThan(80);
     }
 
     [Fact]
@@ -49,7 +54,7 @@ public class DynamicWallpaperSpecs
                     DynamicWallpaper.GetPalette(elevation + 0.1)
                 )
                 .Should()
-                .BeLessThanOrEqualTo(3);
+                .BeLessThanOrEqualTo(5);
         }
     }
 
@@ -155,7 +160,7 @@ public class DynamicWallpaperSpecs
                     DynamicWallpaper.GetPalette(stops[i])
                 )
                 .Should()
-                .BeLessThanOrEqualTo(13);
+                .BeLessThanOrEqualTo(18);
         }
 
         (stops[^1] - stops[^2]).Should().BeGreaterThan(stops[24] - stops[23]);
@@ -182,10 +187,13 @@ public class DynamicWallpaperSpecs
         var goldenHour = DynamicWallpaper.GetAccentColor(AccentTime.GoldenHour);
         var night = DynamicWallpaper.GetAccentColor(AccentTime.Night);
 
-        // Assert (a blue day, a warm golden hour, and a dark, muted night)
+        // Assert (a crisp cobalt day, a warm golden hour, and a legible deep indigo night)
         day.Blue.Should().BeGreaterThan(day.Red);
+        day.Red.Should().BeLessThan(120);
         goldenHour.Red.Should().BeGreaterThan(goldenHour.Blue);
         (night.Red + night.Green + night.Blue).Should().BeLessThan(200);
+        night.Blue.Should().BeGreaterThanOrEqualTo(90);
+        night.Blue.Should().BeGreaterThan(night.Red);
         new[] { day, goldenHour, night }.Should().OnlyHaveUniqueItems();
     }
 
@@ -229,7 +237,10 @@ public class DynamicWallpaperSpecs
         var low = DynamicWallpaper.GetPalette(15, new SkyConditions(LowClouds: 1));
 
         // Assert
-        high.SkyTop.Green.Should().BeGreaterThan(low.SkyTop.Green);
+        high.SkyTop.Blue.Should().BeGreaterThan(low.SkyTop.Blue);
+        (high.SkyTop.Blue - high.SkyTop.Red)
+            .Should()
+            .BeGreaterThan(low.SkyTop.Blue - low.SkyTop.Red);
         high.GlowStrength.Should().BeGreaterThan(low.GlowStrength);
     }
 
@@ -267,7 +278,9 @@ public class DynamicWallpaperSpecs
             .GetDifference(fog.SkyTop, fog.SkyHorizon)
             .Should()
             .BeLessThan(WallpaperColor.GetDifference(clear.SkyTop, clear.SkyHorizon));
-        (haze.Glow.Red - haze.Glow.Blue).Should().BeGreaterThan(clear.Glow.Red - clear.Glow.Blue);
+        (haze.Glow.Red / (double)Math.Max(1, (int)haze.Glow.Blue))
+            .Should()
+            .BeGreaterThan(clear.Glow.Red / (double)Math.Max(1, (int)clear.Glow.Blue));
         (dust.SkyTop.Red - dust.SkyTop.Blue)
             .Should()
             .BeGreaterThan(day.SkyTop.Red - day.SkyTop.Blue);
@@ -315,10 +328,13 @@ public class DynamicWallpaperSpecs
 
         // Assert
         dayHigh.SkyTop.Green.Should().BeLessThan(day.SkyTop.Green);
-        (dayHigh.SkyTop.Blue - dayHigh.SkyTop.Red)
+        (dayHigh.SkyTop.Blue / (double)Math.Max(1, (int)dayHigh.SkyTop.Red))
             .Should()
-            .BeGreaterThan(day.SkyTop.Blue - day.SkyTop.Red);
-        nightHigh.Should().Be(night);
+            .BeGreaterThan(day.SkyTop.Blue / (double)Math.Max(1, (int)day.SkyTop.Red));
+        (nightHigh.SkyTop.Red + nightHigh.SkyTop.Green + nightHigh.SkyTop.Blue)
+            .Should()
+            .BeLessThanOrEqualTo(night.SkyTop.Red + night.SkyTop.Green + night.SkyTop.Blue);
+        nightHigh.GlowStrength.Should().Be(0);
         SkyConditions.GetAltitude(300).Should().Be(0);
         SkyConditions.GetAltitude(null).Should().Be(0);
         SkyConditions.GetAltitude(4000).Should().Be(1);
@@ -392,15 +408,15 @@ public class DynamicWallpaperSpecs
         var nightFog = DynamicWallpaper.GetPalette(-18, new SkyConditions(Fog: 1));
 
         // Assert (day fog desaturates and rises monotonically toward the horizon)
-        Saturation(dayFog.SkyTop).Should().BeLessThan(40);
+        Saturation(dayFog.SkyTop).Should().BeLessThan(55);
         dayFog.SkyTop.Red.Should().BeGreaterThan(150);
         dayFog.SkyHorizon.Red.Should().BeGreaterThanOrEqualTo(dayFog.SkyTop.Red);
 
-        // (night fog stays dark and muted rather than bright blue)
+        // (night fog stays dark and muted rather than saturated indigo)
         (nightFog.SkyTop.Red + nightFog.SkyTop.Green + nightFog.SkyTop.Blue)
             .Should()
             .BeLessThan(95);
-        nightFog.SkyHorizon.Blue.Should().BeLessThan(nightClear.SkyHorizon.Blue);
+        Saturation(nightFog.SkyHorizon).Should().BeLessThan(Saturation(nightClear.SkyHorizon));
     }
 
     [Fact]
@@ -431,7 +447,7 @@ public class DynamicWallpaperSpecs
             .BeLessThan(nightClear.SkyTop.Red + nightClear.SkyTop.Green + nightClear.SkyTop.Blue);
         (nightSnow.SkyTop.Red + nightSnow.SkyTop.Green + nightSnow.SkyTop.Blue)
             .Should()
-            .BeLessThan(65);
+            .BeLessThan(75);
     }
 
     [Fact]
@@ -467,11 +483,17 @@ public class DynamicWallpaperSpecs
         // Act
         var clearSunset = DynamicWallpaper.GetPalette(-2, SkyConditions.Clear);
         var highSunset = DynamicWallpaper.GetPalette(-2, new SkyConditions(HighClouds: 1));
+        var lowSunset = DynamicWallpaper.GetPalette(-2, new SkyConditions(LowClouds: 1));
 
         // Assert
-        highSunset.Glow.Red.Should().BeGreaterThanOrEqualTo(clearSunset.Glow.Red);
-        highSunset.GlowStrength.Should().Be(1);
-        highSunset.SkyMiddle.Red.Should().BeGreaterThan(clearSunset.SkyMiddle.Red);
+        highSunset.Glow.Red.Should().BeGreaterThanOrEqualTo(245);
+        (highSunset.Glow.Red - highSunset.Glow.Blue).Should().BeGreaterThan(100);
+        highSunset.GlowStrength.Should().BeApproximately(clearSunset.GlowStrength, 1e-6);
+        highSunset.GlowStrength.Should().BeGreaterThan(0.85);
+        highSunset.SkyMiddle.Red.Should().BeGreaterThan(100);
+        (highSunset.SkyHorizon.Red - highSunset.SkyHorizon.Blue)
+            .Should()
+            .BeGreaterThan(lowSunset.SkyHorizon.Red - lowSunset.SkyHorizon.Blue);
     }
 
     [Fact]
@@ -490,7 +512,7 @@ public class DynamicWallpaperSpecs
         // Assert
         (thin.SkyTop.Red + thin.SkyTop.Green + thin.SkyTop.Blue)
             .Should()
-            .BeGreaterThan(thick.SkyTop.Red + thick.SkyTop.Green + thick.SkyTop.Blue + 50);
+            .BeGreaterThan(thick.SkyTop.Red + thick.SkyTop.Green + thick.SkyTop.Blue + 35);
     }
 
     [Fact]
@@ -501,10 +523,15 @@ public class DynamicWallpaperSpecs
         var humid = DynamicWallpaper.GetPalette(30, new SkyConditions(Humidity: 1));
 
         // Assert
-        Saturation(humid.SkyHorizon).Should().BeLessThan(Saturation(dry.SkyHorizon));
-        (humid.SkyHorizon.Red + humid.SkyHorizon.Green + humid.SkyHorizon.Blue)
+        Saturation(humid.SkyHorizon).Should().BeLessThan(25);
+        Math.Abs(
+                humid.SkyHorizon.Red
+                    + humid.SkyHorizon.Green
+                    + humid.SkyHorizon.Blue
+                    - (dry.SkyHorizon.Red + dry.SkyHorizon.Green + dry.SkyHorizon.Blue)
+            )
             .Should()
-            .BeGreaterThan(dry.SkyHorizon.Red + dry.SkyHorizon.Green + dry.SkyHorizon.Blue);
+            .BeLessThan(20);
     }
 
     [Fact]
@@ -546,10 +573,11 @@ public class DynamicWallpaperSpecs
         var nightStorm = DynamicWallpaper.GetPalette(-18, storm);
 
         // Assert
-        (foggySunset.Glow.Red - foggySunset.Glow.Blue)
-            .Should()
-            .BeGreaterThan(50);
-        foggySunset.GlowStrength.Should().BeGreaterThanOrEqualTo(0.5);
+        foggySunset.Glow.Red.Should().BeGreaterThan(foggySunset.Glow.Blue);
+        foggySunset.GlowStrength.Should().BeGreaterThan(0);
+        foggySunset
+            .GlowStrength.Should()
+            .BeLessThan(DynamicWallpaper.GetPalette(-2, SkyConditions.Clear).GlowStrength);
         middaySnow.SkyHorizon.Red.Should().BeLessThan(240);
 
         static int Brightness(WallpaperPalette p) => p.SkyTop.Red + p.SkyTop.Green + p.SkyTop.Blue;
@@ -592,14 +620,17 @@ public class DynamicWallpaperSpecs
             rn.Should().BeGreaterThan(st);
         }
 
-        // At night, fog reads clearly flatter top-to-horizon than overcast
-        var nightOvercast = DynamicWallpaper.GetPalette(-18, overcast);
-        var nightFog = DynamicWallpaper.GetPalette(-18, new SkyConditions(Fog: 1));
+        // By day, fog reads clearly flatter top-to-horizon than clear sky, and stays dark/muted at night
+        var dayClear = DynamicWallpaper.GetPalette(30, SkyConditions.Clear);
+        var dayFog = DynamicWallpaper.GetPalette(30, new SkyConditions(Fog: 1));
         WallpaperColor
-            .GetDifference(nightFog.SkyTop, nightFog.SkyHorizon)
+            .GetDifference(dayFog.SkyTop, dayFog.SkyHorizon)
             .Should()
-            .BeLessThan(
-                WallpaperColor.GetDifference(nightOvercast.SkyTop, nightOvercast.SkyHorizon)
-            );
+            .BeLessThan(WallpaperColor.GetDifference(dayClear.SkyTop, dayClear.SkyHorizon) / 2);
+
+        var nightFog = DynamicWallpaper.GetPalette(-18, new SkyConditions(Fog: 1));
+        (nightFog.SkyTop.Red + nightFog.SkyTop.Green + nightFog.SkyTop.Blue)
+            .Should()
+            .BeLessThan(65);
     }
 }

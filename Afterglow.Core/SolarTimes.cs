@@ -3,14 +3,25 @@ using PowerKit.Extensions;
 
 namespace Afterglow.Core;
 
+public enum SolarDayKind
+{
+    Normal,
+    MidnightSun,
+    PolarNight,
+}
+
 // Times are presented in the current timezone, which is a flimsy convention
-public readonly record struct SolarTimes(TimeOnly Sunrise, TimeOnly Sunset)
+public readonly record struct SolarTimes(
+    TimeOnly Sunrise,
+    TimeOnly Sunset,
+    SolarDayKind Kind = SolarDayKind.Normal
+)
 {
     private static double DegreesToRadians(double degree) => degree * (Math.PI / 180);
 
     private static double RadiansToDegrees(double radians) => radians * 180 / Math.PI;
 
-    private static TimeOnly CalculateSolarTime(
+    private static (TimeOnly Time, double RawCos) CalculateSolarTime(
         GeoLocation location,
         DateTimeOffset instant,
         double zenith,
@@ -48,17 +59,12 @@ public readonly record struct SolarTimes(TimeOnly Sunrise, TimeOnly Sunset)
         var sinDec = 0.39782 * Math.Sin(DegreesToRadians(sunLng));
         var cosDec = Math.Cos(Math.Asin(sinDec));
 
-        // Calculate Sun's zenith local hour
-        var sunLocalHoursCos = Math.Clamp(
-            (
-                Math.Cos(DegreesToRadians(zenith))
-                - sinDec * Math.Sin(DegreesToRadians(location.Latitude))
-            ) / (cosDec * Math.Cos(DegreesToRadians(location.Latitude))),
-            // The result may be invalid in case the Sun never reaches zenith,
-            // so we clamp to get the closest point instead.
-            -1,
-            1
-        );
+        // Calculate Sun's zenith local hour (guard cosLat near exact poles ±90°)
+        var latRad = DegreesToRadians(location.Latitude);
+        var denom = cosDec * Math.Cos(latRad);
+        var numer = Math.Cos(DegreesToRadians(zenith)) - sinDec * Math.Sin(latRad);
+        var rawCos = Math.Abs(denom) < 1e-9 ? (numer < 0 ? -2.0 : 2.0) : numer / denom;
+        var sunLocalHoursCos = Math.Clamp(rawCos, -1, 1);
 
         // Calculate the local time of Sun's highest point
         var sunLocalHours =
@@ -78,12 +84,19 @@ public readonly record struct SolarTimes(TimeOnly Sunrise, TimeOnly Sunset)
         // (we use the provided offset because it's impossible to calculate timezone from coordinates)
         var localHours = (utcHours + instant.Offset.TotalHours).Wrap(0, 24);
 
-        return TimeOnly.FromTimeSpan(TimeSpan.FromHours(localHours));
+        return (TimeOnly.FromTimeSpan(TimeSpan.FromHours(localHours)), rawCos);
     }
 
-    public static SolarTimes Calculate(GeoLocation location, DateTimeOffset instant) =>
-        new(
-            CalculateSolarTime(location, instant, 90.83, true),
-            CalculateSolarTime(location, instant, 90.83, false)
-        );
+    public static SolarTimes Calculate(GeoLocation location, DateTimeOffset instant)
+    {
+        var (sunrise, sunriseCos) = CalculateSolarTime(location, instant, 90.83, true);
+        var (sunset, sunsetCos) = CalculateSolarTime(location, instant, 90.83, false);
+
+        var kind =
+            sunriseCos < -1.0 || sunsetCos < -1.0 ? SolarDayKind.MidnightSun
+            : sunriseCos > 1.0 && sunsetCos > 1.0 ? SolarDayKind.PolarNight
+            : SolarDayKind.Normal;
+
+        return new SolarTimes(sunrise, sunset, kind);
+    }
 }

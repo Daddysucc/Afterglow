@@ -324,19 +324,16 @@ public partial class LocalizationManager
                 "How strongly lights dim as the screen dims. At ×2.2 they give off as much light as the screen does (a dimmed, warm screen gives off much less light than its brightness suggests); lower values keep them brighter, higher values dim them more. Full brightness of an untinted screen always stays full.",
             [nameof(DynamicWallpaperCardTitle)] = "Dynamic wallpaper",
             [nameof(DynamicWallpaperCardSubtitle)] =
-                "A sky that follows the sun through the day, tinted by the screen like everything else.",
+                "A live spectral sky behind your desktop icons that follows the sun and weather with virtually zero load.",
             [nameof(DynamicWallpaperEnabledLabel)] = "Draw the wallpaper",
             [nameof(DynamicWallpaperEnabledTooltip)] =
-                "Replaces the desktop wallpaper on every display (portrait displays get a portrait image). Your own wallpaper comes back when this is turned off (a slideshow or Windows Spotlight comes back as its current picture, so turn it back on in Settings › Personalization › Background).",
+                "Renders a smooth physical sky directly behind your desktop icons while leaving your own wallpaper untouched underneath, automatically following the sun, moon, and local weather with 0% GPU usage when settled.",
             [nameof(LockScreenMatchedLabel)] = "Show it on the lock screen too",
             [nameof(LockScreenMatchedTooltip)] =
                 "Sets the lock screen picture to the primary display's sky, weather included. It follows the sky every 10 minutes or so, and as you lock the screen. Your own lock screen picture comes back when this is turned off (Windows Spotlight or a slideshow comes back as its current picture, so turn it back on in Settings › Personalization › Lock screen).",
             [nameof(AccentColorMatchedLabel)] = "Set the accent color to match",
             [nameof(AccentColorMatchedTooltip)] =
-                "Sets the Windows accent color to the sky's: blue by day, golden around sunrise and sunset and through the evening, and deep blue at night. It only changes while nobody can see it (the screen locked, the display off, or a screensaver running), as Windows briefly stalls every app when it changes. Your own accent color comes back when this is turned off.",
-            [nameof(SkyWeatherEnabledLabel)] = "Show the weather in the sky",
-            [nameof(SkyWeatherEnabledTooltip)] =
-                "Shows the weather where you are in the sky: clouds, rain, storms, snow, fog, haze, smoke and dust, and the deeper blue of high places. The forecast comes from Open-Meteo every hour, with your location rounded to about 10 km. Without an internet connection, the last weather fades slowly back to a clear sky.",
+                "Sets the Windows accent color to match the sky: cobalt blue by day, warm amber around sunrise, sunset, and evening, and deep indigo at night. It only changes while unseen or after you step away from your PC so Windows re-theming never causes hitches. Your own accent color comes back when this is turned off.",
             [nameof(SkyWeatherLocationMissingHint)] =
                 "Set your location on the Schedule & Location tab to show the weather.",
             // What the dynamic wallpaper shows, on the dashboard

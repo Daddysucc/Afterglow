@@ -22,6 +22,9 @@
     <PackageVersion Include="PowerKit" Version="2.5.0" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <PackageVersion Include="PowerKit.Json" Version="2.5.0" />
+    <PackageVersion Include="Vortice.D3DCompiler" Version="3.6.2" />
+    <PackageVersion Include="Vortice.Direct3D11" Version="3.6.2" />
+    <PackageVersion Include="Vortice.DXGI" Version="3.6.2" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
   </ItemGroup>

@@ -315,19 +315,16 @@ public partial class LocalizationManager
                 "Cuánto se atenúan las luces cuando la pantalla se atenúa. Con ×2.2 emiten tanta luz como la pantalla (una pantalla atenuada y cálida emite mucha menos luz de lo que sugiere su brillo); los valores más bajos las mantienen más brillantes y los más altos las atenúan más. El brillo máximo de una pantalla sin tinte siempre se mantiene.",
             [nameof(DynamicWallpaperCardTitle)] = "Fondo de pantalla dinámico",
             [nameof(DynamicWallpaperCardSubtitle)] =
-                "Un cielo que sigue al sol a lo largo del día, teñido por la pantalla como todo lo demás.",
+                "Un cielo espectral en vivo detrás de los iconos del escritorio que sigue al sol y el tiempo casi sin consumo.",
             [nameof(DynamicWallpaperEnabledLabel)] = "Dibujar el fondo de pantalla",
             [nameof(DynamicWallpaperEnabledTooltip)] =
-                "Reemplaza el fondo de pantalla en cada pantalla (las pantallas verticales reciben una imagen vertical). Tu propio fondo de pantalla vuelve cuando se desactiva (una presentación o Contenido destacado de Windows vuelve como su imagen actual: vuelve a activarlo en Configuración › Personalización › Fondo).",
+                "Muestra un cielo físico fluido detrás de los iconos del escritorio manteniendo intacto tu fondo debajo y siguiendo automáticamente al sol, la luna y el tiempo local (0 % de uso de GPU en reposo).",
             [nameof(LockScreenMatchedLabel)] = "Mostrarlo también en la pantalla de bloqueo",
             [nameof(LockScreenMatchedTooltip)] =
                 "Pone en la pantalla de bloqueo el cielo de la pantalla principal, con el tiempo incluido. Sigue al cielo cada 10 minutos más o menos, y al bloquear la pantalla. Tu propia imagen de la pantalla de bloqueo vuelve cuando se desactiva (Contenido destacado de Windows o una presentación vuelve como su imagen actual: vuelve a activarlo en Configuración › Personalización › Pantalla de bloqueo).",
             [nameof(AccentColorMatchedLabel)] = "Ajustar el color de énfasis",
             [nameof(AccentColorMatchedTooltip)] =
-                "Ajusta el color de énfasis de Windows al del cielo: azul de día, dorado al amanecer, al atardecer y por la tarde, y azul profundo de noche. Solo cambia cuando nadie puede verlo (pantalla bloqueada, pantalla apagada o protector de pantalla activo), porque Windows congela brevemente todas las aplicaciones cada vez que cambia. Tu propio color de énfasis vuelve cuando se desactiva.",
-            [nameof(SkyWeatherEnabledLabel)] = "Mostrar el tiempo en el cielo",
-            [nameof(SkyWeatherEnabledTooltip)] =
-                "Muestra en el cielo el tiempo donde estás: nubes, lluvia, tormentas, nieve, niebla, calima, humo y polvo, y el azul más intenso de los lugares altos. El pronóstico llega de Open-Meteo cada hora, con tu ubicación redondeada a unos 10 km. Sin conexión a Internet, el último tiempo se desvanece poco a poco hasta un cielo despejado.",
+                "Ajusta el color de énfasis de Windows al del cielo: azul cobalto de día, ámbar cálido al amanecer, atardecer y tarde, e índigo profundo de noche. Solo cambia cuando no se ve o tras apartarte del PC para evitar tirones. Tu propio color de énfasis vuelve cuando se desactiva.",
             [nameof(SkyWeatherLocationMissingHint)] =
                 "Establece tu ubicación en la pestaña «Horario y ubicación» para mostrar el tiempo.",
             // What the dynamic wallpaper shows, on the dashboard

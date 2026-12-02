@@ -20,6 +20,9 @@ internal static partial class NativeMethods
     [DllImport(Gdi32, SetLastError = true)]
     public static extern bool GetDeviceGammaRamp(nint hdc, out GammaRamp lpRamp);
 
+    [DllImport(Gdi32, EntryPoint = "GetDeviceGammaRamp", SetLastError = true)]
+    public static extern bool GetDeviceGammaRamp(nint hdc, [Out] ushort[] lpRamp);
+
     // Takes the red, green, and blue ramps (256 values each) one after another
     // in a single array, which is passed without being copied
     [DllImport(Gdi32, EntryPoint = "SetDeviceGammaRamp", SetLastError = true)]

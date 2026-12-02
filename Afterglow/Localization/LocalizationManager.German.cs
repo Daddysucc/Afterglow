@@ -309,19 +309,16 @@ public partial class LocalizationManager
             "Wie stark die Lampen gedimmt werden, wenn der Bildschirm dunkler wird. Bei ×2.2 geben sie so viel Licht ab wie der Bildschirm (ein gedimmter, warmer Bildschirm gibt viel weniger Licht ab, als seine Helligkeit vermuten lässt); niedrigere Werte lassen sie heller, höhere dimmen sie stärker. Volle Helligkeit eines ungetönten Bildschirms bleibt immer voll.",
         [nameof(DynamicWallpaperCardTitle)] = "Dynamisches Hintergrundbild",
         [nameof(DynamicWallpaperCardSubtitle)] =
-            "Ein Himmel, der der Sonne durch den Tag folgt und wie alles andere vom Bildschirm getönt wird.",
+            "Ein physikalischer Live-Himmel hinter Ihren Desktopsymbolen, der Sonne und Wetter mit nahezu null Systemlast folgt.",
         [nameof(DynamicWallpaperEnabledLabel)] = "Hintergrundbild zeichnen",
         [nameof(DynamicWallpaperEnabledTooltip)] =
-            "Ersetzt das Hintergrundbild auf jedem Bildschirm (Hochformat-Bildschirme erhalten ein Bild im Hochformat). Ihr eigenes Hintergrundbild kehrt zurück, wenn dies ausgeschaltet wird (eine Diashow oder Windows-Blickpunkt kehrt als ihr aktuelles Bild zurück: schalten Sie sie unter Einstellungen › Personalisierung › Hintergrund wieder ein).",
+            "Zeichnet einen weichen physikalischen Himmel direkt hinter die Desktopsymbole, lässt Ihr eigenes Hintergrundbild darunter unberührt und folgt automatisch Sonne, Mond und lokalem Wetter (0 % GPU-Last im Ruhezustand).",
         [nameof(LockScreenMatchedLabel)] = "Auch auf dem Sperrbildschirm zeigen",
         [nameof(LockScreenMatchedTooltip)] =
             "Setzt das Bild des Sperrbildschirms auf den Himmel des Hauptbildschirms, samt Wetter. Es folgt dem Himmel etwa alle 10 Minuten und beim Sperren des Bildschirms. Ihr eigenes Sperrbildschirmbild kehrt zurück, wenn dies ausgeschaltet wird (Windows-Blickpunkt oder eine Diashow kehrt als ihr aktuelles Bild zurück: schalten Sie sie unter Einstellungen › Personalisierung › Sperrbildschirm wieder ein).",
         [nameof(AccentColorMatchedLabel)] = "Akzentfarbe passend setzen",
         [nameof(AccentColorMatchedTooltip)] =
-            "Setzt die Windows-Akzentfarbe auf die des Himmels: tagsüber blau, bei Sonnenauf- und -untergang sowie am Abend golden und nachts tiefblau. Sie ändert sich nur, wenn es niemand sehen kann (Bildschirm gesperrt, Bildschirm aus oder Bildschirmschoner aktiv), da Windows bei jeder Änderung kurz alle Apps einfriert. Ihre eigene Akzentfarbe kehrt zurück, wenn dies ausgeschaltet wird.",
-        [nameof(SkyWeatherEnabledLabel)] = "Wetter am Himmel zeigen",
-        [nameof(SkyWeatherEnabledTooltip)] =
-            "Zeigt das Wetter an Ihrem Standort am Himmel: Wolken, Regen, Gewitter, Schnee, Nebel, Dunst, Rauch und Staub sowie das tiefere Blau in großer Höhe. Die Vorhersage kommt stündlich von Open-Meteo, mit Ihrem auf etwa 10 km gerundeten Standort. Ohne Internetverbindung geht das letzte Wetter langsam in einen klaren Himmel über.",
+            "Passt die Windows-Akzentfarbe an den Himmel an: tagsüber Kobaltblau, bei Sonnenauf- und -untergang sowie abends warmes Bernstein und nachts tiefes Indigo. Sie wechselt nur ungesehen oder bei längerer Abwesenheit, damit nichts ruckelt. Ihre eigene Akzentfarbe kehrt zurück, wenn dies ausgeschaltet wird.",
         [nameof(SkyWeatherLocationMissingHint)] =
             "Legen Sie Ihren Standort im Tab „Zeitplan & Standort“ fest, um das Wetter zu zeigen.",
         // What the dynamic wallpaper shows, on the dashboard

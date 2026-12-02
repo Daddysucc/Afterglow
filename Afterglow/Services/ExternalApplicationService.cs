@@ -9,6 +9,11 @@ namespace Afterglow.Services;
 
 public class ExternalApplicationService
 {
+    private readonly System.Threading.Lock _foregroundCacheLock = new();
+    private nint _cachedForegroundHandle;
+    private int _cachedForegroundPid;
+    private bool _cachedForegroundIsIgnored;
+
     // Applications that we don't want to show to the user
     private readonly HashSet<string> _ignoredApplicationNames = new(
         StringComparer.OrdinalIgnoreCase
@@ -33,6 +38,31 @@ public class ExternalApplicationService
 
         return string.IsNullOrWhiteSpace(executableFileName)
             || _ignoredApplicationNames.Contains(executableFileName);
+    }
+
+    private bool IsIgnoredForegroundWindow(Window window)
+    {
+        var handle = window.Handle;
+        var pid = window.GetProcessId();
+
+        using (_foregroundCacheLock.EnterScope())
+        {
+            if (handle == _cachedForegroundHandle && pid == _cachedForegroundPid)
+                return _cachedForegroundIsIgnored;
+        }
+
+        var executableFilePath = TryGetExecutableFilePath(window);
+        var isIgnored =
+            !string.IsNullOrWhiteSpace(executableFilePath) && IsIgnored(executableFilePath);
+
+        using (_foregroundCacheLock.EnterScope())
+        {
+            _cachedForegroundHandle = handle;
+            _cachedForegroundPid = pid;
+            _cachedForegroundIsIgnored = isIgnored;
+        }
+
+        return isIgnored;
     }
 
     public IEnumerable<ExternalApplication> GetAllRunningApplications()
@@ -105,8 +135,7 @@ public class ExternalApplicationService
         if (window is null || window.IsSystemWindow())
             return false;
 
-        var executableFilePath = TryGetExecutableFilePath(window);
-        if (!string.IsNullOrWhiteSpace(executableFilePath) && IsIgnored(executableFilePath))
+        if (IsIgnoredForegroundWindow(window))
             return false;
 
         // Hidden, minimized, and cloaked windows (e.g. suspended UWP apps, or windows on other

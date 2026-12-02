@@ -233,7 +233,13 @@ public partial class DashboardViewModel : ViewModelBase
         // Anything that may change the colors switches back to fast updates right away
         _settingsService.PropertyChanged += OnExternalChange;
         _gammaService.Invalidated += RequestFastUpdates;
-        _monitorService.MonitorsChanged += OnExternalChange;
+        _monitorService.MonitorsChanged += OnMonitorsChanged;
+    }
+
+    private void OnMonitorsChanged(object? sender, EventArgs args)
+    {
+        _cachedMonitorDeviceNames = null;
+        RequestFastUpdates();
     }
 
     private void OnExternalChange(object? sender, EventArgs args) => RequestFastUpdates();
@@ -378,6 +384,12 @@ public partial class DashboardViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsTrayMenuOpen { get; set; }
 
+    partial void OnIsTrayMenuOpenChanged(bool value)
+    {
+        if (value)
+            NotifyTrayVisualsChanged();
+    }
+
     public LocalizationManager LocalizationManager { get; }
 
     [ObservableProperty]
@@ -461,6 +473,24 @@ public partial class DashboardViewModel : ViewModelBase
                 _settingsService.Location?.Latitude
             );
 
+    public double SunAzimuth =>
+        _settingsService
+            is { IsManualSunriseSunsetEnabled: false, Location: { IsValid: true } location }
+            ? Astronomy.ComputeSolarPosition(location, Instant).Azimuth
+            : 90.0
+                + 180.0
+                    * Math.Clamp(
+                        (Instant.TimeOfDay.TotalHours - SolarTimes.Sunrise.ToTimeSpan().TotalHours)
+                            / Math.Max(
+                                1.0,
+                                (
+                                    SolarTimes.Sunset.ToTimeSpan() - SolarTimes.Sunrise.ToTimeSpan()
+                                ).TotalHours
+                            ),
+                        0.0,
+                        1.0
+                    );
+
     // Moves on to the next time of day (starting from the next step after now), holding the
     // screen, the lights and the dynamic wallpaper there until stopped
     [RelayCommand]
@@ -483,18 +513,22 @@ public partial class DashboardViewModel : ViewModelBase
     private void StopSteppingThroughDay() => IsCyclePreviewEnabled = false;
 
     // Everything that depends on the time of day or on the settings is refreshed on every tick.
-    // Dashboard-only visuals are refreshed separately, and only while the dashboard can be seen.
+    // Dashboard-only and tray-only visuals are notified only while they can actually be seen.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TargetConfiguration))]
-    [NotifyPropertyChangedFor(nameof(TrayStatusText))]
-    [NotifyPropertyChangedFor(nameof(NextTransitionText))]
-    [NotifyPropertyChangedFor(nameof(TrayWeatherText))]
-    [NotifyPropertyChangedFor(nameof(TrayTemperatureText))]
-    [NotifyPropertyChangedFor(nameof(PauseBadgeText))]
-    [NotifyPropertyChangedFor(nameof(GrayscaleBadgeText))]
-    [NotifyPropertyChangedFor(nameof(LightsBadgeText))]
     [NotifyPropertyChangedFor(nameof(StatusIndicator))]
     public partial DateTimeOffset Instant { get; set; } = DateTimeOffset.Now;
+
+    private static readonly PropertyChangedEventArgs[] TrayVisualPropertyArgs =
+    [
+        new(nameof(TrayStatusText)),
+        new(nameof(NextTransitionText)),
+        new(nameof(TrayWeatherText)),
+        new(nameof(TrayTemperatureText)),
+        new(nameof(PauseBadgeText)),
+        new(nameof(GrayscaleBadgeText)),
+        new(nameof(LightsBadgeText)),
+    ];
 
     // Properties that are only shown on the dashboard and change with the time of day
     private static readonly PropertyChangedEventArgs[] DashboardVisualPropertyArgs =
@@ -541,10 +575,19 @@ public partial class DashboardViewModel : ViewModelBase
             OnPropertyChanged(args);
     }
 
+    private void NotifyTrayVisualsChanged()
+    {
+        foreach (var args in TrayVisualPropertyArgs)
+            OnPropertyChanged(args);
+    }
+
     partial void OnInstantChanged(DateTimeOffset value)
     {
         if (IsDashboardVisible)
             NotifyDashboardVisualsChanged();
+
+        if (IsTrayMenuOpen || IsDashboardVisible)
+            NotifyTrayVisualsChanged();
     }
 
     [ObservableProperty]
@@ -1350,10 +1393,21 @@ public partial class DashboardViewModel : ViewModelBase
     internal static bool IsTemporaryPauseOver(DateTimeOffset? enableAt, DateTimeOffset now) =>
         enableAt is { } at && now >= at;
 
+    private static readonly TimeSpan StreamingCheckInterval = TimeSpan.FromSeconds(3);
+    private string[]? _cachedMonitorDeviceNames;
+    private DateTimeOffset _lastStreamingCheckTimestamp = DateTimeOffset.MinValue;
+    private bool _cachedRemoteStreamingActive;
+
+    private string[] GetMonitorDeviceNames() =>
+        _cachedMonitorDeviceNames ??= _monitorService
+            .Monitors.Select(m => m.GdiDeviceName)
+            .ToArray();
+
     private void UpdateIsPaused()
     {
         // Also catches up right after waking from sleep
-        if (IsTemporaryPauseOver(_enableAt, DateTimeOffset.Now))
+        var now = DateTimeOffset.Now;
+        if (IsTemporaryPauseOver(_enableAt, now))
         {
             _enableAt = null;
             IsEnabled = true;
@@ -1369,9 +1423,19 @@ public partial class DashboardViewModel : ViewModelBase
         );
 
         // These are only checked when the corresponding setting is enabled, to avoid needless work
-        var isRemoteStreamingActive =
-            settings.IsStreamingAutoPauseEnabled
-            && _externalApplicationService.IsRemoteStreamingActive(GetStreamingPorts());
+        var isRemoteStreamingActive = false;
+        if (settings.IsStreamingAutoPauseEnabled)
+        {
+            if ((now - _lastStreamingCheckTimestamp).Duration() >= StreamingCheckInterval)
+            {
+                _lastStreamingCheckTimestamp = now;
+                _cachedRemoteStreamingActive = _externalApplicationService.IsRemoteStreamingActive(
+                    GetStreamingPorts()
+                );
+            }
+
+            isRemoteStreamingActive = _cachedRemoteStreamingActive;
+        }
 
         var isScreenLocked = settings.IsPauseWhenScreenLockedEnabled && InputDesktop.IsLocked();
 
@@ -1407,7 +1471,7 @@ public partial class DashboardViewModel : ViewModelBase
                 settings.IsPauseWhenFullScreenEnabled ? _fullScreenMonitor : null,
                 whitelist.IsMatched,
                 whitelist.Monitor,
-                _monitorService.Monitors.Select(m => m.GdiDeviceName).ToArray()
+                GetMonitorDeviceNames()
             ),
             settings
         );
@@ -1746,7 +1810,7 @@ public partial class DashboardViewModel : ViewModelBase
 
             _settingsService.PropertyChanged -= OnExternalChange;
             _gammaService.Invalidated -= RequestFastUpdates;
-            _monitorService.MonitorsChanged -= OnExternalChange;
+            _monitorService.MonitorsChanged -= OnMonitorsChanged;
 
             _updateTimer.Dispose();
         }

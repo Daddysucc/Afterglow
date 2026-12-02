@@ -1,0 +1,532 @@
+using System;
+using System.Globalization;
+using System.Text.Json;
+using AwesomeAssertions;
+using Xunit;
+
+namespace Afterglow.Core.Tests;
+
+public class SpectralAtmosphereSpecs
+{
+    private static readonly GeoLocation Seattle = new(47.6062, -122.3321);
+
+    private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();
+
+    [Fact]
+    public void I_keep_dawn_brightness_monotonically_rising_without_twilight_dips()
+    {
+        var instant = new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
+        double prevZenithLum = -1;
+        double prevHorizonLum = -1;
+
+        for (var elev = -20.0; elev <= 5.0; elev += 0.5)
+        {
+            var gradient = DynamicWallpaper.ComputeSkyGradient(
+                elev,
+                65.0,
+                instant,
+                Seattle,
+                SkyConditions.Clear,
+                includeMoonlight: false,
+                includeLightPollution: false,
+                includeAurora: false
+            );
+
+            var zenithLum = Luminance(gradient.Zenith);
+            var horizonLum = Luminance(gradient.Horizon);
+
+            zenithLum.Should().BeGreaterThanOrEqualTo(prevZenithLum - 1e-4);
+            horizonLum.Should().BeGreaterThanOrEqualTo(prevHorizonLum - 3e-3);
+            prevZenithLum = zenithLum;
+            prevHorizonLum = horizonLum;
+        }
+    }
+
+    [Fact]
+    public void I_apply_hunt_effect_finish_to_clear_skies_while_keeping_overcast_neutral()
+    {
+        var instant = new DateTimeOffset(2026, 6, 15, 19, 0, 0, TimeSpan.Zero);
+        var clear = DynamicWallpaper.ComputeSkyGradient(
+            35.0,
+            180.0,
+            instant,
+            Seattle,
+            SkyConditions.Clear,
+            includeMoonlight: false,
+            includeLightPollution: false
+        );
+        var overcast = DynamicWallpaper.ComputeSkyGradient(
+            35.0,
+            180.0,
+            instant,
+            Seattle,
+            new SkyConditions(LowClouds: 1, CloudThickness: 0.65),
+            includeMoonlight: false,
+            includeLightPollution: false
+        );
+        var storm = DynamicWallpaper.ComputeSkyGradient(
+            35.0,
+            180.0,
+            instant,
+            Seattle,
+            new SkyConditions(LowClouds: 1, MidClouds: 1, Rain: 1, Storm: 1, CloudThickness: 1),
+            includeMoonlight: false,
+            includeLightPollution: false
+        );
+
+        (clear.Zenith.Blue - clear.Zenith.Red).Should().BeGreaterThan(85);
+        ChromaSpread(overcast.Zenith).Should().BeLessThan(35);
+        ChromaSpread(overcast.Horizon).Should().BeLessThan(25);
+        ChromaSpread(storm.Horizon).Should().BeLessThan(35);
+    }
+
+    [Fact]
+    public void I_match_real_viewing_azimuths_including_ninety_degree_deep_blue_and_antisolar_belt_of_venus()
+    {
+        var instant = new DateTimeOffset(2026, 6, 15, 4, 0, 0, TimeSpan.Zero);
+        var solar = new SolarPosition(Elevation: -2.0, Azimuth: 295.0);
+        var lunar = new LunarPosition(-30.0, 0.0, 0.0, 180.0);
+
+        var facingSun = SpectralAtmosphere.ComputeGradient(
+            solar,
+            lunar,
+            SkyConditions.Clear,
+            Seattle,
+            instant,
+            includeMoonlight: false,
+            viewAzimuthDeg: 295.0
+        );
+        var rightAngle = SpectralAtmosphere.ComputeGradient(
+            solar,
+            lunar,
+            SkyConditions.Clear,
+            Seattle,
+            instant,
+            includeMoonlight: false,
+            viewAzimuthDeg: 25.0
+        );
+        var antisolar = SpectralAtmosphere.ComputeGradient(
+            solar,
+            lunar,
+            SkyConditions.Clear,
+            Seattle,
+            instant,
+            includeMoonlight: false,
+            viewAzimuthDeg: 115.0
+        );
+
+        facingSun.GlowStrength.Should().BeGreaterThan(0.5);
+        rightAngle.GlowStrength.Should().BeLessThan(facingSun.GlowStrength);
+        antisolar.GlowStrength.Should().Be(0);
+        antisolar.GlowSpread.Should().Be(facingSun.GlowSpread);
+        facingSun.Horizon.Red.Should().BeGreaterThan(rightAngle.Horizon.Red);
+        rightAngle.Horizon.Red.Should().BeGreaterThan(antisolar.Horizon.Red);
+        antisolar.Horizon.Red.Should().BeGreaterThanOrEqualTo(antisolar.Horizon.Blue);
+        antisolar.Zenith.Blue.Should().BeGreaterThan(antisolar.Zenith.Red);
+        (facingSun.Horizon.Red - facingSun.Horizon.Blue)
+            .Should()
+            .BeGreaterThan(rightAngle.Horizon.Red - rightAngle.Horizon.Blue);
+    }
+
+    [Fact]
+    public void I_let_distant_horizon_clouds_and_mountain_ridges_modulate_sunset_glow()
+    {
+        var instant = new DateTimeOffset(2026, 6, 15, 4, 0, 0, TimeSpan.Zero);
+
+        var clearWest = DynamicWallpaper.ComputeSkyGradient(
+            -1.0,
+            270.0,
+            instant,
+            Seattle,
+            new SkyConditions(HighClouds: 0.75, HorizonSunClearness: 1.0)
+        );
+        var blockedWest = DynamicWallpaper.ComputeSkyGradient(
+            -1.0,
+            270.0,
+            instant,
+            Seattle,
+            new SkyConditions(HighClouds: 0.75, HorizonSunClearness: 0.0)
+        );
+        var noRidge = DynamicWallpaper.ComputeSkyGradient(
+            1.5,
+            270.0,
+            instant,
+            Seattle,
+            new SkyConditions(HorizonRidgeAngleDeg: 0.0)
+        );
+        var ridgeShadowed = DynamicWallpaper.ComputeSkyGradient(
+            1.5,
+            270.0,
+            instant,
+            Seattle,
+            new SkyConditions(HorizonRidgeAngleDeg: 5.5)
+        );
+
+        clearWest.GlowStrength.Should().BeGreaterThan(blockedWest.GlowStrength);
+        noRidge.GlowStrength.Should().BeGreaterThan(ridgeShadowed.GlowStrength);
+    }
+
+    [Fact]
+    public void I_use_raw_aerosol_optical_depth_and_eclipse_coverage_physically()
+    {
+        var instant = new DateTimeOffset(2026, 6, 15, 19, 0, 0, TimeSpan.Zero);
+        var cleanAir = DynamicWallpaper.ComputeSkyGradient(
+            35.0,
+            180.0,
+            instant,
+            Seattle,
+            new SkyConditions(AerosolOpticalDepth550: 0.05)
+        );
+        var heavyAod = DynamicWallpaper.ComputeSkyGradient(
+            35.0,
+            180.0,
+            instant,
+            Seattle,
+            new SkyConditions(AerosolOpticalDepth550: 0.90)
+        );
+
+        heavyAod.GlowSpread.Should().BeGreaterThan(cleanAir.GlowSpread);
+        (cleanAir.Zenith.Blue - cleanAir.Zenith.Red)
+            .Should()
+            .BeGreaterThan(heavyAod.Zenith.Blue - heavyAod.Zenith.Red);
+
+        var midday = DynamicWallpaper.ComputeSkyGradient(
+            45.0,
+            180.0,
+            instant,
+            Seattle,
+            SkyConditions.Clear
+        );
+        var totalEclipse = DynamicWallpaper.ComputeSkyGradient(
+            45.0,
+            180.0,
+            instant,
+            Seattle,
+            new SkyConditions(EclipseCoverage: 0.99)
+        );
+        Luminance(totalEclipse.Zenith).Should().BeLessThan(Luminance(midday.Zenith) * 0.25);
+    }
+
+    [Fact]
+    public void I_compute_noaa_solar_lunar_geomagnetic_and_horizon_geometry_accurately()
+    {
+        var greenwich = new GeoLocation(51.48, 0.0);
+        var equinoxNoon = new DateTimeOffset(2026, 3, 20, 12, 7, 0, TimeSpan.Zero);
+        var solar = Astronomy.ComputeSolarPosition(greenwich, equinoxNoon);
+        solar.Elevation.Should().BeApproximately(38.5, 0.6);
+        solar.Azimuth.Should().BeInRange(175.0, 185.0);
+
+        var moon = Astronomy.ComputeLunarPosition(greenwich, equinoxNoon);
+        moon.Illumination.Should().BeInRange(0.0, 1.0);
+        moon.Azimuth.Should().BeInRange(0.0, 360.0);
+
+        Astronomy
+            .ComputeGeomagneticLatitude(new GeoLocation(69.65, 18.96)) // Tromso
+            .Should()
+            .BeGreaterThan(Astronomy.ComputeGeomagneticLatitude(Seattle));
+
+        var offsetNorth = Astronomy.ComputeHorizonOffsetLatLon(Seattle, 0.0, 111.0);
+        offsetNorth.Latitude.Should().BeGreaterThan(Seattle.Latitude + 0.9);
+        offsetNorth.Longitude.Should().BeApproximately(Seattle.Longitude, 0.02);
+    }
+
+    [Fact]
+    public void I_build_and_interpolate_a_25_point_open_meteo_horizon_ridge_profile()
+    {
+        var url = HorizonProfile.BuildElevationUrl(Seattle);
+        url.Should().Contain("https://api.open-meteo.com/v1/elevation?latitude=");
+
+        var elevs = new double[25];
+        elevs[0] = 50.0;
+        // Bearing index 6 (270 deg West) at index 1 + 6 * 3 + 1 (40 km) = 20 -> 2500 m peak
+        elevs[1 + 6 * 3 + 1] = 2500.0;
+        var payload = Json($$"""{"elevation":[{{string.Join(',', elevs)}}]}""");
+
+        var profile = HorizonProfile.Parse(Seattle, payload);
+        profile.Should().NotBeNull();
+        profile!.GetRidgeAngleAt(270.0).Should().BeGreaterThan(3.0);
+        profile.GetRidgeAngleAt(90.0).Should().BeApproximately(0.0, 1e-6);
+        profile
+            .GetRidgeAngleAt(247.5)
+            .Should()
+            .BeApproximately(profile.GetRidgeAngleAt(270.0) * 0.5, 1e-6);
+    }
+
+    [Fact]
+    public void I_keep_light_pollution_wind_independent_for_major_cities_and_dark_in_rural_mountains()
+    {
+        var seattleBaseline = LightPollutionCatalog.EstimateBaseline(Seattle, 40.0);
+        var ruralDesert = LightPollutionCatalog.EstimateBaseline(
+            new GeoLocation(38.5, -115.5),
+            1800.0
+        );
+
+        seattleBaseline.Should().BeGreaterThan(0.70);
+        ruralDesert.Should().BeLessThan(0.05);
+
+        // Windy night blowing NO2 to 0 should still retain at least 65% of the geographic urban baseline
+        var windyNight = LightPollutionCatalog.CombineWithNo2(seattleBaseline, 0.0, hasNo2: true);
+        windyNight.Should().BeGreaterThanOrEqualTo(seattleBaseline * 0.65 - 1e-9);
+        windyNight.Should().BeGreaterThan(0.45);
+    }
+
+    [Fact]
+    public void I_parse_nearest_metar_and_blend_it_conservatively_into_live_conditions()
+    {
+        var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
+        var url = MetarObservation.BuildBboxUrl(Seattle);
+        url.Should().Contain("aviationweather.gov/api/data/metar?bbox=");
+
+        var payload = Json(
+            $$"""
+            [
+              {
+                "icaoId": "KSEA",
+                "lat": 47.450,
+                "lon": -122.309,
+                "obsTime": {{now.AddMinutes(-12).ToUnixTimeSeconds()}},
+                "visib": 2.0,
+                "wxString": "+RA BR",
+                "temp": 11.0,
+                "dewp": 10.0,
+                "altim": 1004.2,
+                "clouds": [
+                  { "cover": "OVC", "base": 1200 }
+                ]
+              }
+            ]
+            """
+        );
+
+        var metar = MetarObservation.ParseNearest(Seattle, now, payload);
+        metar.Should().NotBeNull();
+        metar!.StationId.Should().Be("KSEA");
+        metar.LowClouds.Should().BeGreaterThan(0.9);
+        metar.Rain.Should().BeGreaterThan(0.5);
+
+        var blended = metar.BlendInto(SkyConditions.Clear, now);
+        blended.LowClouds.Should().BeGreaterThan(0.4);
+        blended.Rain.Should().BeGreaterThan(0.25);
+        blended.VisibilityKm.Should().BeLessThan(5.0);
+    }
+
+    [Fact]
+    public void I_prefer_instant_radiation_current_snapshot_and_four_point_horizon_ring()
+    {
+        var t0 = new DateTimeOffset(2026, 6, 15, 18, 0, 0, TimeSpan.Zero);
+        var t0Unix = t0.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var t1Unix = t0.AddHours(1).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+        var weatherUrls = WeatherForecast.GetWeatherUrls(Seattle);
+        weatherUrls[0].Should().Contain("shortwave_radiation_instant");
+        weatherUrls[0].Should().Contain("total_column_integrated_water_vapour");
+        weatherUrls[0].Should().Contain("boundary_layer_height");
+        weatherUrls[0].Should().Contain("current=");
+
+        var aqUrls = WeatherForecast.GetAirQualityUrls(Seattle);
+        aqUrls[0].Should().Contain("uv_index_clear_sky");
+        aqUrls[0].Should().Contain("sulphur_dioxide");
+
+        var ringUrl = WeatherForecast.GetHorizonRingUrl(Seattle);
+        ringUrl.Should().Contain("api.open-meteo.com/v1/forecast");
+
+        var weatherJson = Json(
+            $$"""
+            {
+              "utc_offset_seconds": 0,
+              "elevation": 56.0,
+              "hourly": {
+                "time": [{{t0Unix}}, {{t1Unix}}],
+                "weather_code": [3, 0],
+                "cloud_cover_low": [80, 10],
+                "cloud_cover_mid": [20, 10],
+                "cloud_cover_high": [10, 80],
+                "shortwave_radiation": [50, 50],
+                "shortwave_radiation_instant": [600, 700],
+                "direct_radiation_instant": [480, 580],
+                "diffuse_radiation_instant": [120, 120],
+                "total_column_integrated_water_vapour": [28.0, 22.0],
+                "boundary_layer_height": [900.0, 1100.0],
+                "rain": [0.0, 0.0],
+                "snowfall": [0.0, 0.0],
+                "temperature_2m": [16.0, 18.0]
+              },
+              "current": {
+                "time": {{t0Unix}},
+                "weather_code": 0,
+                "cloud_cover": 15,
+                "cloud_cover_low": 10,
+                "cloud_cover_mid": 10,
+                "cloud_cover_high": 30,
+                "temperature_2m": 19.0
+              }
+            }
+            """
+        );
+
+        var airJson = Json(
+            $$"""
+            {
+              "hourly": {
+                "time": [{{t0Unix}}, {{t1Unix}}],
+                "aerosol_optical_depth": [0.42, 0.25],
+                "dust": [5.0, 4.0],
+                "ozone": [310.0, 310.0],
+                "nitrogen_dioxide": [14.0, 12.0],
+                "sulphur_dioxide": [8.0, 6.0],
+                "uv_index": [4.0, 5.0],
+                "uv_index_clear_sky": [5.0, 5.0]
+              }
+            }
+            """
+        );
+
+        var ringJson = Json(
+            $$$"""
+            [
+              {"hourly":{"time":[{{{t0Unix}}},{{{t1Unix}}}],"cloud_cover_low":[0,0],"cloud_cover_mid":[0,0]}},
+              {"hourly":{"time":[{{{t0Unix}}},{{{t1Unix}}}],"cloud_cover_low":[0,0],"cloud_cover_mid":[0,0]}},
+              {"hourly":{"time":[{{{t0Unix}}},{{{t1Unix}}}],"cloud_cover_low":[0,0],"cloud_cover_mid":[0,0]}},
+              {"hourly":{"time":[{{{t0Unix}}},{{{t1Unix}}}],"cloud_cover_low":[100,100],"cloud_cover_mid":[100,100]}}
+            ]
+            """
+        );
+
+        var forecast = WeatherForecast.Parse(weatherJson, airJson, horizonRing: ringJson);
+        var cond = forecast.GetAt(t0);
+        cond.Should().NotBeNull();
+        cond!.Value.ShortwaveRadiationWm2.Should().BeInRange(590.0, 660.0);
+        cond.Value.ColumnWaterVaporKgM2.Should().BeInRange(22.0, 29.0);
+        cond.Value.BoundaryLayerHeightM.Should().BeInRange(890.0, 1110.0);
+        cond.Value.AerosolOpticalDepth550.Should().BeInRange(0.24, 0.43);
+        cond.Value.UvTransmittance.Should().BeInRange(0.79, 1.0);
+        cond.Value.So2UgM3.Should().BeInRange(5.9, 8.1);
+
+        forecast.GetHorizonClearnessAt(t0, 90.0).Should().BeApproximately(1.0, 1e-6);
+        forecast.GetHorizonClearnessAt(t0, 270.0).Should().BeApproximately(0.0, 1e-6);
+
+        var saved = forecast.Write("Open-Meteo", t0);
+        var roundTripped = WeatherForecast.TryRead(saved);
+        roundTripped.Should().NotBeNull();
+        roundTripped!
+            .Value.Forecast.GetHorizonClearnessAt(t0, 270.0)
+            .Should()
+            .BeApproximately(0.0, 1e-6);
+        roundTripped
+            .Value.Forecast.GetAt(t0)!
+            .Value.AerosolOpticalDepth550.Should()
+            .BeInRange(0.24, 0.43);
+    }
+
+    [Fact]
+    public void I_flip_default_solar_glow_orientation_for_southern_hemisphere_and_handle_polar_sun()
+    {
+        var instant = new DateTimeOffset(2026, 6, 21, 12, 0, 0, TimeSpan.Zero);
+        var north = DynamicWallpaper.ComputeSkyGradient(
+            5.0,
+            90.0,
+            instant,
+            new GeoLocation(47.6, -122.3),
+            SkyConditions.Clear
+        );
+        var south = DynamicWallpaper.ComputeSkyGradient(
+            5.0,
+            90.0,
+            instant,
+            new GeoLocation(-33.9, 151.2),
+            SkyConditions.Clear
+        );
+        north.SunHorizontalPosition.Should().BeLessThan(0.5);
+        south.SunHorizontalPosition.Should().BeGreaterThan(0.5);
+
+        // Polar midnight sun & polar night stay continuously in Day and Night stages without NaNs
+        var svalbardSummer = SolarTimes.Calculate(
+            new GeoLocation(78.22, 15.63),
+            new DateTimeOffset(2026, 6, 21, 12, 0, 0, TimeSpan.Zero)
+        );
+        var svalbardWinter = SolarTimes.Calculate(
+            new GeoLocation(78.22, 15.63),
+            new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero)
+        );
+
+        svalbardSummer.Kind.Should().Be(SolarDayKind.MidnightSun);
+        svalbardWinter.Kind.Should().Be(SolarDayKind.PolarNight);
+
+        var dayCfg = new ColorConfiguration(6500, 1.0);
+        var nightCfg = new ColorConfiguration(3400, 0.8);
+        Cycle
+            .GetPhase(svalbardSummer, TimeSpan.FromMinutes(40), 0.5, null, instant)
+            .Should()
+            .Be(new CyclePhase(CycleStage.Day, false));
+        Cycle
+            .InterpolateConfiguration(
+                svalbardSummer,
+                dayCfg,
+                nightCfg,
+                TimeSpan.FromMinutes(40),
+                0.5,
+                instant
+            )
+            .Should()
+            .Be(dayCfg);
+        Cycle
+            .GetPhase(svalbardWinter, TimeSpan.FromMinutes(40), 0.5, null, instant)
+            .Should()
+            .Be(new CyclePhase(CycleStage.Night, false));
+        Cycle
+            .InterpolateConfiguration(
+                svalbardWinter,
+                dayCfg,
+                nightCfg,
+                TimeSpan.FromMinutes(40),
+                0.5,
+                instant
+            )
+            .Should()
+            .Be(nightCfg);
+    }
+
+    [Fact]
+    public void I_parse_fractional_metar_visibility_wrap_antimeridian_and_lift_unlisted_cities()
+    {
+        var suvaFiji = new GeoLocation(-18.14, 179.8);
+        var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
+        var payload = Json(
+            $$"""
+            [
+              {
+                "icaoId": "NFNA",
+                "lat": -18.04,
+                "lon": -179.9,
+                "obsTime": {{now.AddMinutes(-5).ToUnixTimeSeconds()}},
+                "visib": "1 1/2",
+                "wxString": "+FG",
+                "clouds": [ { "cover": "OVC", "base": 300 } ]
+              }
+            ]
+            """
+        );
+
+        var metar = MetarObservation.ParseNearest(suvaFiji, now, payload, maxDistanceKm: 60.0);
+        metar.Should().NotBeNull();
+        metar!.DistanceKm.Should().BeLessThan(40.0);
+        metar.VisibilityMeters.Should().BeApproximately(1.5 * 1609.34, 1.0);
+        metar.Fog.Should().BeGreaterThan(0.5);
+
+        // An unlisted mid-sized city with elevated NO2 still shows urban skyglow instead of rural dark
+        var unlistedBaseline = LightPollutionCatalog.EstimateBaseline(new GeoLocation(51.1, 17.0));
+        unlistedBaseline.Should().BeLessThan(0.15);
+        LightPollutionCatalog
+            .CombineWithNo2(unlistedBaseline, 30.0, hasNo2: true)
+            .Should()
+            .BeGreaterThan(0.5);
+    }
+
+    private static double Luminance(SkyColor c) =>
+        0.2126 * Math.Pow(c.Red / 255.0, 2.2)
+        + 0.7152 * Math.Pow(c.Green / 255.0, 2.2)
+        + 0.0722 * Math.Pow(c.Blue / 255.0, 2.2);
+
+    private static int ChromaSpread(SkyColor c) =>
+        Math.Max(c.Red, Math.Max(c.Green, c.Blue)) - Math.Min(c.Red, Math.Min(c.Green, c.Blue));
+}

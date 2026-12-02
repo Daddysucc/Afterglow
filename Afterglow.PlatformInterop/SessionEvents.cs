@@ -44,6 +44,10 @@ public static partial class SessionEvents
         });
     }
 
+    private static readonly System.Threading.Lock LockRegGate = new();
+    private static int _lockRegistrationCount;
+    private static bool _isLockRegistered;
+
     /// <summary>
     /// The screen was locked (locked is true), or unlocked (locked is false).
     /// </summary>
@@ -55,7 +59,11 @@ public static partial class SessionEvents
         const uint thisSessionOnly = 0;
 
         var handle = WndProcSponge.Default.Handle;
-        var isRegistered = WTSRegisterSessionNotification(handle, thisSessionOnly);
+        using (LockRegGate.EnterScope())
+        {
+            if (_lockRegistrationCount++ == 0)
+                _isLockRegistered = WTSRegisterSessionNotification(handle, thisSessionOnly);
+        }
 
         var listener = WndProcSponge.Default.Listen(
             sessionChange,
@@ -68,11 +76,25 @@ public static partial class SessionEvents
             }
         );
 
+        var disposed = 0;
         return Disposable.Create(() =>
         {
+            if (System.Threading.Interlocked.Exchange(ref disposed, 1) != 0)
+                return;
+
             listener.Dispose();
-            if (isRegistered)
-                WTSUnRegisterSessionNotification(handle);
+            using (LockRegGate.EnterScope())
+            {
+                if (
+                    _lockRegistrationCount > 0
+                    && --_lockRegistrationCount == 0
+                    && _isLockRegistered
+                )
+                {
+                    WTSUnRegisterSessionNotification(handle);
+                    _isLockRegistered = false;
+                }
+            }
         });
     }
 

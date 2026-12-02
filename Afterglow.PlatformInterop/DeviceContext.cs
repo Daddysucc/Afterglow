@@ -15,6 +15,48 @@ public partial class DeviceContext(nint handle) : NativeResource(handle)
     // concurrent call (e.g. resetting gamma from another thread while the app is crashing) gets
     // its own buffer instead of sharing one that's being filled in.
     private ushort[]? _rampBuffer;
+    private ushort[]? _readBuffer;
+
+    /// <summary>
+    /// Checks whether the display's hardware LUT currently matches the expected linear multipliers
+    /// within tolerance, avoiding redundant SetDeviceGammaRamp calls on benign focus changes.
+    /// </summary>
+    public bool IsCurrentGammaApproxEqual(
+        double redMultiplier,
+        double greenMultiplier,
+        double blueMultiplier
+    )
+    {
+        var ramp = Interlocked.Exchange(ref _readBuffer, null) ?? new ushort[RampSize * 3];
+        try
+        {
+            if (!NativeMethods.GetDeviceGammaRamp(Handle, ramp))
+                return false;
+
+            System.ReadOnlySpan<int> sampleIndices = [64, 128, 192, 248];
+            const int tolerance = 192;
+
+            foreach (var idx in sampleIndices)
+            {
+                var expR = (int)(idx * 255 * redMultiplier);
+                var expG = (int)(idx * 255 * greenMultiplier);
+                var expB = (int)(idx * 255 * blueMultiplier);
+
+                if (
+                    System.Math.Abs(ramp[idx] - expR) > tolerance
+                    || System.Math.Abs(ramp[RampSize + idx] - expG) > tolerance
+                    || System.Math.Abs(ramp[RampSize * 2 + idx] - expB) > tolerance
+                )
+                    return false;
+            }
+
+            return true;
+        }
+        finally
+        {
+            _readBuffer = ramp;
+        }
+    }
 
     private bool SetGammaRamp(ushort[] ramp)
     {

@@ -292,19 +292,16 @@ public partial class LocalizationManager
                 "螢幕變暗時燈變暗的程度。×2.2 時燈發出的光與螢幕相同（變暗、偏暖的螢幕發出的光遠少於其亮度所示）；數值越低燈越亮，越高燈越暗。未著色螢幕的滿亮度始終保持滿亮度。",
             [nameof(DynamicWallpaperCardTitle)] = "動態桌布",
             [nameof(DynamicWallpaperCardSubtitle)] =
-                "隨太陽在一天中變化的天空，並像其他內容一樣受螢幕色調影響。",
+                "在桌面圖示後方即時算繪物理光譜天空，跟隨太陽與當地天氣變化，靜止時幾乎零負載。",
             [nameof(DynamicWallpaperEnabledLabel)] = "繪製桌布",
             [nameof(DynamicWallpaperEnabledTooltip)] =
-                "取代每個螢幕上的桌面桌布（直向螢幕使用直向圖像）。關閉後會恢復你自己的桌布（投影片放映或 Windows 焦點會以其目前圖片恢復，請在「設定 › 個人化 › 背景」中重新開啟）。",
+                "直接在桌面圖示後方繪製平滑的光譜天空，底層完整保留你原有的桌布，並自動跟隨太陽、月亮與當地天氣變化；靜止時 GPU 使用率為 0%。",
             [nameof(LockScreenMatchedLabel)] = "同時顯示在鎖定畫面上",
             [nameof(LockScreenMatchedTooltip)] =
                 "將鎖定畫面圖片設為主螢幕的天空（包括天氣）。大約每 10 分鐘以及鎖定畫面時跟隨天空更新。關閉後會恢復你自己的鎖定畫面圖片（Windows 焦點或投影片放映會以其目前圖片恢復，請在「設定 › 個人化 › 鎖定畫面」中重新開啟）。",
             [nameof(AccentColorMatchedLabel)] = "設定相符的輔色",
             [nameof(AccentColorMatchedTooltip)] =
-                "將 Windows 輔色設為天空的顏色：白天為藍色，日出、日落和傍晚為金色，夜間為深藍色。僅在無人能看到時變更（螢幕鎖定、顯示器關閉或螢幕保護程式執行時），因為每次變更時 Windows 都會讓所有應用程式短暫停頓。關閉後會恢復你自己的輔色。",
-            [nameof(SkyWeatherEnabledLabel)] = "在天空中顯示天氣",
-            [nameof(SkyWeatherEnabledTooltip)] =
-                "在天空中顯示你所在地的天氣：雲、雨、雷暴、雪、霧、霾、煙和沙塵，以及高海拔地區更深的藍色。每小時從 Open-Meteo 取得一次預報，傳送的位置會四捨五入到約 10 公里。沒有網路連線時，最後的天氣會慢慢恢復為晴朗的天空。",
+                "將 Windows 輔色設為與天空相符：白天為鈷藍，日出、日落與傍晚為琥珀金，夜間為深靛藍。僅在畫面不可見或你離開電腦後變更，避免重新套用色彩造成卡頓。關閉後會恢復你自己的輔色。",
             [nameof(SkyWeatherLocationMissingHint)] =
                 "請在「排程與位置」分頁中設定你的位置，以顯示天氣。",
             // What the dynamic wallpaper shows, on the dashboard

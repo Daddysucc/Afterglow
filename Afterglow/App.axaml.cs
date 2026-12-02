@@ -146,14 +146,20 @@ public partial class App : Application, IDisposable
         var wallpaperService = _services.GetRequiredService<WallpaperService>();
         var weatherService = _services.GetRequiredService<WeatherService>();
         wallpaperService.SetTargetSource(() =>
-            (dashboard.IsCyclePreviewEnabled || weatherService.IsWaiting)
+            weatherService.IsWaiting
             && !dashboard.IsSteppingThroughDay
+            && !dashboard.IsCyclePreviewEnabled
                 ? null
                 : new WallpaperTarget(
                     dashboard.Phase.Stage,
                     dashboard.SunElevation,
-                    dashboard.IsSteppingThroughDay,
-                    weatherService.GetAt(dashboard.Instant) ?? SkyConditions.Clear
+                    dashboard.IsSteppingThroughDay || dashboard.IsCyclePreviewEnabled,
+                    weatherService.GetAt(dashboard.Instant, dashboard.SunAzimuth)
+                        ?? SkyConditions.Clear,
+                    dashboard.Instant,
+                    _settingsService.Location,
+                    dashboard.SunAzimuth,
+                    dashboard.IsCyclePreviewEnabled && !dashboard.IsSteppingThroughDay
                 )
         );
         weatherService.ShowRequested += (_, _) => wallpaperService.ShowNow();
@@ -185,9 +191,9 @@ public partial class App : Application, IDisposable
                     hueService.SetCycleEnabled(dashboard.IsEnabled);
                     break;
 
-                // Adjusted by the user (with hotkeys), rather than by the cycle moving on
-                // Stepping through the day (to try out the dynamic wallpaper)
-                case nameof(DashboardViewModel.Instant) when dashboard.IsSteppingThroughDay:
+                // Stepping through the day or playing the 24h cycle preview
+                case nameof(DashboardViewModel.Instant)
+                    when dashboard.IsSteppingThroughDay || dashboard.IsCyclePreviewEnabled:
                     hueService.NotifyTargetChanged();
                     wallpaperService.NotifyTargetChanged();
                     break;
@@ -199,8 +205,12 @@ public partial class App : Application, IDisposable
                     break;
 
                 // Whatever changes what the screen shows (the instant moves on every update)
+                case nameof(DashboardViewModel.IsCyclePreviewEnabled):
+                    hueService.NotifyTargetChanged();
+                    wallpaperService.NotifyTargetChanged();
+                    break;
+
                 case nameof(DashboardViewModel.TargetConfiguration)
-                or nameof(DashboardViewModel.IsCyclePreviewEnabled)
                 or nameof(DashboardViewModel.IsPaused)
                 or nameof(DashboardViewModel.PausedMonitors):
                     hueService.NotifyTargetChanged();

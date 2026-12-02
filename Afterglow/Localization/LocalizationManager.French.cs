@@ -314,19 +314,16 @@ public partial class LocalizationManager
             "À quel point les lumières baissent quand l'écran baisse. À ×2.2, elles émettent autant de lumière que l'écran (un écran assombri et chaud émet bien moins de lumière que sa luminosité ne le laisse penser) ; des valeurs plus basses les gardent plus lumineuses, des valeurs plus élevées les baissent davantage. La pleine luminosité d'un écran non teinté reste toujours pleine.",
         [nameof(DynamicWallpaperCardTitle)] = "Fond d'écran dynamique",
         [nameof(DynamicWallpaperCardSubtitle)] =
-            "Un ciel qui suit le soleil au fil de la journée, teinté par l'écran comme tout le reste.",
+            "Un ciel spectral en direct derrière vos icônes du bureau, suivant le soleil et la météo avec une charge quasi nulle.",
         [nameof(DynamicWallpaperEnabledLabel)] = "Dessiner le fond d'écran",
         [nameof(DynamicWallpaperEnabledTooltip)] =
-            "Remplace le fond d'écran sur chaque écran (les écrans en portrait reçoivent une image en portrait). Votre propre fond d'écran revient quand cette option est désactivée (un diaporama ou Windows à la une revient sous forme de son image actuelle : réactivez-le dans Paramètres › Personnalisation › Arrière-plan).",
+            "Affiche un ciel physique fluide directement derrière vos icônes tout en conservant votre propre fond d'écran intact en dessous, en suivant le soleil, la lune et la météo locale (0 % d'utilisation GPU au repos).",
         [nameof(LockScreenMatchedLabel)] = "L'afficher aussi sur l'écran de verrouillage",
         [nameof(LockScreenMatchedTooltip)] =
             "Remplace l'image de l'écran de verrouillage par le ciel de l'écran principal, météo comprise. Elle suit le ciel toutes les 10 minutes environ, et quand vous verrouillez l'écran. Votre propre image revient quand cette option est désactivée (Windows à la une ou un diaporama revient sous forme de son image actuelle : réactivez-le dans Paramètres › Personnalisation › Écran de verrouillage).",
         [nameof(AccentColorMatchedLabel)] = "Accorder la couleur d'accentuation",
         [nameof(AccentColorMatchedTooltip)] =
-            "Règle la couleur d'accentuation de Windows sur celle du ciel : bleue le jour, dorée au lever et au coucher du soleil et en soirée, bleu profond la nuit. Elle ne change que lorsque personne ne peut le voir (écran verrouillé, écran éteint ou économiseur d'écran actif), car Windows fige brièvement toutes les applications à chaque changement. Votre propre couleur d'accentuation revient quand cette option est désactivée.",
-        [nameof(SkyWeatherEnabledLabel)] = "Afficher la météo dans le ciel",
-        [nameof(SkyWeatherEnabledTooltip)] =
-            "Affiche dans le ciel la météo là où vous êtes : nuages, pluie, orages, neige, brouillard, brume, fumée et poussière, ainsi que le bleu plus profond en altitude. Les prévisions viennent d'Open-Meteo toutes les heures, avec votre position arrondie à environ 10 km. Sans connexion Internet, la dernière météo s'efface lentement vers un ciel dégagé.",
+            "Règle la couleur d'accentuation de Windows sur celle du ciel : bleu cobalt le jour, ambre chaud au lever/coucher du soleil et en soirée, indigo profond la nuit. Elle ne change que hors vue ou après votre départ du PC pour éviter tout saccade. Votre propre couleur d'accentuation revient quand cette option est désactivée.",
         [nameof(SkyWeatherLocationMissingHint)] =
             "Définissez votre position dans l'onglet « Horaire et lieu » pour afficher la météo.",
         // What the dynamic wallpaper shows, on the dashboard

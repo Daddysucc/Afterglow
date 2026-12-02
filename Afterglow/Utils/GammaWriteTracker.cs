@@ -61,6 +61,17 @@ public class GammaWriteTracker
     // Whether any display's last write failed, so it's waiting to be retried
     public bool HasPendingRetries => _lastFailureTimestamps.Count > 0;
 
+    /// <summary>
+    /// Returns true if the display already has a recorded configuration matching <paramref name="configuration"/>
+    /// within the write threshold and no failed write is pending retry.
+    /// </summary>
+    public bool IsWithinThreshold(string deviceName, ColorConfiguration configuration) =>
+        !_lastFailureTimestamps.ContainsKey(deviceName)
+        && _lastConfigurations.TryGetValue(deviceName, out var lastConfiguration)
+        && Math.Abs(configuration.Temperature - lastConfiguration.Temperature)
+            <= TemperatureThreshold
+        && Math.Abs(configuration.Brightness - lastConfiguration.Brightness) <= BrightnessThreshold;
+
     public void RecordSuccess(string deviceName, ColorConfiguration configuration)
     {
         _lastConfigurations[deviceName] = configuration;

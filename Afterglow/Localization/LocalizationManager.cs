@@ -360,8 +360,6 @@ public partial class LocalizationManager
     public string LockScreenMatchedTooltip => Get();
     public string AccentColorMatchedLabel => Get();
     public string AccentColorMatchedTooltip => Get();
-    public string SkyWeatherEnabledLabel => Get();
-    public string SkyWeatherEnabledTooltip => Get();
     public string SkyWeatherLocationMissingHint => Get();
     public string WallpaperWaitingText => Get();
     public string SkyKindClear => Get();

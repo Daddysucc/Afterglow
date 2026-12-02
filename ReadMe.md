@@ -90,7 +90,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 With the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
-dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.11.4
+dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.12.0
 ```
 
 This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-windows/win-x64/publish/`.
@@ -112,9 +112,9 @@ Afterglow collects no personal data and has no telemetry. It only goes online fo
 
 - **GitHub** (`api.github.com` / `github.com`): update checks (weekly by default; change or turn them off under **App & controls** › **Check for updates**), and downloading an update when you choose to.
 - **Philips Hue** (your bridge, plus `discovery.meethue.com` when connecting without an IP address): only while **Control Hue lights** is on.
-- **ip-api.com**: only when you detect your location automatically (it sees your IP address).
+- **IP geolocation** (`get.geojs.io`, with `ip-api.com` fallback): only when you detect your location automatically (it sees your IP address).
 - **OpenStreetMap Nominatim** (`nominatim.openstreetmap.org`): only when you search for a place by name.
-- **Open-Meteo** (`api.open-meteo.com`, `air-quality-api.open-meteo.com`): the weather and air quality forecast for your location rounded to about 10 km, every hour (every 30 minutes while it's rainy or stormy), only while the sky shows the weather.
+- **Open-Meteo, NOAA Aviation Weather & NOAA SWPC** (`api.open-meteo.com`, `air-quality-api.open-meteo.com`, `aviationweather.gov`, `services.swpc.noaa.gov` at high latitudes): the weather, air quality, horizon terrain, METAR observations, and geomagnetic index for your location rounded to about 10 km, every hour (every 30 minutes while it's rainy or stormy), only while the dynamic wallpaper is on.
 
 ## License
 

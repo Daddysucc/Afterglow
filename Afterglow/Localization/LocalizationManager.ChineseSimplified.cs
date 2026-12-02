@@ -298,19 +298,16 @@ public partial class LocalizationManager
                 "屏幕变暗时灯变暗的程度。×2.2 时灯发出的光与屏幕相同（变暗、偏暖的屏幕发出的光远少于其亮度所示）；数值越低灯越亮，越高灯越暗。未着色屏幕的满亮度始终保持满亮度。",
             [nameof(DynamicWallpaperCardTitle)] = "动态壁纸",
             [nameof(DynamicWallpaperCardSubtitle)] =
-                "随太阳在一天中变化的天空，并像其他内容一样受屏幕色调影响。",
+                "在桌面图标后方实时渲染物理光谱天空，跟随太阳与当地天气变化，静止时近乎零占用。",
             [nameof(DynamicWallpaperEnabledLabel)] = "绘制壁纸",
             [nameof(DynamicWallpaperEnabledTooltip)] =
-                "替换每个显示器上的桌面壁纸（竖屏显示器使用竖向图像）。关闭后会恢复你自己的壁纸（幻灯片放映或 Windows 聚焦会以其当前图片恢复，请在“设置 › 个性化 › 背景”中重新打开）。",
+                "直接在桌面图标后方绘制平滑的光谱天空，保留你原有的壁纸不变，并自动跟随太阳、月亮与当地天气变化；静止时 GPU 占用为 0%。",
             [nameof(LockScreenMatchedLabel)] = "同时显示在锁屏界面上",
             [nameof(LockScreenMatchedTooltip)] =
                 "将锁屏界面图片设为主显示器的天空（包括天气）。大约每 10 分钟以及锁定屏幕时跟随天空更新。关闭后会恢复你自己的锁屏图片（Windows 聚焦或幻灯片放映会以其当前图片恢复，请在“设置 › 个性化 › 锁屏界面”中重新打开）。",
             [nameof(AccentColorMatchedLabel)] = "设置匹配的主题色",
             [nameof(AccentColorMatchedTooltip)] =
-                "将 Windows 主题色设为天空的颜色：白天为蓝色，日出、日落和傍晚为金色，夜间为深蓝色。仅在无人能看到时更改（屏幕锁定、显示器关闭或屏幕保护程序运行时），因为每次更改时 Windows 都会让所有应用短暂卡顿。关闭后会恢复你自己的主题色。",
-            [nameof(SkyWeatherEnabledLabel)] = "在天空中显示天气",
-            [nameof(SkyWeatherEnabledTooltip)] =
-                "在天空中显示你所在地的天气：云、雨、雷暴、雪、雾、霾、烟和沙尘，以及高海拔地区更深的蓝色。每小时从 Open-Meteo 获取一次预报，发送的位置会四舍五入到约 10 公里。没有网络连接时，最后的天气会慢慢恢复为晴朗的天空。",
+                "将 Windows 主题色匹配为天空颜色：白天为钴蓝，日出、日落和傍晚为琥珀金，夜间为深靛蓝。仅在屏幕不可见或你离开电脑后更改，避免系统重新着色造成卡顿。关闭后会恢复你自己的主题色。",
             [nameof(SkyWeatherLocationMissingHint)] =
                 "请在“时间表与位置”选项卡中设置你的位置，以显示天气。",
             // What the dynamic wallpaper shows, on the dashboard

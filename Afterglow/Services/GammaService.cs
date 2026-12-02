@@ -27,6 +27,7 @@ public partial class GammaService : IDisposable
 
     private readonly GammaWriteTracker _writeTracker = new();
     private DateTimeOffset _lastUpdateTimestamp = DateTimeOffset.MinValue;
+    private volatile bool _isForegroundCheckPending;
 
     public GammaService(SettingsService settingsService)
     {
@@ -35,8 +36,10 @@ public partial class GammaService : IDisposable
         // Listen to all system events that may indicate that the device context or gamma was changed from the outside
         _eventSubscription = Disposable.Merge(
             // https://github.com/Tyrrrz/LightBulb/issues/223
-            SystemHook.TryRegister(SystemHook.Ids.ForegroundWindowChanged, InvalidateGamma)
-                ?? Disposable.Null,
+            SystemHook.TryRegister(
+                SystemHook.Ids.ForegroundWindowChanged,
+                OnForegroundWindowChanged
+            ) ?? Disposable.Null,
             PowerSettingNotification.TryRegister(
                 PowerSettingNotification.Ids.ConsoleDisplayStateChanged,
                 InvalidateGamma
@@ -163,6 +166,17 @@ public partial class GammaService : IDisposable
         Invalidated?.Invoke();
     }
 
+    // Window focus changes happen constantly (Alt-Tab): run a lightweight verification check on
+    // the next update rather than triggering a 2-second 20 Hz gamma-write storm when nothing drifted.
+    private void OnForegroundWindowChanged()
+    {
+        if (_isUpdatingGamma)
+            return;
+
+        _isForegroundCheckPending = true;
+        Invalidated?.Invoke();
+    }
+
     public void InvalidateDeviceContexts()
     {
         _areDeviceContextsValid = false;
@@ -180,7 +194,10 @@ public partial class GammaService : IDisposable
         EnsureValidDeviceContexts();
 
         var isStale = IsGammaStale();
+        var isForegroundCheck = _isForegroundCheckPending;
+        _isForegroundCheckPending = false;
         var isUpdated = false;
+        var detectedExternalOverride = false;
         var instant = DateTimeOffset.Now;
 
         _isUpdatingGamma = true;
@@ -194,16 +211,35 @@ public partial class GammaService : IDisposable
                 try
                 {
                     var configuration = getConfiguration(deviceName);
+                    var withinThreshold = _writeTracker.IsWithinThreshold(
+                        deviceName,
+                        configuration
+                    );
 
                     // Avoid unnecessary changes as updating too often will cause stuttering
-                    if (!_writeTracker.ShouldWrite(deviceName, configuration, isStale, instant))
+                    if (
+                        !isForegroundCheck
+                        && !_writeTracker.ShouldWrite(deviceName, configuration, isStale, instant)
+                    )
                         continue;
 
-                    var isWritten = deviceContext.SetGamma(
-                        GetRed(configuration) * configuration.Brightness,
-                        GetGreen(configuration) * configuration.Brightness,
-                        GetBlue(configuration) * configuration.Brightness
-                    );
+                    var red = GetRed(configuration) * configuration.Brightness;
+                    var green = GetGreen(configuration) * configuration.Brightness;
+                    var blue = GetBlue(configuration) * configuration.Brightness;
+
+                    // When triggered only by polling or focus change and our target hasn't moved,
+                    // verify hardware LUT first and skip redundant SetDeviceGammaRamp writes
+                    if (
+                        withinThreshold
+                        && (isStale || isForegroundCheck)
+                        && deviceContext.IsCurrentGammaApproxEqual(red, green, blue)
+                    )
+                    {
+                        _writeTracker.RecordSuccess(deviceName, configuration);
+                        continue;
+                    }
+
+                    var isWritten = deviceContext.SetGamma(red, green, blue);
 
                     // A rejected ramp leaves the display unchanged, so it must be retried later
                     // rather than being remembered as applied
@@ -212,6 +248,9 @@ public partial class GammaService : IDisposable
                         _writeTracker.RecordFailure(deviceName, instant);
                         continue;
                     }
+
+                    if (withinThreshold && isForegroundCheck)
+                        detectedExternalOverride = true;
 
                     _writeTracker.RecordSuccess(deviceName, configuration);
                     isUpdated = true;
@@ -229,6 +268,10 @@ public partial class GammaService : IDisposable
         {
             _isUpdatingGamma = false;
         }
+
+        // Only escalate focus checks to a 2s frequent polling window if Windows/game actually reset gamma
+        if (detectedExternalOverride)
+            _lastGammaInvalidationTimestamp = DateTimeOffset.Now;
 
         if (isUpdated)
             _lastUpdateTimestamp = DateTimeOffset.Now;

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Afterglow.Core.Utils;
 using PowerKit.Json.Extensions;
@@ -114,9 +115,23 @@ public partial record struct GeoLocation
 
     public static async Task<GeoLocation> GetCurrentAsync()
     {
-        // HTTPS isn't supported by this endpoint
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            const string httpsUrl = "https://get.geojs.io/v1/ip/geo.json";
+            var httpsJson = await Http.Client.GetJsonAsync(httpsUrl, cts.Token);
+            var lat = httpsJson.GetProperty("latitude").GetDoubleCoerced();
+            var lon = httpsJson.GetProperty("longitude").GetDoubleCoerced();
+            var candidate = new GeoLocation(lat, lon);
+            if (candidate.IsValid)
+                return candidate;
+        }
+        catch (Exception) { }
+
+        // Fallback if the HTTPS provider is unreachable or rate-limited
+        using var fallbackCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         const string url = "http://ip-api.com/json";
-        var json = await Http.Client.GetJsonAsync(url);
+        var json = await Http.Client.GetJsonAsync(url, fallbackCts.Token);
 
         var latitude = json.GetProperty("lat").GetDouble();
         var longitude = json.GetProperty("lon").GetDouble();
@@ -128,10 +143,13 @@ public partial record struct GeoLocation
     {
         var queryEncoded = Uri.EscapeDataString(query);
 
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
         var url = $"https://nominatim.openstreetmap.org/search?q={queryEncoded}&format=json";
-        var json = await Http.Client.GetJsonAsync(url);
+        var json = await Http.Client.GetJsonAsync(url, cts.Token);
 
-        var firstLocationJson = json.EnumerateArray().First();
+        var firstLocationJson = json.EnumerateArray().FirstOrDefault();
+        if (firstLocationJson.ValueKind != System.Text.Json.JsonValueKind.Object)
+            throw new InvalidOperationException("Location not found.");
 
         var latitude = firstLocationJson.GetProperty("lat").GetDoubleCoerced();
         var longitude = firstLocationJson.GetProperty("lon").GetDoubleCoerced();
