@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.3
+
+- Prevented multi-bulb fixtures (such as chandeliers) from dropping Hue updates via ZCL-aware Zigbee pacing, slider debouncing, and calm sequential confirmation.
+- Tuned default Philips Hue multipliers to warmth ×3.0 and dimming ×2.0 for natural, well-lit evening and night transitions across all bulb types.
+
 ## 3.12.2
 
 - Faster, more responsive Philips Hue updates during preview, sliders, and hotkeys.

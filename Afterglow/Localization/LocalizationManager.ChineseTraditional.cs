@@ -289,7 +289,7 @@ public partial class LocalizationManager
                 "螢幕自動暫停時（全螢幕應用程式、白名單應用程式、遠端串流、鎖定畫面），燈也會恢復到先前的狀態",
             [nameof(LightDimmingLabel)] = "調暗",
             [nameof(LightDimmingTooltip)] =
-                "螢幕變暗時燈變暗的程度。×3.2 能在柔和的夜間調光與明亮的白天之間取得平衡（變暗、偏暖的螢幕發出的光遠少於其亮度所示）；數值越低燈越亮，越高燈越暗。未著色螢幕的滿亮度始終保持滿亮度。",
+                "螢幕變暗時燈變暗的程度。×2.0 能在柔和的夜間調光與明亮的白天之間取得平衡（變暗、偏暖的螢幕發出的光遠少於其亮度所示）；數值越低燈越亮，越高燈越暗。未著色螢幕的滿亮度始終保持滿亮度。",
             [nameof(DynamicWallpaperCardTitle)] = "動態桌布",
             [nameof(DynamicWallpaperCardSubtitle)] =
                 "在桌面圖示後方即時算繪物理光譜天空，跟隨太陽與當地天氣變化，靜止時幾乎零負載。",

@@ -1578,7 +1578,7 @@ public class HueServiceSpecs : IDisposable
         // Initial match establishes baseline state
         await service.PollAsync(true);
 
-        // Entering preview uses snappy 350 ms transitions
+        // Entering preview uses snappy 450 ms transitions
         isPreview = true;
         currentConfig = new ColorConfiguration(4500, 1);
         service.NotifyTargetChanged();
@@ -1586,7 +1586,7 @@ public class HueServiceSpecs : IDisposable
         bridge
             .ResourcePuts.Last()
             .Body.Should()
-            .Contain("\"duration\":350", "preview steps use fast 350 ms transitions");
+            .Contain("\"duration\":450", "preview steps use fast 450 ms transitions");
 
         // Ending preview or user changes snap within 500 ms
         isPreview = false;
@@ -1597,6 +1597,51 @@ public class HueServiceSpecs : IDisposable
             .ResourcePuts.Last()
             .Body.Should()
             .Contain("\"duration\":500", "ending preview or user changes snap within 500 ms");
+    }
+
+    [Fact]
+    public async Task I_confirm_multi_bulb_unicast_updates_once_after_settling_without_touching_externally_changed_bulbs()
+    {
+        var settings = CreateSettings();
+        var bridge = new FakeBridge
+        {
+            ExposeGroupedLight = false,
+            Lights =
+            {
+                ["lamp1"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp2"] = new FakeBridge.Light(true, 200, 90),
+                ["lamp3"] = new FakeBridge.Light(true, 200, 90),
+            },
+        };
+        using var service = new HueService(settings, bridge.SendAsync, () => _now);
+        bridge.Service = service;
+        service.Start();
+
+        // Initial multi-bulb unicast update
+        await service.PollAsync();
+        bridge.ResourcePuts.Count(p => p.Resource == "light").Should().Be(3);
+
+        // External change on lamp2 after settle leaves it untouched; lamp1 & lamp3 receive one calm confirmation
+        bridge.Lights["lamp2"] = bridge.Lights["lamp2"] with
+        {
+            Mirek = 160,
+        };
+        bridge.Requests.Clear();
+        _now += TimeSpan.FromSeconds(5);
+        await service.PollAsync();
+
+        bridge.Lights["lamp2"].Mirek.Should().Be(160);
+        bridge
+            .ResourcePuts.Where(p => p.Resource == "light")
+            .Select(p => p.Id)
+            .Should()
+            .BeEquivalentTo(["lamp1", "lamp3"]);
+
+        // Subsequent settled poll does not repeat confirmation
+        bridge.Requests.Clear();
+        _now += TimeSpan.FromSeconds(5);
+        await service.PollAsync();
+        bridge.ResourcePuts.Should().BeEmpty();
     }
 
     public void Dispose()

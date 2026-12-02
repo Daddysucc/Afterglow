@@ -702,13 +702,13 @@ public class HueSpecs
     }
 
     [Theory]
-    // An untinted screen: dimmer in mid-tones/evenings while untinted full brightness stays full
-    [InlineData(0.6, 6600, 19.5)]
+    // An untinted screen: dimmer in mid-tones while untinted full brightness stays full
+    [InlineData(0.6, 6600, 36.0)]
     [InlineData(1, 6600, 100)]
-    // A warm tint holds back green and blue, so a warm screen dims lights more noticeably
-    [InlineData(1, 4500, 59.5)]
-    [InlineData(0.95, 4500, 50.5)]
-    [InlineData(0.85, 3900, 28.8)]
+    // A warm tint holds back green and blue, so a warm screen dims lights naturally with gamma 2.0
+    [InlineData(1, 4500, 78.9)]
+    [InlineData(0.95, 4500, 71.2)]
+    [InlineData(0.85, 3900, 52.0)]
     public void I_get_lights_giving_off_as_much_light_as_the_screen_by_default(
         double screenBrightness,
         double screenKelvin,
@@ -1541,5 +1541,42 @@ public class HueSpecs
         batch.GroupCommands.Should().ContainSingle();
         batch.GroupCommands[0].Payload.TransitionMilliseconds.Should().Be(350);
         batch.LightCommands.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void I_arm_one_shot_unicast_confirmation_for_multi_bulb_unicast_batches()
+    {
+        var controller = new HueLightController { Warmth = 2, Dimming = 1 };
+        var lights = new[] { Light("a", mirek: 200), Light("b", mirek: 200) };
+
+        controller.Update(lights, Warm, true, false, Start);
+        controller.MarkUnicastSent(["a", "b"], Start, armConfirm: true);
+
+        // Once settled, a one-shot confirmation is emitted, and cleared by armConfirm: false
+        var confirm = controller.Update(
+            [Light("a", mirek: 387), Light("b", mirek: 387)],
+            Warm,
+            true,
+            false,
+            Start.AddSeconds(5),
+            allowUnicastConfirm: true
+        );
+
+        confirm.Should().HaveCount(2);
+        confirm.Should().OnlyContain(c => c.IsConfirmation);
+
+        controller.MarkUnicastSent(["a", "b"], Start.AddSeconds(5), armConfirm: false);
+
+        controller
+            .Update(
+                [Light("a", mirek: 387), Light("b", mirek: 387)],
+                Warm,
+                true,
+                false,
+                Start.AddSeconds(12),
+                allowUnicastConfirm: true
+            )
+            .Should()
+            .BeEmpty();
     }
 }

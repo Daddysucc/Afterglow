@@ -61,21 +61,21 @@ public partial class HueService : ObservableObject, IDisposable
     private static readonly TimeSpan RediscoveryInterval = TimeSpan.FromMinutes(15);
 
     // While the cycle preview plays, lights keep up with it (as fast as the bridge allows)
-    private static readonly TimeSpan PreviewPollInterval = TimeSpan.FromMilliseconds(350);
-    private const int PreviewTransitionMilliseconds = 350;
+    private static readonly TimeSpan PreviewPollInterval = TimeSpan.FromMilliseconds(450);
+    private const int PreviewTransitionMilliseconds = 450;
 
-    // How soon lights catch up when what the screen shows changes (e.g. the slider is moved)
-    private static readonly TimeSpan TargetChangeDelay = TimeSpan.FromMilliseconds(150);
+    // How soon lights catch up when what the screen shows changes (e.g. once a slider stops moving)
+    private static readonly TimeSpan TargetChangeDelay = TimeSpan.FromMilliseconds(250);
 
-    // The bridge handles at most a few requests at once
-    private const int MaxParallelRequests = 3;
+    // The bridge handles at most a few requests at once (keep coordinator bursts gentle for multi-bulb fixtures)
+    private const int MaxParallelRequests = 2;
 
-    // The bridge drops commands to lights when it gets more than about 10 a second, so they're
-    // spaced out (room-level Zigbee multicasts have a stricter throughput limit around 1–3/s)
+    // The bridge drops commands to lights when it gets more than about 10 ZCL commands/sec (or ~1/s
+    // for room grouped_light broadcasts), so waits scale by each PUT's ZCL command count
     private static readonly TimeSpan SendSpacing = TimeSpan.FromMilliseconds(110);
     private static readonly TimeSpan MaxSendSpacing = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan GroupSendSpacing = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan MaxGroupSendSpacing = TimeSpan.FromMilliseconds(1000);
+    private static readonly TimeSpan GroupSendSpacing = TimeSpan.FromMilliseconds(450);
+    private static readonly TimeSpan MaxGroupSendSpacing = TimeSpan.FromMilliseconds(1200);
     private static readonly TimeSpan FailedVerifyDelay = TimeSpan.FromSeconds(2);
 
     // When the bridge says it's busy or returns a transient CLIP error, retry briefly with backoff
@@ -458,18 +458,25 @@ public partial class HueService : ObservableObject, IDisposable
             return;
         }
 
-        // During the preview, as often as the bridge keeps up (one round is done before the
-        // next starts). Otherwise, soon after it changed (e.g. once the slider is let go of).
+        // During the preview, pace updates to PreviewPollInterval; for interactive slider moves,
+        // debounce trailing-edge so rapid drag ticks coalesce cleanly instead of flooding the bridge
         var now = _getNow();
-        var delay = _isPreview ? PreviewPollInterval - (now - _lastPollStart) : TargetChangeDelay;
-        if (delay < TimeSpan.Zero)
-            delay = TimeSpan.Zero;
+        if (_isPreview)
+        {
+            var delay = PreviewPollInterval - (now - _lastPollStart);
+            if (delay < TimeSpan.Zero)
+                delay = TimeSpan.Zero;
 
-        // Unless a check is coming up soon enough anyway
-        if (_pendingPoll is not null && _pendingPollAt <= now + delay)
-            return;
+            // Unless a check is coming up soon enough anyway
+            if (_pendingPoll is not null && _pendingPollAt <= now + delay)
+                return;
 
-        QueuePoll(delay);
+            QueuePoll(delay);
+        }
+        else
+        {
+            QueuePoll(TargetChangeDelay);
+        }
     }
 
     // Smaller changes are left for the regular check
@@ -1211,18 +1218,24 @@ public partial class HueService : ObservableObject, IDisposable
                 && _followedBridge is { } bridge
             )
             {
-                var (multicastSucceeded, unicastSucceeded, failed) = await SendBatchAsync(
-                    bridge,
-                    combinedBatch,
-                    true,
-                    () => generation == _generation
-                );
+                var (multicastSucceeded, unicastSucceeded, confirmSucceeded, failed) =
+                    await SendBatchAsync(
+                        bridge,
+                        combinedBatch,
+                        true,
+                        () => generation == _generation
+                    );
                 if (generation == _generation)
                 {
                     var sentAt = _getNow();
                     _lastPollStart = sentAt;
                     _controller.MarkMulticastSent(multicastSucceeded, sentAt);
-                    _controller.MarkUnicastSent(unicastSucceeded, sentAt);
+                    _controller.MarkUnicastSent(
+                        unicastSucceeded,
+                        sentAt,
+                        armConfirm: !target.IsPreview && unicastSucceeded.Count >= 2
+                    );
+                    _controller.MarkUnicastSent(confirmSucceeded, sentAt, armConfirm: false);
 
                     foreach (var id in failed)
                         _controller.MarkFailed(id);
@@ -1667,6 +1680,7 @@ public partial class HueService : ObservableObject, IDisposable
     private async Task<(
         IReadOnlyList<string> MulticastSucceeded,
         IReadOnlyList<string> UnicastSucceeded,
+        IReadOnlyList<string> ConfirmSucceeded,
         IReadOnlyList<string> Failed
     )> SendBatchAsync(
         (string Address, string Key) bridge,
@@ -1677,6 +1691,7 @@ public partial class HueService : ObservableObject, IDisposable
     {
         var multicastSucceeded = new List<string>();
         var unicastSucceeded = new List<string>();
+        var confirmSucceeded = new List<string>();
         var failed = new List<string>();
         var individualCommands = new List<HueCommand>(batch.LightCommands);
 
@@ -1720,18 +1735,38 @@ public partial class HueService : ObservableObject, IDisposable
 
         if (individualCommands.Count > 0 && shouldContinue?.Invoke() != false)
         {
-            var (sentIds, failedIds) = await SendCommandsWithResultsAsync(
-                    bridge,
-                    individualCommands,
-                    isParallel,
-                    shouldContinue
-                )
-                .ConfigureAwait(false);
-            unicastSucceeded.AddRange(sentIds);
-            failed.AddRange(failedIds);
+            var normalCommands = individualCommands.Where(c => !c.IsConfirmation).ToArray();
+            var confirmCommands = individualCommands.Where(c => c.IsConfirmation).ToArray();
+
+            if (normalCommands.Length > 0 && shouldContinue?.Invoke() != false)
+            {
+                var (sentIds, failedIds) = await SendCommandsWithResultsAsync(
+                        bridge,
+                        normalCommands,
+                        isParallel,
+                        shouldContinue
+                    )
+                    .ConfigureAwait(false);
+                unicastSucceeded.AddRange(sentIds);
+                failed.AddRange(failedIds);
+            }
+
+            // Confirmations run calmly one bulb at a time so post-settle checks never contend
+            if (confirmCommands.Length > 0 && shouldContinue?.Invoke() != false)
+            {
+                var (sentIds, failedIds) = await SendCommandsWithResultsAsync(
+                        bridge,
+                        confirmCommands,
+                        isParallel: false,
+                        shouldContinue
+                    )
+                    .ConfigureAwait(false);
+                confirmSucceeded.AddRange(sentIds);
+                failed.AddRange(failedIds);
+            }
         }
 
-        return (multicastSucceeded, unicastSucceeded, failed);
+        return (multicastSucceeded, unicastSucceeded, confirmSucceeded, failed);
     }
 
     // Returns the lights that couldn't be set (so that they're tried again). May run on any
@@ -1840,14 +1875,30 @@ public partial class HueService : ObservableObject, IDisposable
         return (succeeded, failed);
     }
 
-    // Waits until the next command may be sent, so that they reach the bridge spaced out (even
-    // when several are sent at once)
-    private async Task WaitForSendSlotAsync(bool isGroup = false)
+    private static int GetZclCommandCount(HueCommand command)
+    {
+        var count =
+            (command.IsOn is not null ? 1 : 0)
+            + (
+                command.Mirek is not null
+                || (command.ColorX is not null && command.ColorY is not null)
+                    ? 1
+                    : 0
+            )
+            + (command.Brightness is not null ? 1 : 0);
+
+        return Math.Max(count, 1);
+    }
+
+    // Waits until the next command may be sent, scaling wait by the number of ZCL cluster commands
+    // inside the payload (color + dimming in one PUT counts as 2 ZCL commands on the bridge)
+    private async Task WaitForSendSlotAsync(int zclCount = 1, bool isGroup = false)
     {
         var baseSpacing = isGroup ? _groupSendSpacing : _sendSpacing;
         if (baseSpacing <= TimeSpan.Zero)
             return;
 
+        var multiplier = Math.Max(zclCount, 1);
         long wait;
         lock (_sendSlotLock)
         {
@@ -1855,13 +1906,13 @@ public partial class HueService : ObservableObject, IDisposable
             if (isGroup)
             {
                 var slot = Math.Max(now, _nextGroupSendSlot);
-                _nextGroupSendSlot = slot + _currentGroupSpacing;
+                _nextGroupSendSlot = slot + _currentGroupSpacing * multiplier;
                 wait = slot - now;
             }
             else
             {
                 var slot = Math.Max(now, _nextSendSlot);
-                _nextSendSlot = slot + _currentSpacing;
+                _nextSendSlot = slot + _currentSpacing * multiplier;
                 wait = slot - now;
             }
         }
@@ -1907,9 +1958,11 @@ public partial class HueService : ObservableObject, IDisposable
         bool isGroup = false
     )
     {
+        var zclCount = GetZclCommandCount(command);
+
         for (var attempt = 0; ; attempt++)
         {
-            await WaitForSendSlotAsync(isGroup).ConfigureAwait(false);
+            await WaitForSendSlotAsync(zclCount, isGroup).ConfigureAwait(false);
 
             try
             {

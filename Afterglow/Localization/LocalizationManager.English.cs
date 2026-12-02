@@ -321,7 +321,7 @@ public partial class LocalizationManager
                 "Lights also go back to how they were while the screen is paused on its own (fullscreen applications, whitelisted applications, remote streaming, a locked screen)",
             [nameof(LightDimmingLabel)] = "Dimming",
             [nameof(LightDimmingTooltip)] =
-                "How strongly lights dim as the screen dims. At ×3.2 they balance cozy evening dimming with full daytime brightness (a warm, dimmed screen gives off much less light than its brightness suggests); lower values keep them brighter, higher values dim them more. Full brightness of an untinted screen always stays full.",
+                "How strongly lights dim as the screen dims. At ×2.0 they balance cozy evening dimming with full daytime brightness (a warm, dimmed screen gives off much less light than its brightness suggests); lower values keep them brighter, higher values dim them more. Full brightness of an untinted screen always stays full.",
             [nameof(DynamicWallpaperCardTitle)] = "Dynamic wallpaper",
             [nameof(DynamicWallpaperCardSubtitle)] =
                 "A live spectral sky behind your desktop icons that follows the sun and weather with virtually zero load.",

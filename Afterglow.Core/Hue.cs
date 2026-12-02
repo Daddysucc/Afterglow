@@ -443,7 +443,7 @@ public sealed class HueLightController
             : TimeSpan.FromSeconds(Math.Min(10 * Math.Pow(2, missedCount - 2), 120));
 
     // How much warmer than the screen's tint lights are set, by default and at most
-    public const double DefaultWarmth = 5;
+    public const double DefaultWarmth = 3;
     public const double MinimumWarmth = 1;
     public const double MaximumWarmth = 8;
 
@@ -468,11 +468,9 @@ public sealed class HueLightController
     /// </summary>
     public double Warmth { get; set; } = DefaultWarmth;
 
-    // How strongly lights dim as the screen dims, by default and at least and most. Slightly
-    // steeper than physical display gamma (×3.2 vs ×2.2) because room bulbs feel much brighter in
-    // peripheral vision during evening and night use, while untinted full daytime brightness
-    // still stays at 100%.
-    public const double DefaultDimming = 3.2;
+    // How strongly lights dim as the screen dims, by default and at least and most. Pairs smoothly
+    // with Hue's logarithmic brightness curve so daytime stays 100%, evening ~71%, night ~52%.
+    public const double DefaultDimming = 2;
     public const double MinimumDimming = 0.5;
     public const double MaximumDimming = 6;
 
@@ -672,9 +670,14 @@ public sealed class HueLightController
     }
 
     /// <summary>
-    /// Updates post-send settle timestamps for lights updated via acknowledged unicast.
+    /// Updates post-send settle timestamps for lights updated via acknowledged unicast, optionally
+    /// arming one post-settle confirmation pass for multi-bulb unicast batches.
     /// </summary>
-    public void MarkUnicastSent(IEnumerable<string> lightIds, DateTimeOffset sentAt)
+    public void MarkUnicastSent(
+        IEnumerable<string> lightIds,
+        DateTimeOffset sentAt,
+        bool armConfirm = false
+    )
     {
         foreach (var id in lightIds)
         {
@@ -682,7 +685,7 @@ public sealed class HueLightController
             {
                 state.SentAt = sentAt;
                 state.SettledAt = sentAt + GetSettleTime(state.LastTransitionMilliseconds);
-                state.NeedsUnicastConfirm = false;
+                state.NeedsUnicastConfirm = armConfirm && !state.IsUnconfirmed;
             }
         }
     }
