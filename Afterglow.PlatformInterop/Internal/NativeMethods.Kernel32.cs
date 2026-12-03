@@ -10,7 +10,7 @@ internal static partial class NativeMethods
     [DllImport(Kernel32, SetLastError = true)]
     public static extern nint OpenProcess(uint processAccess, bool bInheritHandle, uint processId);
 
-    [DllImport(Kernel32, SetLastError = true)]
+    [DllImport(Kernel32, SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern bool QueryFullProcessImageName(
         nint hPrc,
         uint dwFlags,

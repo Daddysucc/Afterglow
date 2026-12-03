@@ -84,7 +84,7 @@ public readonly record struct SolarTimes(
         // (we use the provided offset because it's impossible to calculate timezone from coordinates)
         var localHours = (utcHours + instant.Offset.TotalHours).Wrap(0, 24);
 
-        return (TimeOnly.FromTimeSpan(TimeSpan.FromHours(localHours)), rawCos);
+        return (TimeOnly.MinValue.Add(TimeSpan.FromHours(localHours)), rawCos);
     }
 
     public static SolarTimes Calculate(GeoLocation location, DateTimeOffset instant)

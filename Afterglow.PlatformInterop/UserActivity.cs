@@ -20,8 +20,9 @@ public static partial class UserActivity
         if (!GetLastInputInfo(ref info))
             return TimeSpan.Zero;
 
-        // (both wrap around every 49.7 days, so they're compared as unsigned)
-        return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time));
+        // Clamp negative tick skew to zero while still handling the 49.7-day rollover cleanly
+        var elapsedMs = unchecked((int)((uint)Environment.TickCount - info.Time));
+        return elapsedMs > 0 ? TimeSpan.FromMilliseconds(elapsedMs) : TimeSpan.Zero;
     }
 
     /// <summary>

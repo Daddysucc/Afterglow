@@ -69,7 +69,8 @@ public partial record struct GeoLocation
         // 41.25 N, 120.9762 W
         var match = Regex.Match(
             value,
-            @"^(\d+(?:\.\d+)?)\s*°?\s*(\w)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*°?\s*(\w)$"
+            @"^(\d+(?:\.\d+)?)\s*°?\s*([NS])\s*[,\s]\s*(\d+(?:\.\d+)?)\s*°?\s*([EW])$",
+            RegexOptions.IgnoreCase
         );
 
         if (
@@ -106,6 +107,8 @@ public partial record struct GeoLocation
         if (string.IsNullOrWhiteSpace(value))
             return null;
 
+        value = value.Trim();
+
         // Coordinates out of range are rejected, so that the input is treated as a place to
         // search for instead (and never produces meaningless sunrise and sunset times)
         return (TryParseSigned(value) ?? TryParseSuffixed(value)) is { IsValid: true } location
@@ -136,7 +139,11 @@ public partial record struct GeoLocation
         var latitude = json.GetProperty("lat").GetDouble();
         var longitude = json.GetProperty("lon").GetDouble();
 
-        return new GeoLocation(latitude, longitude);
+        var fallback = new GeoLocation(latitude, longitude);
+        if (!fallback.IsValid)
+            throw new InvalidOperationException("Location could not be determined.");
+
+        return fallback;
     }
 
     public static async Task<GeoLocation> SearchAsync(string query)
@@ -154,6 +161,10 @@ public partial record struct GeoLocation
         var latitude = firstLocationJson.GetProperty("lat").GetDoubleCoerced();
         var longitude = firstLocationJson.GetProperty("lon").GetDoubleCoerced();
 
-        return new GeoLocation(latitude, longitude);
+        var result = new GeoLocation(latitude, longitude);
+        if (!result.IsValid)
+            throw new InvalidOperationException("Location not found.");
+
+        return result;
     }
 }

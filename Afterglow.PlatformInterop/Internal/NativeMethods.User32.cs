@@ -120,7 +120,7 @@ internal static partial class NativeMethods
     [DllImport(User32, SetLastError = true)]
     public static extern nint RegisterPowerSettingNotification(
         nint hRecipient,
-        Guid powerSettingGuid,
+        in Guid powerSettingGuid,
         int flags
     );
 

@@ -27,6 +27,8 @@ public partial class UpdateService : ObservableObject, IDisposable
 
     private int _isChecking;
     private bool _isStarted;
+    private bool _lastIsUpdateCheckEnabled;
+    private UpdateCheckFrequency _lastUpdateCheckFrequency;
 
     // Whether a check has succeeded since the app started
     private bool _hasCheckedSinceStart;
@@ -34,6 +36,8 @@ public partial class UpdateService : ObservableObject, IDisposable
     public UpdateService(SettingsService settingsService)
     {
         _settingsService = settingsService;
+        _lastIsUpdateCheckEnabled = settingsService.IsUpdateCheckEnabled;
+        _lastUpdateCheckFrequency = settingsService.UpdateCheckFrequency;
 
         // Not right away: the connection may not be up yet when starting with Windows. After that,
         // every half an hour, which only checks once the chosen time has passed since the last
@@ -49,11 +53,20 @@ public partial class UpdateService : ObservableObject, IDisposable
                 o => o.IsUpdateCheckEnabled,
                 isEnabled =>
                 {
+                    if (isEnabled == _lastIsUpdateCheckEnabled)
+                        return;
+
+                    _lastIsUpdateCheckEnabled = isEnabled;
+
                     // Checked as soon as it's turned (back) on
                     if (isEnabled)
-                        _ = CheckIfDueAsync(true);
-                    else
                     {
+                        _ = CheckIfDueAsync(true);
+                    }
+                    else if (!UpdateText.IsBusy(InstallState))
+                    {
+                        _availableRelease = null;
+                        _changes = null;
                         AvailableVersion = null;
                         Status = UpdateCheckStatus.None;
                     }
@@ -62,7 +75,14 @@ public partial class UpdateService : ObservableObject, IDisposable
             // Checked right away if that makes a check due (e.g. after switching to daily checks)
             settingsService.WatchProperty(
                 o => o.UpdateCheckFrequency,
-                frequency => _ = CheckIfDueAsync()
+                frequency =>
+                {
+                    if (frequency == _lastUpdateCheckFrequency)
+                        return;
+
+                    _lastUpdateCheckFrequency = frequency;
+                    _ = CheckIfDueAsync();
+                }
             )
         );
     }
@@ -111,7 +131,7 @@ public partial class UpdateService : ObservableObject, IDisposable
             );
 
         if (isDue)
-            await CheckAsync();
+            await CheckAsync(isManual: false);
     }
 
     /// <summary>
@@ -120,16 +140,16 @@ public partial class UpdateService : ObservableObject, IDisposable
     public async Task CheckNowAsync()
     {
         if (IsSupported)
-            await CheckAsync();
+            await CheckAsync(isManual: true);
     }
 
-    private async Task CheckAsync()
+    private async Task CheckAsync(bool isManual)
     {
         // One check at a time
         if (Interlocked.Exchange(ref _isChecking, 1) != 0)
             return;
 
-        Dispatcher.UIThread.Post(() => Status = UpdateCheckStatus.Checking);
+        await Dispatcher.UIThread.InvokeAsync(() => Status = UpdateCheckStatus.Checking);
 
         try
         {
@@ -143,13 +163,16 @@ public partial class UpdateService : ObservableObject, IDisposable
 
             var checkedAt = DateTimeOffset.Now;
 
-            Dispatcher.UIThread.Post(() =>
+            await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 // Remembered for the next launch (as shown in the settings, too)
                 _hasCheckedSinceStart = true;
                 _settingsService.LastUpdateCheckTime = checkedAt;
                 _settingsService.AvailableUpdateVersion = release?.Version.ToString(3);
                 _settingsService.TrySaveToFile();
+
+                if (!isManual && !_settingsService.IsUpdateCheckEnabled)
+                    return;
 
                 // A newer release may have come out since an update failed, so try again
                 if (
@@ -173,7 +196,7 @@ public partial class UpdateService : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Debug.WriteLine($"Failed to check for updates: {ex.Message}");
-            Dispatcher.UIThread.Post(() => Status = UpdateCheckStatus.Failed);
+            await Dispatcher.UIThread.InvokeAsync(() => Status = UpdateCheckStatus.Failed);
         }
         finally
         {

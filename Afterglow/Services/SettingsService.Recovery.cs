@@ -129,7 +129,18 @@ public partial class SettingsService
         foreach (var item in element.EnumerateArray())
         {
             if (TryDeserialize(item, elementType, out _))
-                readableItems.Add(JsonNode.Parse(item.GetRawText()));
+            {
+                try
+                {
+                    readableItems.Add(
+                        JsonNode.Parse(item.GetRawText(), documentOptions: RecoveryDocumentOptions)
+                    );
+                }
+                catch (JsonException)
+                {
+                    // Ignore malformed item nodes during partial array recovery
+                }
+            }
         }
 
         try

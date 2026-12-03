@@ -14,8 +14,21 @@ public partial class ExternalApplication(string executableFilePath)
 
 public partial class ExternalApplication
 {
-    private static string NormalizeFilePath(string filePath) =>
-        !string.IsNullOrWhiteSpace(filePath) ? Path.GetFullPath(filePath) : filePath;
+    private static string NormalizeFilePath(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return filePath;
+
+        try
+        {
+            return Path.GetFullPath(filePath);
+        }
+        catch (Exception ex)
+            when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return filePath;
+        }
+    }
 }
 
 public partial class ExternalApplication : IEquatable<ExternalApplication>
@@ -47,8 +60,7 @@ public partial class ExternalApplication : IEquatable<ExternalApplication>
     public override int GetHashCode() =>
         StringComparer.OrdinalIgnoreCase.GetHashCode(ExecutableFilePath);
 
-    public static bool operator ==(ExternalApplication? a, ExternalApplication? b) =>
-        a?.Equals(b) ?? false;
+    public static bool operator ==(ExternalApplication? a, ExternalApplication? b) => Equals(a, b);
 
     public static bool operator !=(ExternalApplication? a, ExternalApplication? b) => !(a == b);
 }

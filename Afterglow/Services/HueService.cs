@@ -98,7 +98,9 @@ public partial class HueService : ObservableObject, IDisposable
     private readonly HueLightController _controller = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
+    private readonly Lock _bridgeClientLock = new();
     private HttpClient? _bridgeClient;
+    private (string? Address, string? ProtectedKey, string? CertificateHash) _lastBridgeSettings;
 
     // When the next command may be sent (spaced out, for the bridge to keep up), in milliseconds
     // of Environment.TickCount64
@@ -199,6 +201,11 @@ public partial class HueService : ObservableObject, IDisposable
         _groupSendSpacing = isScheduled ? GroupSendSpacing : TimeSpan.Zero;
         _currentSpacing = (long)_sendSpacing.TotalMilliseconds;
         _currentGroupSpacing = (long)_groupSendSpacing.TotalMilliseconds;
+        _lastBridgeSettings = (
+            settingsService.HueBridgeAddress,
+            settingsService.HueProtectedAppKey,
+            settingsService.HueCertificateHash
+        );
 
         _enabledSubscription = settingsService.WatchProperty(o => o.IsHueEnabled, _ => Evaluate());
     }
@@ -271,6 +278,11 @@ public partial class HueService : ObservableObject, IDisposable
     public void Start()
     {
         _isStarted = true;
+        _lastBridgeSettings = (
+            _settingsService.HueBridgeAddress,
+            _settingsService.HueProtectedAppKey,
+            _settingsService.HueCertificateHash
+        );
 
         // (lights are turned on along with Afterglow, if chosen, but only if they follow right
         // away, rather than whenever they first do later on)
@@ -603,15 +615,18 @@ public partial class HueService : ObservableObject, IDisposable
 
     private void OnSettingChanged(object? sender, PropertyChangedEventArgs args)
     {
-        // Settings are only changed by the user (e.g. a slider is moved)
-        _hasPendingUserChange = true;
-
         switch (args.PropertyName)
         {
             // A different bridge (or a new connection to it)
             case nameof(SettingsService.HueBridgeAddress)
             or nameof(SettingsService.HueProtectedAppKey)
             or nameof(SettingsService.HueCertificateHash):
+                _hasPendingUserChange = true;
+                _lastBridgeSettings = (
+                    _settingsService.HueBridgeAddress,
+                    _settingsService.HueProtectedAppKey,
+                    _settingsService.HueCertificateHash
+                );
                 if (_isMovingBridge)
                 {
                     if (
@@ -644,23 +659,27 @@ public partial class HueService : ObservableObject, IDisposable
             or nameof(SettingsService.HueExcludedLightIds)
             or nameof(SettingsService.IsHueTemperatureFollowed)
             or nameof(SettingsService.IsHueBrightnessFollowed):
+                _hasPendingUserChange = true;
                 Evaluate();
                 QueuePoll(TargetChangeDelay);
                 break;
 
             case nameof(SettingsService.IsHuePausedWithScreen):
+                _hasPendingUserChange = true;
                 NotifyTargetChanged();
                 break;
 
             // Shown on the lights soon after the slider moves
             case nameof(SettingsService.LightWarmth)
             or nameof(SettingsService.LightDimming):
+                _hasPendingUserChange = true;
                 QueuePoll(TargetChangeDelay);
                 break;
 
             // Shown on the lights that are paused to it right now, as it's changed
             case nameof(SettingsService.HuePauseTemperature)
             or nameof(SettingsService.HuePauseBrightness):
+                _hasPendingUserChange = true;
                 if (!_isFollowing && _settingsService.HuePauseAction == HuePauseAction.Custom)
                     QueuePausedLookUpdate();
                 break;
@@ -668,7 +687,16 @@ public partial class HueService : ObservableObject, IDisposable
             // Settings that were reset or reloaded as a whole report every property at once
             case null
             or "":
-                _blockingStatus = null;
+                var currentBridgeSettings = (
+                    _settingsService.HueBridgeAddress,
+                    _settingsService.HueProtectedAppKey,
+                    _settingsService.HueCertificateHash
+                );
+                if (currentBridgeSettings != _lastBridgeSettings)
+                {
+                    _lastBridgeSettings = currentBridgeSettings;
+                    _blockingStatus = null;
+                }
                 Evaluate();
                 break;
         }
@@ -817,8 +845,10 @@ public partial class HueService : ObservableObject, IDisposable
 
         // Shown right away, and again as it changes (as often as the bridge keeps up)
         var delay = isStarting ? TimeSpan.Zero : PreviewPollInterval / 2 - (now - _lastPollStart);
+        if (delay < TimeSpan.Zero)
+            delay = TimeSpan.Zero;
         if (_pendingPoll is null || _pendingPollAt > now + delay)
-            QueuePoll(delay < TimeSpan.Zero ? TimeSpan.Zero : delay);
+            QueuePoll(delay);
 
         // Set back after a while anyway (in case the slider being let go of went unnoticed)
         _previewEnd?.Dispose();
@@ -1000,11 +1030,16 @@ public partial class HueService : ObservableObject, IDisposable
         }
         else if (_isSuspended)
         {
-            _pendingResume = Timer.QueueDelayedAction(
+            IDisposable? pendingResume = null;
+            pendingResume = Timer.QueueDelayedAction(
                 ResumeDelay,
                 () =>
                     Dispatcher.UIThread.Post(() =>
                     {
+                        if (_pendingResume != pendingResume)
+                            return;
+
+                        _pendingResume = null;
                         _isSuspended = false;
 
                         // (lights are turned on along with the PC, if chosen)
@@ -1013,6 +1048,7 @@ public partial class HueService : ObservableObject, IDisposable
                         _isStarting = false;
                     })
             );
+            _pendingResume = pendingResume;
         }
     }
 
@@ -1030,9 +1066,10 @@ public partial class HueService : ObservableObject, IDisposable
             () =>
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (_pendingPoll == pendingPoll)
-                        _pendingPoll = null;
+                    if (_pendingPoll != pendingPoll)
+                        return;
 
+                    _pendingPoll = null;
                     _ = PollAsync(true);
                 })
         );
@@ -1069,6 +1106,7 @@ public partial class HueService : ObservableObject, IDisposable
 
         _isPolling = true;
         _lastAttempt = now;
+        _lastPollStart = now;
         var generation = _generation;
         Task? pendingFollowUp = null;
 
@@ -1087,7 +1125,8 @@ public partial class HueService : ObservableObject, IDisposable
                 if (generation != _generation)
                     return;
 
-                Rooms = rooms;
+                if (!AreRoomsEqual(Rooms, rooms))
+                    Rooms = rooms;
                 _lastRoomsRefresh = now;
             }
 
@@ -1189,7 +1228,12 @@ public partial class HueService : ObservableObject, IDisposable
 
             FollowedLightCount = _controller.FollowedLightCount;
             UnresponsiveLightCount = _controller.UnresponsiveLightCount;
-            TurnOnLightCount = isTurningOn ? 0 : selectedLights.Count(l => !l.IsOn);
+            TurnOnLightCount = isTurningOn
+                ? 0
+                : selectedLights.Count(l =>
+                    !l.IsOn
+                    && (l.SupportsColorTemperature || l.SupportsColor || l.SupportsBrightness)
+                );
 
             var lightInfos = roomLights
                 .Select(l => new HueLightInfo(
@@ -1401,7 +1445,7 @@ public partial class HueService : ObservableObject, IDisposable
                 Status = HueStatus.Searching;
                 _lastDiscovery = _getNow();
 
-                var bridges = await DiscoverAsync();
+                var bridges = await DiscoverAsync(cancellation.Token);
                 if (cancellation.IsCancellationRequested)
                     return;
 
@@ -1425,7 +1469,14 @@ public partial class HueService : ObservableObject, IDisposable
             // (and the old ones are closed once anything still using them is done).
             _expectedCertificateHash = null;
             _seenCertificateHashes.Clear();
-            if (Interlocked.Exchange(ref _bridgeClient, null) is { } previousClient)
+            HttpClient? previousClient;
+            using (_bridgeClientLock.EnterScope())
+            {
+                previousClient = _bridgeClient;
+                _bridgeClient = null;
+            }
+
+            if (previousClient is not null)
             {
                 _ = Task.Delay(TimeSpan.FromSeconds(30))
                     .ContinueWith(_ => previousClient.Dispose(), TaskScheduler.Default);
@@ -1461,7 +1512,7 @@ public partial class HueService : ObservableObject, IDisposable
                     _expectedCertificateHash = certificateHash;
                     Status = HueStatus.Connected;
 
-                    await RefreshRoomsAsync();
+                    await RefreshRoomsCoreAsync();
                     return;
                 }
 
@@ -1486,10 +1537,15 @@ public partial class HueService : ObservableObject, IDisposable
         {
             Status = ex.Status == HueStatus.Unreachable ? HueStatus.NoBridgeFound : ex.Status;
         }
+        catch (JsonException)
+        {
+            Status = HueStatus.NoBridgeFound;
+        }
         finally
         {
             _connectCancellation = null;
             _isConnecting = false;
+            _expectedCertificateHash ??= _settingsService.HueCertificateHash;
             OnPropertyChanged(nameof(IsConnecting));
 
             var status = Status;
@@ -1626,30 +1682,69 @@ public partial class HueService : ObservableObject, IDisposable
         if (!_isActive || !IsPaired || _isConnecting)
             return;
 
+        await RefreshRoomsCoreAsync();
+    }
+
+    private async Task RefreshRoomsCoreAsync()
+    {
+        if (!_isActive || !IsPaired)
+            return;
+
         _expectedCertificateHash = _settingsService.HueCertificateHash;
 
         try
         {
-            Rooms = await GetRoomsAsync();
+            var rooms = await GetRoomsAsync();
+            if (!AreRoomsEqual(Rooms, rooms))
+                Rooms = rooms;
             _lastRoomsRefresh = _getNow();
 
             if (!_isFollowing && !_isConnecting && Status is HueStatus.Unreachable)
                 Evaluate();
         }
-        catch (HueRequestException ex)
+        catch (Exception ex) when (ex is HueRequestException or JsonException)
         {
             Debug.WriteLine($"Failed to load the Hue rooms: {ex.Message}");
 
-            if (ex.Status is HueStatus.Unauthorized or HueStatus.CertificateChanged)
+            if (
+                ex is HueRequestException
+                {
+                    Status: HueStatus.Unauthorized or HueStatus.CertificateChanged
+                } reqEx
+            )
             {
-                _blockingStatus = ex.Status;
+                _blockingStatus = reqEx.Status;
                 Evaluate();
             }
             else if (!_isFollowing && !_isConnecting)
             {
-                Status = ex.Status;
+                Status = ex is HueRequestException reqEx2 ? reqEx2.Status : HueStatus.NoBridgeFound;
             }
         }
+    }
+
+    private static bool AreRoomsEqual(IReadOnlyList<HueRoom> a, IReadOnlyList<HueRoom> b)
+    {
+        if (ReferenceEquals(a, b))
+            return true;
+        if (a.Count != b.Count)
+            return false;
+
+        for (var i = 0; i < a.Count; i++)
+        {
+            var ra = a[i];
+            var rb = b[i];
+            if (
+                ra.Id != rb.Id
+                || ra.Name != rb.Name
+                || ra.GroupedLightId != rb.GroupedLightId
+                || !ra.DeviceIds.SequenceEqual(rb.DeviceIds)
+                || !ra.LightIds.SequenceEqual(rb.LightIds)
+            )
+                return false;
+        }
+
+        return true;
     }
 
     private async Task<IReadOnlyList<HueLight>> GetLightsAsync() =>
@@ -2084,7 +2179,9 @@ public partial class HueService : ObservableObject, IDisposable
     }
 
     // Bridges on the network, as registered with the Hue discovery service
-    private async Task<IReadOnlyList<HueBridge>> DiscoverAsync()
+    private async Task<IReadOnlyList<HueBridge>> DiscoverAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -2092,7 +2189,7 @@ public partial class HueService : ObservableObject, IDisposable
                 HttpMethod.Get,
                 new Uri($"https://{DiscoveryHost}/")
             );
-            return HueJson.ParseDiscovery(await SendForTextAsync(request));
+            return HueJson.ParseDiscovery(await SendForTextAsync(request, cancellationToken));
         }
         catch (Exception ex) when (ex is HueRequestException or JsonException)
         {
@@ -2111,33 +2208,38 @@ public partial class HueService : ObservableObject, IDisposable
 
     // Hue bridges have their own certificates, which no public authority vouches for, so the
     // first one seen is trusted (like SSH does), and has to stay the same afterwards
-    private HttpClient GetBridgeClient() =>
-        _bridgeClient ??= new HttpClient(
-            new SocketsHttpHandler
-            {
-                ConnectTimeout = RequestTimeout,
-                PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
-                SslOptions =
-                {
-                    RemoteCertificateValidationCallback = (sender, certificate, _, _) =>
-                        certificate is not null
-                        && CheckCertificate(
-                            GetCertificateHash(certificate),
-                            // The handler passes the TLS stream here (not the request), which
-                            // knows the host it connects to, but not the port
-                            sender switch
-                            {
-                                SslStream stream => stream.TargetHostName,
-                                HttpRequestMessage message => message.RequestUri?.IdnHost,
-                                _ => null,
-                            }
-                        ),
-                },
-            }
-        )
+    private HttpClient GetBridgeClient()
+    {
+        using (_bridgeClientLock.EnterScope())
         {
-            Timeout = Timeout.InfiniteTimeSpan,
-        };
+            return _bridgeClient ??= new HttpClient(
+                new SocketsHttpHandler
+                {
+                    ConnectTimeout = RequestTimeout,
+                    PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
+                    SslOptions =
+                    {
+                        RemoteCertificateValidationCallback = (sender, certificate, _, _) =>
+                            certificate is not null
+                            && CheckCertificate(
+                                GetCertificateHash(certificate),
+                                // The handler passes the TLS stream here (not the request), which
+                                // knows the host it connects to, but not the port
+                                sender switch
+                                {
+                                    SslStream stream => stream.TargetHostName,
+                                    HttpRequestMessage message => message.RequestUri?.IdnHost,
+                                    _ => null,
+                                }
+                            ),
+                    },
+                }
+            )
+            {
+                Timeout = Timeout.InfiniteTimeSpan,
+            };
+        }
+    }
 
     // Notes the certificate a bridge presented (at the given host, without a port), and whether
     // it's the one expected
@@ -2237,7 +2339,14 @@ public partial class HueService : ObservableObject, IDisposable
 
         Evaluate();
         _enabledSubscription.Dispose();
-        _bridgeClient?.Dispose();
+
+        HttpClient? bridgeClient;
+        using (_bridgeClientLock.EnterScope())
+        {
+            bridgeClient = _bridgeClient;
+            _bridgeClient = null;
+        }
+        bridgeClient?.Dispose();
     }
 
     private sealed class HueRequestException(HueStatus status, string message) : Exception(message)

@@ -30,13 +30,20 @@ public partial class RulesSettingsTabViewModel : SettingsTabViewModelBase
         _eventSubscription = Disposable.Merge(
             this.WatchProperty(
                 o => o.IsApplicationWhitelistEnabled,
-                _ => RefreshApplicationsCommand.NotifyCanExecuteChanged()
+                _ => OnApplicationWhitelistOptionChanged()
             ),
             this.WatchProperty(
                 o => o.IsWhitelistedApplicationPauseEnabled,
-                _ => RefreshApplicationsCommand.NotifyCanExecuteChanged()
+                _ => OnApplicationWhitelistOptionChanged()
             )
         );
+    }
+
+    private void OnApplicationWhitelistOptionChanged()
+    {
+        RefreshApplicationsCommand.NotifyCanExecuteChanged();
+        if (CanRefreshApplications() && Applications is null)
+            RefreshApplications();
     }
 
     public override string DisplayName => LocalizationManager.RulesTabName;

@@ -3,6 +3,6 @@ namespace Afterglow.PlatformInterop.Internal;
 internal delegate bool EnumMonitorsProc(
     nint hMonitor,
     nint hdcMonitor,
-    Rect lprcMonitor,
+    nint lprcMonitor,
     nint dwData
 );

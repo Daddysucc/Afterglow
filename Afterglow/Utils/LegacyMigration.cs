@@ -21,13 +21,16 @@ internal static class LegacyMigration
 
         // Auto-start is never enabled in debug builds (see SettingsService.Save)
 #if !DEBUG
-        TryMoveAutoStartEntry(
-            RunKeyName,
-            Program.LegacyName,
-            Program.Name,
-            Services.SettingsService.AutoStartCommand,
-            Program.ExecutableFilePath
-        );
+        if (!options.IsRunningFromTemporaryLocation)
+        {
+            TryMoveAutoStartEntry(
+                RunKeyName,
+                Program.LegacyName,
+                Program.Name,
+                Services.SettingsService.AutoStartCommand,
+                Program.ExecutableFilePath
+            );
+        }
 #endif
     }
 

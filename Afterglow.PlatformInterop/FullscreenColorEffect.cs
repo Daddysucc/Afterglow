@@ -61,6 +61,7 @@ public static class FullscreenColorEffect
         {
             try
             {
+                var initializedNow = false;
                 if (!_isInitialized)
                 {
                     if (!NativeMethods.MagInitialize())
@@ -73,6 +74,7 @@ public static class FullscreenColorEffect
                     }
 
                     _isInitialized = true;
+                    initializedNow = true;
                 }
 
                 var effect = new MagColorEffect { Transform = matrix.ToArray() };
@@ -81,6 +83,12 @@ public static class FullscreenColorEffect
                     Debug.WriteLine(
                         $"Failed to set the fullscreen color effect. Error {Marshal.GetLastWin32Error()}."
                     );
+
+                    if (initializedNow)
+                    {
+                        NativeMethods.MagUninitialize();
+                        _isInitialized = false;
+                    }
 
                     return false;
                 }

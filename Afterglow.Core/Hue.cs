@@ -1253,6 +1253,9 @@ public sealed class HueLightController
         DateTimeOffset now
     )
     {
+        if (!light.SupportsColorTemperature && !light.SupportsColor && !light.SupportsBrightness)
+            return null;
+
         var followsTemperature =
             isTemperatureFollowed && (light.SupportsColorTemperature || light.SupportsColor);
         var followsBrightness = isBrightnessFollowed && light.SupportsBrightness;
@@ -1844,6 +1847,8 @@ public sealed class HueLightController
         ColorConfiguration? look
     )
     {
+        var preExistingPausedIds = _pausedLights.Keys.ToHashSet(StringComparer.Ordinal);
+
         // Left as they are for the pause (still followed, as far as this goes)
         var commands = (
             action switch
@@ -1866,6 +1871,7 @@ public sealed class HueLightController
         {
             if (
                 !light.IsOn
+                || !preExistingPausedIds.Contains(light.Id)
                 || !_pausedLights.TryGetValue(light.Id, out var paused)
                 || paused.IsTurnedOff
             )
@@ -1877,9 +1883,10 @@ public sealed class HueLightController
             {
                 case HueShutdownAction.Restore:
                     _pausedLights.Remove(light.Id);
-                    commands.Add(
-                        paused.IsTurnedOn
-                            ? new HueCommand(
+                    if (paused.IsTurnedOn)
+                    {
+                        commands.Add(
+                            new HueCommand(
                                 light.Id,
                                 null,
                                 null,
@@ -1888,15 +1895,33 @@ public sealed class HueLightController
                                 RestoreTransitionMilliseconds,
                                 false
                             )
-                            : new HueCommand(
-                                light.Id,
-                                paused.Mirek,
-                                light.SupportsBrightness ? paused.Brightness : null,
-                                paused.Mirek is null ? paused.X : null,
-                                paused.Mirek is null ? paused.Y : null,
-                                RestoreTransitionMilliseconds
-                            )
-                    );
+                        );
+                    }
+                    else
+                    {
+                        var mirek = paused.Mirek;
+                        var x = mirek is null ? paused.X : null;
+                        var y = mirek is null ? paused.Y : null;
+                        var brightness = light.SupportsBrightness ? paused.Brightness : null;
+                        if (
+                            mirek is not null
+                            || x is not null
+                            || y is not null
+                            || brightness is not null
+                        )
+                        {
+                            commands.Add(
+                                new HueCommand(
+                                    light.Id,
+                                    mirek,
+                                    brightness,
+                                    x,
+                                    y,
+                                    RestoreTransitionMilliseconds
+                                )
+                            );
+                        }
+                    }
                     break;
 
                 case HueShutdownAction.TurnOff:

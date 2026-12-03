@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using Afterglow.Core;
 using Afterglow.PlatformInterop;
 using Afterglow.Utils;
 using Avalonia.Threading;
 using PowerKit;
 using PowerKit.Extensions;
+using Monitor = Afterglow.PlatformInterop.Monitor;
 
 namespace Afterglow.Services;
 
@@ -17,16 +19,18 @@ public partial class GammaService : IDisposable
     private readonly IDisposable _eventSubscription;
 
     private bool _isUpdatingGamma;
-    private bool _isDisposed;
+    private int _isDisposed;
+    private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
 
     // Keyed by GDI device name (e.g. \.DISPLAY1), which stays valid as long as the display is connected
-    private volatile IReadOnlyDictionary<string, DeviceContext> _deviceContexts =
+    private IReadOnlyDictionary<string, DeviceContext> _deviceContexts =
         new Dictionary<string, DeviceContext>();
     private bool _areDeviceContextsValid;
     private DateTimeOffset _lastGammaInvalidationTimestamp = DateTimeOffset.MinValue;
 
     private readonly GammaWriteTracker _writeTracker = new();
     private DateTimeOffset _lastUpdateTimestamp = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastStaleCheckTimestamp = DateTimeOffset.MinValue;
     private volatile bool _isForegroundCheckPending;
 
     public GammaService(SettingsService settingsService)
@@ -60,6 +64,16 @@ public partial class GammaService : IDisposable
                 PowerSettingNotification.Ids.AwayModeChanged,
                 InvalidateGamma
             ) ?? Disposable.Null,
+            SessionEvents.RegisterLock(isLocked =>
+            {
+                if (!isLocked)
+                    InvalidateGamma();
+            }),
+            SessionEvents.RegisterSleep(isSuspending =>
+            {
+                if (!isSuspending)
+                    InvalidateGamma();
+            }),
             SystemEvent.Register(SystemEvent.Ids.DisplayChanged, InvalidateDeviceContexts),
             SystemEvent.Register(SystemEvent.Ids.PaletteChanged, InvalidateDeviceContexts),
             SystemEvent.Register(SystemEvent.Ids.SettingsChanged, InvalidateDeviceContexts),
@@ -79,8 +93,6 @@ public partial class GammaService : IDisposable
 
         _areDeviceContextsValid = true;
 
-        Disposable.Merge(_deviceContexts.Values).Dispose();
-
         var deviceContexts = new Dictionary<string, DeviceContext>(
             StringComparer.OrdinalIgnoreCase
         );
@@ -95,7 +107,11 @@ public partial class GammaService : IDisposable
                 deviceContexts[deviceName] = deviceContext;
         }
 
-        _deviceContexts = deviceContexts;
+        var previous = Interlocked.Exchange<IReadOnlyDictionary<string, DeviceContext>>(
+            ref _deviceContexts,
+            deviceContexts
+        );
+        Disposable.Merge(previous.Values).Dispose();
 
         // Force gamma to be re-applied on all (possibly new) displays
         _writeTracker.Reset();
@@ -119,31 +135,35 @@ public partial class GammaService : IDisposable
 
     /// <summary>
     /// Whether gamma needs to be set frequently right now, rather than only when the configuration
-    /// changes: shortly after it has been invalidated (to catch and correct delayed overrides), and
-    /// while a display is waiting for a failed write to be retried.
+    /// changes: shortly after it has been invalidated (to catch and correct delayed overrides).
     /// </summary>
     public bool NeedsFrequentUpdates =>
         (DateTimeOffset.Now - _lastGammaInvalidationTimestamp).Duration()
-            <= StaleAfterInvalidationDuration
-        || _writeTracker.HasPendingRetries;
+        <= StaleAfterInvalidationDuration;
+
+    private DateTimeOffset LastActivityTimestamp =>
+        _lastStaleCheckTimestamp > _lastUpdateTimestamp
+            ? _lastStaleCheckTimestamp
+            : _lastUpdateTimestamp;
 
     private bool IsGammaStale()
     {
         var instant = DateTimeOffset.Now;
+        var lastActivity = LastActivityTimestamp;
 
         if (
             (instant - _lastGammaInvalidationTimestamp).Duration() <= StaleAfterInvalidationDuration
         )
         {
             // Avoid spamming gamma updates on frequent invalidation sources (e.g. foreground window changes).
-            return (instant - _lastUpdateTimestamp).Duration() >= TimeSpan.FromMilliseconds(200);
+            return (instant - lastActivity).Duration() >= TimeSpan.FromMilliseconds(200);
         }
 
         // If polling is enabled, assume gamma is stale after some time has passed since the last
         // update (give or take the updates' own timing, which may come a moment early)
         if (
             _settingsService.IsGammaPollingEnabled
-            && (instant - _lastUpdateTimestamp).Duration()
+            && (instant - lastActivity).Duration()
                 >= _settingsService.GammaPollingInterval - PollingTolerance
         )
         {
@@ -190,6 +210,9 @@ public partial class GammaService : IDisposable
     /// </summary>
     public void SetGamma(Func<string, ColorConfiguration> getConfiguration)
     {
+        if (IsDisposed)
+            return;
+
         // Device contexts are re-created after the display configuration changes (e.g. hot-plug)
         EnsureValidDeviceContexts();
 
@@ -205,7 +228,7 @@ public partial class GammaService : IDisposable
 
         try
         {
-            foreach (var (deviceName, deviceContext) in _deviceContexts)
+            foreach (var (deviceName, deviceContext) in Volatile.Read(ref _deviceContexts))
             {
                 // Some displays don't support gamma ramps (e.g. certain virtual displays, or HDR
                 // and color-managed ones). A failure on one display must not affect the others.
@@ -219,8 +242,14 @@ public partial class GammaService : IDisposable
 
                     // Avoid unnecessary changes as updating too often will cause stuttering
                     if (
-                        !isForegroundCheck
-                        && !_writeTracker.ShouldWrite(deviceName, configuration, isStale, instant)
+                        isForegroundCheck
+                            ? !_writeTracker.CanRetry(deviceName, instant)
+                            : !_writeTracker.ShouldWrite(
+                                deviceName,
+                                configuration,
+                                isStale,
+                                instant
+                            )
                     )
                         continue;
 
@@ -229,15 +258,15 @@ public partial class GammaService : IDisposable
                     var green = g * configuration.Brightness;
                     var blue = b * configuration.Brightness;
 
-                    // When triggered only by polling or focus change and our target hasn't moved,
+                    // When triggered only by a foreground focus change and our target hasn't moved,
                     // verify hardware LUT first and skip redundant SetDeviceGammaRamp writes
                     if (
                         withinThreshold
-                        && (isStale || isForegroundCheck)
+                        && isForegroundCheck
+                        && !isStale
                         && deviceContext.IsCurrentGammaApproxEqual(red, green, blue)
                     )
                     {
-                        _writeTracker.RecordSuccess(deviceName, configuration);
                         isVerified = true;
                         continue;
                     }
@@ -276,6 +305,9 @@ public partial class GammaService : IDisposable
         if (detectedExternalOverride)
             _lastGammaInvalidationTimestamp = DateTimeOffset.Now;
 
+        if (isStale)
+            _lastStaleCheckTimestamp = DateTimeOffset.Now;
+
         if (isUpdated || isVerified)
             _lastUpdateTimestamp = DateTimeOffset.Now;
     }
@@ -286,7 +318,7 @@ public partial class GammaService : IDisposable
     /// </summary>
     public void RestoreDefaultGamma()
     {
-        foreach (var deviceContext in _deviceContexts.Values)
+        foreach (var deviceContext in Volatile.Read(ref _deviceContexts).Values)
         {
             try
             {
@@ -320,10 +352,8 @@ public partial class GammaService : IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed)
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
             return;
-
-        _isDisposed = true;
 
         AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
         AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
@@ -332,6 +362,10 @@ public partial class GammaService : IDisposable
         RestoreDefaultGamma();
 
         _eventSubscription.Dispose();
-        Disposable.Merge(_deviceContexts.Values).Dispose();
+        var previous = Interlocked.Exchange<IReadOnlyDictionary<string, DeviceContext>>(
+            ref _deviceContexts,
+            new Dictionary<string, DeviceContext>()
+        );
+        Disposable.Merge(previous.Values).Dispose();
     }
 }

@@ -156,7 +156,7 @@ public static partial class ReleaseNotes
 
             changes
                 .Append("### ")
-                .Append(string.Format(headingFormat, sectionVersion.ToString(3)))
+                .Append(string.Format(headingFormat, Normalize(sectionVersion).ToString(3)))
                 .Append("\n\n")
                 .Append(content)
                 .Append("\n\n");

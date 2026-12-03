@@ -427,22 +427,29 @@ public partial class SettingsService : SettingsBase
         // corresponding registry keys, and privilege elevation has failed or isn't possible.
         // Saving happens at any time (including during shutdown), so it must never throw.
         // https://github.com/Tyrrrz/LightBulb/issues/335
-        TryUpdateRegistry(() => _extendedGammaRangeSwitch.IsSet = IsExtendedGammaRangeUnlocked);
-        TryUpdateRegistry(() => _autoStartSwitch.IsSet = IsAutoStartEnabled);
+        if (
+            !TryUpdateRegistry(() => _extendedGammaRangeSwitch.IsSet = IsExtendedGammaRangeUnlocked)
+        )
+            IsExtendedGammaRangeUnlocked = _extendedGammaRangeSwitch.IsSet;
+
+        if (!TryUpdateRegistry(() => _autoStartSwitch.IsSet = IsAutoStartEnabled))
+            IsAutoStartEnabled = _autoStartSwitch.IsSet;
 
         // Trigger UI updates
         OnPropertyChanged(string.Empty);
     }
 
-    private static void TryUpdateRegistry(Action update)
+    private static bool TryUpdateRegistry(Action update)
     {
         try
         {
             update();
+            return true;
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Failed to update registry: {ex}");
+            return false;
         }
     }
 
@@ -455,6 +462,7 @@ public partial class SettingsService : SettingsBase
 
     // Set when the settings file exists but couldn't be read, so that it doesn't get overwritten
     private bool _isFileUnreadable;
+    private readonly Lock _fileSaveLock = new();
 
     internal static int FileAccessAttempts => 5;
 
@@ -465,23 +473,28 @@ public partial class SettingsService : SettingsBase
     // from the dashboard and the settings page at any time.
     internal bool TrySaveToFile()
     {
-        if (_isFileUnreadable)
+        using (_fileSaveLock.EnterScope())
         {
-            Debug.WriteLine("Not saving settings, because the existing file could not be read.");
-            return false;
-        }
+            if (_isFileUnreadable)
+            {
+                Debug.WriteLine(
+                    "Not saving settings, because the existing file could not be read."
+                );
+                return false;
+            }
 
-        try
-        {
-            base.Save();
-            return true;
-        }
-        // Any file system error, including a missing or invalid directory
-        catch (Exception ex)
-            when (ex is IOException or UnauthorizedAccessException or SecurityException)
-        {
-            Debug.WriteLine($"Failed to save settings: {ex}");
-            return false;
+            try
+            {
+                base.Save();
+                return true;
+            }
+            // Any file system error, including a missing or invalid directory
+            catch (Exception ex)
+                when (ex is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                Debug.WriteLine($"Failed to save settings: {ex}");
+                return false;
+            }
         }
     }
 
@@ -769,6 +782,9 @@ public partial class SettingsService : SettingsBase
 
         if (!Enum.IsDefined(UpdateCheckFrequency))
             UpdateCheckFrequency = UpdateCheckFrequency.Weekly;
+
+        if (!Enum.IsDefined(Language))
+            Language = Language.System;
 
         // With grayscale always on, turning it off manually only lasts for the session
         if (GrayscaleSchedule == GrayscaleSchedule.On)

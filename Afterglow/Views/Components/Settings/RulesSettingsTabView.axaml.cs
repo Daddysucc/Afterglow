@@ -13,18 +13,40 @@ namespace Afterglow.Views.Components.Settings;
 public partial class RulesSettingsTabView : UserControl<RulesSettingsTabViewModel>, IDisposable
 {
     private IDisposable? _eventSubscription;
+    private bool _isSyncingSelection;
 
     public RulesSettingsTabView() => InitializeComponent();
+
+    private void SyncSelectedApplications()
+    {
+        if (_isSyncingSelection)
+            return;
+
+        _isSyncingSelection = true;
+        try
+        {
+            WhitelistedApplicationsListBox.SelectedItems = new AvaloniaList<object>(
+                DataContext.WhitelistedApplications ?? []
+            );
+        }
+        finally
+        {
+            _isSyncingSelection = false;
+        }
+    }
 
     private void UserControl_OnLoaded(object? sender, RoutedEventArgs args)
     {
         DataContext.RefreshApplicationsCommand.ExecuteIfCan(null);
 
         // This hack is required to avoid having to use an ObservableCollection<T> on the view model
-        _eventSubscription = DataContext.WatchProperty(
-            o => o.WhitelistedApplications,
-            v => WhitelistedApplicationsListBox.SelectedItems = new AvaloniaList<object>(v ?? []),
-            true
+        _eventSubscription = PowerKit.Disposable.Merge(
+            DataContext.WatchProperty(
+                o => o.WhitelistedApplications,
+                _ => SyncSelectedApplications(),
+                true
+            ),
+            DataContext.WatchProperty(o => o.Applications, _ => SyncSelectedApplications())
         );
     }
 
@@ -40,6 +62,9 @@ public partial class RulesSettingsTabView : UserControl<RulesSettingsTabViewMode
         SelectionChangedEventArgs args
     )
     {
+        if (_isSyncingSelection)
+            return;
+
         var applications = WhitelistedApplicationsListBox
             .SelectedItems?.Cast<ExternalApplication>()
             .ToArray();

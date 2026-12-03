@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Afterglow.PlatformInterop.Internal;
 using PowerKit;
 
@@ -48,7 +49,8 @@ public partial class NotifyIcon : IDisposable
     // The icon at the size notifications show it (created when the first one is shown)
     private nint _notificationIconHandle;
     private string _toolTip;
-    private bool _isDisposed;
+    private int _isDisposed;
+    private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
 
     public NotifyIcon(string toolTip, byte[]? iconData)
     {
@@ -60,18 +62,35 @@ public partial class NotifyIcon : IDisposable
         // When Explorer restarts, all notification icons are lost and need to be added again.
         // The system DPI may also have changed by then, so the icon is re-created as well.
         var taskbarCreatedMessageId = NativeMethods.RegisterWindowMessage("TaskbarCreated");
-
-        _wndProcRegistration = Disposable.Merge(
-            WndProcSponge.Default.Listen(CallbackMessageId, OnCallbackMessage),
-            WndProcSponge.Default.Listen(
-                (int)taskbarCreatedMessageId,
-                _ =>
-                {
-                    LoadIcon();
-                    Add();
-                }
-            )
+        var callbackRegistration = WndProcSponge.Default.Listen(
+            CallbackMessageId,
+            OnCallbackMessage
         );
+
+        _wndProcRegistration =
+            taskbarCreatedMessageId != 0
+                ? Disposable.Merge(
+                    callbackRegistration,
+                    WndProcSponge.Default.Listen(
+                        (int)taskbarCreatedMessageId,
+                        _ =>
+                        {
+                            if (IsDisposed)
+                                return;
+
+                            var oldNotificationHandle = Interlocked.Exchange(
+                                ref _notificationIconHandle,
+                                0
+                            );
+                            if (oldNotificationHandle != 0)
+                                NativeMethods.DestroyIcon(oldNotificationHandle);
+
+                            LoadIcon();
+                            Add();
+                        }
+                    )
+                )
+                : callbackRegistration;
 
         Add();
     }
@@ -100,7 +119,7 @@ public partial class NotifyIcon : IDisposable
     /// </summary>
     public void ShowNotification(string title, string text)
     {
-        if (_isDisposed)
+        if (IsDisposed)
             return;
 
         var data = CreateData(NifInfo);
@@ -168,11 +187,11 @@ public partial class NotifyIcon : IDisposable
 
     private void DestroyIcon()
     {
-        if (_ownsIconHandle && _iconHandle != 0)
-            NativeMethods.DestroyIcon(_iconHandle);
-
-        _iconHandle = 0;
+        var owns = _ownsIconHandle;
         _ownsIconHandle = false;
+        var handle = Interlocked.Exchange(ref _iconHandle, 0);
+        if (owns && handle != 0)
+            NativeMethods.DestroyIcon(handle);
     }
 
     /// <summary>
@@ -232,9 +251,14 @@ public partial class NotifyIcon : IDisposable
 
     private void Update(int message, int flags)
     {
-        if (_isDisposed)
+        if (IsDisposed)
             return;
 
+        UpdateCore(message, flags);
+    }
+
+    private void UpdateCore(int message, int flags)
+    {
         var data = CreateData(flags);
         if (!NativeMethods.Shell_NotifyIcon(message, ref data))
         {
@@ -249,18 +273,17 @@ public partial class NotifyIcon : IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed)
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
             return;
 
-        Update(NimDelete, 0);
-        _isDisposed = true;
+        UpdateCore(NimDelete, 0);
 
         _wndProcRegistration.Dispose();
         DestroyIcon();
 
-        if (_notificationIconHandle != 0)
-            NativeMethods.DestroyIcon(_notificationIconHandle);
-        _notificationIconHandle = 0;
+        var notificationIconHandle = Interlocked.Exchange(ref _notificationIconHandle, 0);
+        if (notificationIconHandle != 0)
+            NativeMethods.DestroyIcon(notificationIconHandle);
 
         GC.SuppressFinalize(this);
     }

@@ -88,6 +88,12 @@ internal static class UpdateHandoff
 
             return true;
         }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            Program.TryReacquireInstance();
+            TryDelete(installerPath);
+            return false;
+        }
         catch
         {
             Program.TryReacquireInstance();
@@ -162,10 +168,22 @@ internal static class UpdateHandoff
         catch
         {
             // Put the running version back
-            File.Move(executablePath, newExecutablePath, true);
-            File.Move(previousExecutablePath, executablePath);
+            try
+            {
+                if (File.Exists(executablePath))
+                    File.Move(executablePath, newExecutablePath, true);
+                if (File.Exists(previousExecutablePath))
+                    File.Move(previousExecutablePath, executablePath);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Failed to roll back updated executable: {ex.Message}");
+            }
+            finally
+            {
+                Program.TryReacquireInstance();
+            }
 
-            Program.TryReacquireInstance();
             throw;
         }
     }

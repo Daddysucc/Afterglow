@@ -14,6 +14,7 @@ public sealed class SingleInstance : IDisposable
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _activationEvent;
     private RegisteredWaitHandle? _activationRegistration;
+    private int _isDisposed;
 
     private SingleInstance(Mutex mutex, EventWaitHandle activationEvent)
     {
@@ -31,21 +32,44 @@ public sealed class SingleInstance : IDisposable
     /// </summary>
     public static SingleInstance? TryAcquire(string name)
     {
-        var mutex = new Mutex(true, GetMutexName(name), out var isOnlyInstance);
+        Mutex mutex;
+        bool isOnlyInstance;
+        try
+        {
+            mutex = new Mutex(false, GetMutexName(name), out isOnlyInstance);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+
         if (!isOnlyInstance)
         {
             mutex.Dispose();
             return null;
         }
 
-        // Created right away, so that activation requests aren't lost while the app is starting
-        var activationEvent = new EventWaitHandle(
-            false,
-            EventResetMode.AutoReset,
-            GetActivationEventName(name)
-        );
+        try
+        {
+            // Created right away, so that activation requests aren't lost while the app is starting
+            var activationEvent = new EventWaitHandle(
+                false,
+                EventResetMode.AutoReset,
+                GetActivationEventName(name)
+            );
 
-        return new SingleInstance(mutex, activationEvent);
+            return new SingleInstance(mutex, activationEvent);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            mutex.Dispose();
+            return null;
+        }
+        catch
+        {
+            mutex.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -122,7 +146,17 @@ public sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        _activationRegistration?.Unregister(null);
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+            return;
+
+        if (_activationRegistration is { } registration)
+        {
+            _activationRegistration = null;
+            using var done = new ManualResetEvent(false);
+            if (registration.Unregister(done))
+                done.WaitOne(TimeSpan.FromSeconds(1));
+        }
+
         _activationEvent.Dispose();
         _mutex.Dispose();
     }

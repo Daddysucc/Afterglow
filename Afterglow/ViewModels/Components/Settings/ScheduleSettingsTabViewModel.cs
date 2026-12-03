@@ -13,6 +13,8 @@ namespace Afterglow.ViewModels.Components.Settings;
 public partial class ScheduleSettingsTabViewModel : SettingsTabViewModelBase
 {
     private readonly IDisposable _eventSubscription;
+    private GeoLocation? _lastLocation;
+    private bool _isDisposed;
 
     public ScheduleSettingsTabViewModel(
         SettingsService settingsService,
@@ -20,10 +22,19 @@ public partial class ScheduleSettingsTabViewModel : SettingsTabViewModelBase
     )
         : base(settingsService, localizationManager, 1)
     {
-        _eventSubscription = this.WatchProperty(
+        _lastLocation = settingsService.Location;
+        LocationQuery = _lastLocation?.ToString();
+
+        _eventSubscription = settingsService.WatchProperty(
             o => o.Location,
-            v => LocationQuery = v?.ToString(),
-            true
+            v =>
+            {
+                if (v == _lastLocation)
+                    return;
+
+                _lastLocation = v;
+                LocationQuery = v?.ToString();
+            }
         );
     }
 
@@ -35,6 +46,7 @@ public partial class ScheduleSettingsTabViewModel : SettingsTabViewModelBase
         SettingsService.Location = defaults.Location;
         SettingsService.ManualSunrise = defaults.ManualSunrise;
         SettingsService.ManualSunset = defaults.ManualSunset;
+        IsLocationError = false;
     }
 
     [ObservableProperty]
@@ -112,11 +124,14 @@ public partial class ScheduleSettingsTabViewModel : SettingsTabViewModelBase
 
         try
         {
-            Location = await GeoLocation.GetCurrentAsync();
+            var resolved = await GeoLocation.GetCurrentAsync();
+            if (!_isDisposed)
+                Location = resolved;
         }
         catch
         {
-            IsLocationError = true;
+            if (!_isDisposed)
+                IsLocationError = true;
         }
         finally
         {
@@ -144,12 +159,15 @@ public partial class ScheduleSettingsTabViewModel : SettingsTabViewModelBase
 
         try
         {
-            Location =
+            var resolved =
                 GeoLocation.TryParse(LocationQuery) ?? await GeoLocation.SearchAsync(LocationQuery);
+            if (!_isDisposed)
+                Location = resolved;
         }
         catch
         {
-            IsLocationError = true;
+            if (!_isDisposed)
+                IsLocationError = true;
         }
         finally
         {
@@ -160,7 +178,10 @@ public partial class ScheduleSettingsTabViewModel : SettingsTabViewModelBase
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
+            _isDisposed = true;
             _eventSubscription.Dispose();
+        }
 
         base.Dispose(disposing);
     }

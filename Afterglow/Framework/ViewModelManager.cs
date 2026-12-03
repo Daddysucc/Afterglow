@@ -21,7 +21,7 @@ public class ViewModelManager(IServiceProvider services, LocalizationManager loc
         string? cancelButtonText
     )
     {
-        var viewModel = services.GetRequiredService<MessageBoxViewModel>();
+        var viewModel = new MessageBoxViewModel();
 
         viewModel.Title = title;
         viewModel.Message = message;

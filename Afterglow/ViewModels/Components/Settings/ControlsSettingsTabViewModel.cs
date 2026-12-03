@@ -48,7 +48,6 @@ public partial class ControlsSettingsTabViewModel : SettingsTabViewModelBase
         SettingsService.IsUpdateCheckEnabled = defaults.IsUpdateCheckEnabled;
         SettingsService.UpdateCheckFrequency = defaults.UpdateCheckFrequency;
         SettingsService.Language = defaults.Language;
-        SettingsService.IsExtendedGammaRangeUnlocked = defaults.IsExtendedGammaRangeUnlocked;
         SettingsService.IsGammaPollingEnabled = defaults.IsGammaPollingEnabled;
         SettingsService.GammaPollingInterval = defaults.GammaPollingInterval;
         SettingsService.ToggleHotKey = defaults.ToggleHotKey;
@@ -149,7 +148,10 @@ public partial class ControlsSettingsTabViewModel : SettingsTabViewModelBase
                 : 0;
         set
         {
-            if (value <= 0)
+            if (value < 0)
+                return;
+
+            if (value == 0)
             {
                 SettingsService.IsUpdateCheckEnabled = false;
             }

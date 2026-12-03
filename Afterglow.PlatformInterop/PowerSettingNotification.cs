@@ -15,14 +15,18 @@ public partial class PowerSettingNotification(
         0x218,
         m =>
         {
-            // Filter out other power events
-            if (m.TryGetLParam<PowerBroadcastSetting>() is not { } setting)
+            const nint pbtPowerSettingChange = 0x8013;
+            if (m.WParam != pbtPowerSettingChange || m.LParam == 0)
                 return;
 
-            if (setting.PowerSettingId != powerSettingId)
+            var id = Marshal.PtrToStructure<Guid>(m.LParam);
+            if (id != powerSettingId)
                 return;
 
-            callback(setting.DataLength >= sizeof(uint) ? setting.Data : 0);
+            var dataLength = unchecked((uint)Marshal.ReadInt32(m.LParam, 16));
+            var data =
+                dataLength >= sizeof(uint) ? unchecked((uint)Marshal.ReadInt32(m.LParam, 20)) : 0u;
+            callback(data);
         }
     );
 
@@ -55,7 +59,7 @@ public partial class PowerSettingNotification
     {
         var handle = NativeMethods.RegisterPowerSettingNotification(
             WndProcSponge.Default.Handle,
-            powerSettingId,
+            in powerSettingId,
             0
         );
 

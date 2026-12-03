@@ -37,6 +37,7 @@ public partial class App : Application, IDisposable
     private IDisposable? _notifyIconSubscription;
     private IDisposable? _hueSubscription;
     private TrayMenuWindow? _trayMenu;
+    private TaskCompletionSource? _mainWindowLoaded;
     private int _isDisposed;
 
     public App()
@@ -308,8 +309,15 @@ public partial class App : Application, IDisposable
         _notifyIcon.NotificationClicked += (_, _) =>
             Dispatcher.UIThread.Post(async () =>
             {
-                await ShowMainWindowAsync();
-                await _mainViewModel.ShowUpdateAsync(true);
+                try
+                {
+                    await ShowMainWindowAsync();
+                    await _mainViewModel.ShowUpdateAsync(true);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Failed to open update dialog from notification: {ex}");
+                }
             });
 
         // A newer version is shown as soon as it's found (see AnnounceUpdateAsync)
@@ -433,8 +441,6 @@ public partial class App : Application, IDisposable
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
             return Task.CompletedTask;
 
-        var loaded = Task.CompletedTask;
-
         if (desktop.MainWindow is not { } window)
         {
             window = _services.GetRequiredService<ViewManager>().TryBindWindow(_mainViewModel);
@@ -444,8 +450,8 @@ public partial class App : Application, IDisposable
             desktop.MainWindow = window;
 
             var loading = new TaskCompletionSource();
+            _mainWindowLoaded = loading;
             window.Loaded += (_, _) => loading.TrySetResult();
-            loaded = loading.Task;
 
             // The Material theme applies its own palette to a new window (deferred), so the
             // custom one is applied right away, and again once that has happened
@@ -458,7 +464,7 @@ public partial class App : Application, IDisposable
 
         window.ShowActivateFocus();
 
-        return loaded;
+        return _mainWindowLoaded?.Task ?? Task.CompletedTask;
     }
 
     private static void TryRun(Action action)
@@ -478,6 +484,9 @@ public partial class App : Application, IDisposable
     // (Gamma and grayscale are restored by their own services in these cases.)
     private void OnProcessEnding()
     {
+        if (Volatile.Read(ref _isDisposed) != 0)
+            return;
+
         TryRun(_mainViewModel.Dashboard.TryFlushPendingSaveToFile);
 
         // Otherwise the tray icon lingers until the mouse moves over it

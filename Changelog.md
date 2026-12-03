@@ -2,6 +2,13 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.7
+
+- Fixed sleep/wake and lock/unlock recovery for gamma and grayscale, eliminated permanent 20 Hz CPU loops on HDR/virtual displays and idle open dashboards, and stopped unnecessary Win32 hotkey re-registration on settings saves.
+- Fixed first-time Philips Hue room loading on pairing, prevented 24h preview bridge request floods when lights are off, stopped smart plugs from being turned on automatically, and prevented unrelated settings saves from clearing Hue error states or triggering unnecessary updates.
+- Fixed updater GitHub API checks firing on every save, declining UAC on updates/registry switches causing repeated prompts or stuck failed states, Rules tab Refresh clearing whitelisted apps, Location input being cleared when switching modes, and cycle preview overwriting grayscale overrides.
+- Fixed Win32 P/Invoke crashes on Windows ARM64/x86 (`RegisterPowerSettingNotification`, `EnumMonitorsProc`), Unicode path corruption in whitelist matching, and disposal/handle-safety races across interop and services.
+
 ## 3.12.6
 
 - Made live sky and weather transitions visually imperceptible by gliding color shifts proportionally in perceptually uniform OKLab color space at a calm 2 Hz cadence.

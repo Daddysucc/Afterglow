@@ -118,12 +118,7 @@ public partial class MainViewModel(
         if (await dialogManager.ShowDialogAsync(dialog) != true)
             return;
 
-        // Disposed once closed, so that the settings stop listening to the app's services
-        using var settings = viewModelManager.CreateSettingsViewModel();
-        var settingsDialog = settings.Value;
-        settingsDialog.ActivateTab<ScheduleSettingsTabViewModel>();
-
-        await dialogManager.ShowDialogAsync(settingsDialog);
+        await ShowSettingsTabAsync<ScheduleSettingsTabViewModel>();
     }
 
     private bool _isInitialized;

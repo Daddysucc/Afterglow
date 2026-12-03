@@ -1,7 +1,9 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
 using Afterglow.PlatformInterop;
 using Avalonia.Threading;
+using PowerKit;
 
 namespace Afterglow.Services;
 
@@ -19,9 +21,11 @@ public class GrayscaleService : IDisposable
     private readonly Action<Action> _runOnUiThread;
     private readonly Func<DateTimeOffset> _getNow;
     private readonly bool _isHookedToProcess;
+    private readonly IDisposable _sessionSubscription;
 
     private DateTimeOffset _lastFailureTimestamp = DateTimeOffset.MinValue;
-    private bool _isDisposed;
+    private int _isDisposed;
+    private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
 
     public GrayscaleService()
         : this(
@@ -60,6 +64,22 @@ public class GrayscaleService : IDisposable
             AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
             Dispatcher.UIThread.UnhandledException += OnDispatcherUnhandledException;
+            _sessionSubscription = Disposable.Merge(
+                SessionEvents.RegisterLock(isLocked =>
+                {
+                    if (!isLocked)
+                        ReapplyIfEnabled();
+                }),
+                SessionEvents.RegisterSleep(isSuspending =>
+                {
+                    if (!isSuspending)
+                        ReapplyIfEnabled();
+                })
+            );
+        }
+        else
+        {
+            _sessionSubscription = Disposable.Null;
         }
     }
 
@@ -74,13 +94,24 @@ public class GrayscaleService : IDisposable
     public void SetEnabled(bool isEnabled) =>
         _runOnUiThread(() =>
         {
-            if (_isDisposed || isEnabled == IsApplied)
+            if (IsDisposed || isEnabled == IsApplied)
                 return;
 
             if (isEnabled)
                 TryEnable();
             else
                 Disable();
+        });
+
+    private void ReapplyIfEnabled() =>
+        _runOnUiThread(() =>
+        {
+            if (IsDisposed || !IsApplied)
+                return;
+
+            // DWM clears the Magnification color matrix across lock/sleep/UAC transitions
+            Disable();
+            TryEnable();
         });
 
     private void TryEnable()
@@ -98,6 +129,12 @@ public class GrayscaleService : IDisposable
         {
             Debug.WriteLine($"Failed to turn grayscale on: {ex}");
             isApplied = false;
+        }
+
+        if (IsDisposed)
+        {
+            Disable();
+            return;
         }
 
         if (isApplied)
@@ -140,10 +177,10 @@ public class GrayscaleService : IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed)
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
             return;
 
-        _isDisposed = true;
+        _sessionSubscription.Dispose();
 
         if (_isHookedToProcess)
         {

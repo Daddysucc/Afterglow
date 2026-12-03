@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Afterglow.Core;
 using Afterglow.Core.Utils.Extensions;
@@ -21,6 +22,7 @@ using CommunityToolkit.Mvvm.Input;
 using Material.Icons;
 using PowerKit;
 using PowerKit.Extensions;
+using Timer = Afterglow.PlatformInterop.Timer;
 
 namespace Afterglow.ViewModels.Components;
 
@@ -48,6 +50,19 @@ public partial class DashboardViewModel : ViewModelBase
     private readonly Timer _updateTimer;
     private readonly System.Threading.Lock _updateRateLock = new();
     private bool _isUpdatingFast = true;
+    private int _isUpdatePending;
+    private int _isDisposed;
+    private (
+        HotKey,
+        HotKey,
+        HotKey,
+        HotKey,
+        HotKey,
+        HotKey,
+        HotKey,
+        HotKey,
+        HotKey
+    )? _registeredHotKeys;
     private DateTimeOffset _lastIsPausedUpdateTimestamp = DateTimeOffset.MinValue;
 
     // When a temporary pause ends. Checked against the clock rather than with a delayed timer,
@@ -228,7 +243,17 @@ public partial class DashboardViewModel : ViewModelBase
             )
         );
 
-        _updateTimer = new Timer(FastUpdateInterval, () => Dispatcher.UIThread.Post(Update));
+        _updateTimer = new Timer(
+            FastUpdateInterval,
+            () =>
+            {
+                if (Volatile.Read(ref _isDisposed) != 0)
+                    return;
+
+                if (Interlocked.Exchange(ref _isUpdatePending, 1) == 0)
+                    Dispatcher.UIThread.Post(Update);
+            }
+        );
 
         // Anything that may change the colors switches back to fast updates right away
         _settingsService.PropertyChanged += OnExternalChange;
@@ -239,6 +264,11 @@ public partial class DashboardViewModel : ViewModelBase
     private void OnMonitorsChanged(object? sender, EventArgs args)
     {
         _cachedMonitorDeviceNames = null;
+        var connected = _monitorService
+            .Monitors.Select(m => m.GdiDeviceName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in _monitorSmoothers.Keys.Where(k => !connected.Contains(k)).ToArray())
+            _monitorSmoothers.Remove(key);
         RequestFastUpdates();
     }
 
@@ -336,46 +366,54 @@ public partial class DashboardViewModel : ViewModelBase
 
     private void Update()
     {
-        // Pausing conditions are checked about once a second, regardless of the update rate
-        // (allowing for the timer's own imprecision, so a slow update always includes it)
-        var now = DateTimeOffset.Now;
-        if (
-            (now - _lastIsPausedUpdateTimestamp).Duration()
-            >= IsPausedUpdateInterval - FastUpdateInterval
-        )
+        try
         {
-            _lastIsPausedUpdateTimestamp = now;
-            UpdateIsPaused();
-        }
+            if (Volatile.Read(ref _isDisposed) != 0)
+                return;
 
-        UpdateInstant();
-        var isSettled = UpdateConfiguration();
-
-        if (
-            CanUpdateSlowly(
-                isSettled,
-                Phase.IsTransitioning
-                    && IsChangingFasterThanSlowUpdates(
-                        GetCycleConfiguration(SolarTimes, Instant),
-                        GetCycleConfiguration(SolarTimes, Instant + SlowUpdateInterval)
-                    ),
-                IsCyclePreviewEnabled,
-                // (the tray menu only shows whole kelvins and minutes, which once a second keeps
-                // up with, so only the dashboard's slider and graph need the fast pace)
-                IsDashboardVisible,
-                IsPolledFasterThanSlowUpdates(
-                    _settingsService.IsGammaPollingEnabled,
-                    _settingsService.GammaPollingInterval
-                ),
-                _gammaService.NeedsFrequentUpdates
+            // Pausing conditions are checked about once a second, regardless of the update rate
+            // (allowing for the timer's own imprecision, so a slow update always includes it)
+            var now = DateTimeOffset.Now;
+            if (
+                (now - _lastIsPausedUpdateTimestamp).Duration()
+                >= IsPausedUpdateInterval - FastUpdateInterval
             )
-        )
-        {
-            RequestSlowUpdates();
+            {
+                _lastIsPausedUpdateTimestamp = now;
+                UpdateIsPaused();
+            }
+
+            UpdateInstant();
+            var isSettled = UpdateConfiguration();
+
+            if (
+                CanUpdateSlowly(
+                    isSettled,
+                    Phase.IsTransitioning
+                        && IsChangingFasterThanSlowUpdates(
+                            GetCycleConfiguration(SolarTimes, Instant),
+                            GetCycleConfiguration(SolarTimes, Instant + SlowUpdateInterval)
+                        ),
+                    IsCyclePreviewEnabled,
+                    false,
+                    IsPolledFasterThanSlowUpdates(
+                        _settingsService.IsGammaPollingEnabled,
+                        _settingsService.GammaPollingInterval
+                    ),
+                    _gammaService.NeedsFrequentUpdates
+                )
+            )
+            {
+                RequestSlowUpdates();
+            }
+            else
+            {
+                RequestFastUpdates();
+            }
         }
-        else
+        finally
         {
-            RequestFastUpdates();
+            Volatile.Write(ref _isUpdatePending, 0);
         }
     }
 
@@ -575,7 +613,7 @@ public partial class DashboardViewModel : ViewModelBase
         if (IsDashboardVisible)
             NotifyDashboardVisualsChanged();
 
-        if (IsTrayMenuOpen || IsDashboardVisible)
+        if (IsTrayMenuOpen)
             NotifyTrayVisualsChanged();
     }
 
@@ -821,7 +859,9 @@ public partial class DashboardViewModel : ViewModelBase
                 IsGrayscaleActive,
                 _settingsService.IsGrayscaleTemperatureShiftEnabled,
                 _settingsService.IsDefaultToDayConfigurationEnabled,
-                _grayscaleSnoozedUntil - DateTimeOffset.Now,
+                _grayscaleSnoozedUntil is { } until && until > DateTimeOffset.Now
+                    ? until - DateTimeOffset.Now
+                    : null,
                 IsGrayscaleHeldUntilScheduleChange
             ),
             LocalizationManager
@@ -1068,15 +1108,22 @@ public partial class DashboardViewModel : ViewModelBase
     private void QueueSave()
     {
         _pendingSaveRegistration?.Dispose();
-        _pendingSaveRegistration = Timer.QueueDelayedAction(
+        IDisposable? token = null;
+        token = Timer.QueueDelayedAction(
             TimeSpan.FromSeconds(1),
-            () => Dispatcher.UIThread.Post(FlushPendingSave)
+            () =>
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_pendingSaveRegistration == token)
+                        FlushPendingSave();
+                })
         );
+        _pendingSaveRegistration = token;
     }
 
     public void FlushPendingSave()
     {
-        if (_pendingSaveRegistration is null)
+        if (Volatile.Read(ref _isDisposed) != 0 || _pendingSaveRegistration is null)
             return;
 
         _pendingSaveRegistration.Dispose();
@@ -1089,7 +1136,7 @@ public partial class DashboardViewModel : ViewModelBase
     // file only (without touching the registry or notifying the UI), so it's safe from any thread
     internal void TryFlushPendingSaveToFile()
     {
-        if (_pendingSaveRegistration is null)
+        if (Volatile.Read(ref _pendingSaveRegistration) is null)
             return;
 
         _settingsService.TrySaveToFile();
@@ -1097,6 +1144,22 @@ public partial class DashboardViewModel : ViewModelBase
 
     private void RegisterHotKeys()
     {
+        var hotKeys = (
+            _settingsService.ToggleHotKey,
+            _settingsService.ToggleWindowHotKey,
+            _settingsService.IncreaseTemperatureOffsetHotKey,
+            _settingsService.DecreaseTemperatureOffsetHotKey,
+            _settingsService.IncreaseBrightnessOffsetHotKey,
+            _settingsService.DecreaseBrightnessOffsetHotKey,
+            _settingsService.ResetConfigurationOffsetHotKey,
+            _settingsService.ToggleGrayscaleHotKey,
+            _settingsService.ToggleLightsPauseHotKey
+        );
+
+        if (_registeredHotKeys == hotKeys)
+            return;
+
+        _registeredHotKeys = hotKeys;
         _hotKeyService.UnregisterAllHotKeys();
 
         if (_settingsService.ToggleHotKey != HotKey.None)
@@ -1121,9 +1184,10 @@ public partial class DashboardViewModel : ViewModelBase
                 _settingsService.IncreaseTemperatureOffsetHotKey,
                 () =>
                 {
+                    var currentTemp = GetCycleConfiguration(SolarTimes, Instant).Temperature;
                     TemperatureOffset += Math.Min(
                         100,
-                        _settingsService.MaximumTemperature - TargetConfiguration.Temperature
+                        _settingsService.MaximumTemperature - currentTemp
                     );
                 }
             );
@@ -1135,9 +1199,10 @@ public partial class DashboardViewModel : ViewModelBase
                 _settingsService.DecreaseTemperatureOffsetHotKey,
                 () =>
                 {
+                    var currentTemp = GetCycleConfiguration(SolarTimes, Instant).Temperature;
                     TemperatureOffset += Math.Max(
                         -100,
-                        _settingsService.MinimumTemperature - TargetConfiguration.Temperature
+                        _settingsService.MinimumTemperature - currentTemp
                     );
                 }
             );
@@ -1149,9 +1214,10 @@ public partial class DashboardViewModel : ViewModelBase
                 _settingsService.IncreaseBrightnessOffsetHotKey,
                 () =>
                 {
+                    var currentBrightness = GetCycleConfiguration(SolarTimes, Instant).Brightness;
                     BrightnessOffset += Math.Min(
                         0.05,
-                        _settingsService.MaximumBrightness - TargetConfiguration.Brightness
+                        _settingsService.MaximumBrightness - currentBrightness
                     );
                 }
             );
@@ -1163,9 +1229,10 @@ public partial class DashboardViewModel : ViewModelBase
                 _settingsService.DecreaseBrightnessOffsetHotKey,
                 () =>
                 {
+                    var currentBrightness = GetCycleConfiguration(SolarTimes, Instant).Brightness;
                     BrightnessOffset += Math.Max(
                         -0.05,
-                        _settingsService.MinimumBrightness - TargetConfiguration.Brightness
+                        _settingsService.MinimumBrightness - currentBrightness
                     );
                 }
             );
@@ -1514,16 +1581,24 @@ public partial class DashboardViewModel : ViewModelBase
     {
         var isScheduled = IsGrayscaleScheduled;
 
-        // A manual choice only lasts until the schedule next turns grayscale on or off
-        var manualOverride = _grayscaleController.UpdateOverride(
-            isScheduled,
-            _settingsService.GrayscaleOverride
-        );
-
-        if (manualOverride != _settingsService.GrayscaleOverride)
+        bool? manualOverride;
+        if (IsCyclePreviewEnabled)
         {
-            _settingsService.GrayscaleOverride = manualOverride;
-            QueueSave();
+            manualOverride = _settingsService.GrayscaleOverride;
+        }
+        else
+        {
+            // A manual choice only lasts until the schedule next turns grayscale on or off
+            manualOverride = _grayscaleController.UpdateOverride(
+                isScheduled,
+                _settingsService.GrayscaleOverride
+            );
+
+            if (manualOverride != _settingsService.GrayscaleOverride)
+            {
+                _settingsService.GrayscaleOverride = manualOverride;
+                QueueSave();
+            }
         }
 
         var isWanted = GrayscaleController.IsWanted(isScheduled, manualOverride);
@@ -1535,8 +1610,8 @@ public partial class DashboardViewModel : ViewModelBase
             OnPropertyChanged(nameof(IsGrayscaleShownInTray));
         }
 
-        // A temporary disable ends by itself once its time is up
-        if (!GrayscaleController.IsSnoozed(_grayscaleSnoozedUntil, DateTimeOffset.Now))
+        // A temporary disable ends by itself once its time is up, or when grayscale is no longer wanted
+        if (!isWanted || !GrayscaleController.IsSnoozed(_grayscaleSnoozedUntil, DateTimeOffset.Now))
             _grayscaleSnoozedUntil = null;
 
         // Disabled until the next schedule change, which is a manual override that the
@@ -1657,6 +1732,15 @@ public partial class DashboardViewModel : ViewModelBase
             isScheduled,
             _settingsService.GrayscaleOverride
         );
+
+        var isWanted = GrayscaleController.IsWanted(isScheduled, manualOverride);
+        if (_grayscaleSnoozedUntil is not null && isWanted)
+        {
+            // Resuming from temporary snooze restores grayscale immediately without inverting override
+            _grayscaleSnoozedUntil = null;
+            UpdateGrayscale();
+            return;
+        }
 
         _settingsService.GrayscaleOverride = GrayscaleController.Toggle(
             isScheduled,
@@ -1795,18 +1879,22 @@ public partial class DashboardViewModel : ViewModelBase
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && Interlocked.Exchange(ref _isDisposed, 1) == 0)
         {
-            // Don't lose changes made on the dashboard right before exiting
-            FlushPendingSave();
-
+            _updateTimer.Dispose();
             _eventSubscription.Dispose();
 
             _settingsService.PropertyChanged -= OnExternalChange;
             _gammaService.Invalidated -= RequestFastUpdates;
             _monitorService.MonitorsChanged -= OnMonitorsChanged;
 
-            _updateTimer.Dispose();
+            // Don't lose changes made on the dashboard right before exiting
+            if (_pendingSaveRegistration is { } pendingSave)
+            {
+                _pendingSaveRegistration = null;
+                pendingSave.Dispose();
+                _settingsService.TrySaveToFile();
+            }
         }
 
         base.Dispose(disposing);

@@ -27,6 +27,10 @@ public class GammaWriteTracker
         StringComparer.OrdinalIgnoreCase
     );
 
+    public bool CanRetry(string deviceName, DateTimeOffset instant) =>
+        !_lastFailureTimestamps.TryGetValue(deviceName, out var lastFailureTimestamp)
+        || (instant - lastFailureTimestamp).Duration() >= RetryDelay;
+
     /// <summary>
     /// Whether gamma should be written to the given display.
     /// </summary>
@@ -41,12 +45,12 @@ public class GammaWriteTracker
         DateTimeOffset instant
     )
     {
-        if (isStale)
-            return true;
-
         // The last write failed, so try again once the retry delay has passed
         if (_lastFailureTimestamps.TryGetValue(deviceName, out var lastFailureTimestamp))
             return (instant - lastFailureTimestamp).Duration() >= RetryDelay;
+
+        if (isStale)
+            return true;
 
         // Nothing to compare to
         if (!_lastConfigurations.TryGetValue(deviceName, out var lastConfiguration))
