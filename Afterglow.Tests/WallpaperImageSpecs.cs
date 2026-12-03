@@ -461,6 +461,195 @@ public class WallpaperImageSpecs : IDisposable
         defaults.IsWallpaperSpanningMonitors.Should().BeFalse();
     }
 
+    [Fact]
+    public void I_glide_stark_weather_and_sky_changes_imperceptibly_in_linear_light_without_stalling()
+    {
+        // Arrange: midday clear sky -> dark overcast thunderstorm (large visual delta)
+        var instant = new DateTimeOffset(2026, 6, 21, 19, 0, 0, TimeSpan.Zero);
+        var location = new GeoLocation(47.6, -122.3);
+        var clearSky = DynamicWallpaper.ComputeSkyGradient(
+            45.0,
+            180.0,
+            instant,
+            location,
+            SkyConditions.Clear
+        );
+        var overcastStorm = DynamicWallpaper.ComputeSkyGradient(
+            45.0,
+            180.0,
+            instant,
+            location,
+            new SkyConditions(
+                LowClouds: 1.0,
+                MidClouds: 0.9,
+                Storm: 0.9,
+                Rain: 0.8,
+                CloudThickness: 0.9
+            )
+        );
+
+        var starkDiff = SkyGradient.GetMaxChannelDifference(clearSky, overcastStorm);
+        var duration = SkySceneState.ComputeTransitionDuration(clearSky, overcastStorm);
+
+        starkDiff.Should().BeGreaterThan(40);
+        duration.Should().BeGreaterThanOrEqualTo(20.0);
+        duration.Should().BeLessThanOrEqualTo(60.0);
+
+        var scene = new SkySceneState();
+        scene.Snap(clearSky);
+
+        // Act: simulate waking after a 600s idle gap, then ticking every 0.5s
+        var maxSingleStepDelta = 0;
+        var steps = 0;
+        while (!scene.IsSettled(overcastStorm) && steps < 300)
+        {
+            var prev = scene.CurrentGradient;
+            var dt = steps == 0 ? 600.0 : 0.5;
+            scene.Step(dt, overcastStorm);
+            maxSingleStepDelta = Math.Max(
+                maxSingleStepDelta,
+                SkyGradient.GetMaxChannelDifference(prev, scene.CurrentGradient)
+            );
+            steps++;
+        }
+
+        // Assert: every 0.5s frame moves gently without stalling or jumping abruptly
+        maxSingleStepDelta.Should().BeLessThanOrEqualTo(3);
+        scene.IsSettled(overcastStorm).Should().BeTrue();
+        steps.Should().BeGreaterThan((int)(duration * 1.5));
+    }
+
+    [Fact]
+    public void I_reanchor_smoothly_when_target_changes_mid_transition()
+    {
+        // Arrange
+        var instant = new DateTimeOffset(2026, 6, 21, 19, 0, 0, TimeSpan.Zero);
+        var location = new GeoLocation(47.6, -122.3);
+        var clearSky = DynamicWallpaper.ComputeSkyGradient(
+            45.0,
+            180.0,
+            instant,
+            location,
+            SkyConditions.Clear
+        );
+        var cloudySky = DynamicWallpaper.ComputeSkyGradient(
+            45.0,
+            180.0,
+            instant,
+            location,
+            new SkyConditions(LowClouds: 0.85, MidClouds: 0.7, CloudThickness: 0.7)
+        );
+        var sunsetSky = DynamicWallpaper.ComputeSkyGradient(
+            1.0,
+            285.0,
+            instant,
+            location,
+            SkyConditions.Clear
+        );
+
+        var scene = new SkySceneState();
+        scene.Snap(clearSky);
+
+        // Advance partway toward cloudySky
+        for (var i = 0; i < 15; i++)
+            scene.Step(0.5, cloudySky);
+
+        var midGradient = scene.CurrentGradient;
+
+        // Act: switch target mid-transition to sunsetSky and verify smooth continuation
+        scene.Step(0.5, sunsetSky);
+        var jumpAtRetarget = SkyGradient.GetMaxChannelDifference(
+            midGradient,
+            scene.CurrentGradient
+        );
+
+        var steps = 1;
+        while (!scene.IsSettled(sunsetSky) && steps < 300)
+        {
+            scene.Step(0.5, sunsetSky);
+            steps++;
+        }
+
+        // Assert
+        jumpAtRetarget.Should().BeLessThanOrEqualTo(3);
+        scene.IsSettled(sunsetSky).Should().BeTrue();
+    }
+
+    [Fact]
+    public void I_keep_bright_day_to_deep_night_transitions_perceptually_even_near_black()
+    {
+        // Arrange: midday clear sky vs deep astronomical midnight
+        var dayInstant = new DateTimeOffset(2026, 6, 21, 19, 0, 0, TimeSpan.Zero);
+        var nightInstant = new DateTimeOffset(2026, 6, 22, 6, 30, 0, TimeSpan.Zero);
+        var location = new GeoLocation(47.6, -122.3);
+        var daySky = DynamicWallpaper.ComputeSkyGradient(
+            45.0,
+            180.0,
+            dayInstant,
+            location,
+            SkyConditions.Clear
+        );
+        var nightSky = DynamicWallpaper.ComputeSkyGradient(
+            -18.0,
+            0.0,
+            nightInstant,
+            location,
+            SkyConditions.Clear
+        );
+
+        static int MeasureMaxStepDelta(SkyGradient from, SkyGradient to)
+        {
+            var scene = new SkySceneState();
+            scene.Snap(from);
+            var maxDelta = 0;
+            var steps = 0;
+            while (!scene.IsSettled(to) && steps < 300)
+            {
+                var prev = scene.CurrentGradient;
+                scene.Step(0.5, to);
+                maxDelta = Math.Max(
+                    maxDelta,
+                    SkyGradient.GetMaxChannelDifference(prev, scene.CurrentGradient)
+                );
+                steps++;
+            }
+
+            scene.IsSettled(to).Should().BeTrue();
+            return maxDelta;
+        }
+
+        // Act & Assert: neither fading into night nor brightening into day should pop near black
+        MeasureMaxStepDelta(daySky, nightSky).Should().BeLessThanOrEqualTo(4);
+        MeasureMaxStepDelta(nightSky, daySky).Should().BeLessThanOrEqualTo(4);
+    }
+
+    [Fact]
+    public void I_compute_manual_sun_azimuth_smoothly_across_day_night_and_inverted_schedules()
+    {
+        // Normal daytime schedule: 07:00 -> 19:00
+        var normal = new SolarTimes(new TimeOnly(7, 0), new TimeOnly(19, 0));
+        static DateTimeOffset At(int hour, int minute = 0) =>
+            new(2026, 6, 21, hour, minute, 0, TimeSpan.Zero);
+
+        DynamicWallpaper.GetSunAzimuth(normal, At(7, 0)).Should().BeApproximately(90.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(normal, At(13, 0)).Should().BeApproximately(180.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(normal, At(19, 0)).Should().BeApproximately(270.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(normal, At(21, 0)).Should().BeApproximately(270.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(normal, At(5, 0)).Should().BeApproximately(90.0, 0.01);
+
+        // Inverted night-shift schedule: 20:00 -> 08:00
+        var inverted = new SolarTimes(new TimeOnly(20, 0), new TimeOnly(8, 0));
+        DynamicWallpaper.GetSunAzimuth(inverted, At(20, 0)).Should().BeApproximately(90.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(inverted, At(2, 0)).Should().BeApproximately(180.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(inverted, At(8, 0)).Should().BeApproximately(270.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(inverted, At(10, 0)).Should().BeApproximately(270.0, 0.01);
+        DynamicWallpaper.GetSunAzimuth(inverted, At(18, 0)).Should().BeApproximately(90.0, 0.01);
+
+        // Degenerate schedule: sunrise == sunset
+        var degenerate = new SolarTimes(new TimeOnly(7, 0), new TimeOnly(7, 0));
+        DynamicWallpaper.GetSunAzimuth(degenerate, At(12, 0)).Should().Be(180.0);
+    }
+
     public void Dispose()
     {
         try

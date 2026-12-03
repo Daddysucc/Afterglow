@@ -156,6 +156,7 @@ public static unsafe partial class LockScreenImage
             statics = 0,
             randomAccessStream = 0,
             stream = 0;
+        string? tempFilePath = null;
 
         try
         {
@@ -182,7 +183,7 @@ public static unsafe partial class LockScreenImage
                 (*(void***)stream)[ReadSlot];
 
             // (written next to it first, so that a picture is never left half-saved)
-            var tempFilePath = filePath + ".tmp";
+            tempFilePath = filePath + ".tmp";
             var length = 0L;
             using (var file = System.IO.File.Create(tempFilePath))
             {
@@ -212,6 +213,19 @@ public static unsafe partial class LockScreenImage
         }
         catch (Exception ex)
         {
+            if (tempFilePath is not null)
+            {
+                try
+                {
+                    if (System.IO.File.Exists(tempFilePath))
+                        System.IO.File.Delete(tempFilePath);
+                }
+                catch
+                {
+                    // Ignore cleanup errors
+                }
+            }
+
             Debug.WriteLine($"Lock screen: {ex}");
             return false;
         }

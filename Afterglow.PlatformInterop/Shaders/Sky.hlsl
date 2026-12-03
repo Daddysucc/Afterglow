@@ -41,7 +41,7 @@ float3 LinearToSrgb(float3 c)
 
 float3 MonotoneSlope(float3 d0, float3 d1)
 {
-    float3 signMatch = step(0.0, d0 * d1);
+    float3 signMatch = (d0 * d1 > 0.0) ? float3(1.0, 1.0, 1.0) : float3(0.0, 0.0, 0.0);
     float3 avg = 0.5 * (d0 + d1);
     float3 sum = d0 + d1;
     float3 valid = step(1e-5, abs(sum));

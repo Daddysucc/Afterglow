@@ -412,7 +412,8 @@ public sealed class D3D11SkyRenderer : IDisposable
                 }
             }
 
-            var presentResult = _swapChain.Present(1, PresentFlags.None);
+            // DWM already composites FlipDiscard tear-free on VBlank; sync interval 0 avoids blocking on a VRR monitor's variable VBlank.
+            var presentResult = _swapChain.Present(0, PresentFlags.None);
             if (
                 presentResult == Vortice.DXGI.ResultCode.DeviceRemoved
                 || presentResult == Vortice.DXGI.ResultCode.DeviceReset

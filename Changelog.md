@@ -2,6 +2,12 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.6
+
+- Made live sky and weather transitions visually imperceptible by gliding color shifts proportionally in perceptually uniform OKLab color space at a calm 2 Hz cadence.
+- Switched wallpaper swap-chain submission to non-blocking DWM presents (`Present(0)`) to avoid VRR/G-Sync VBlank stalls on multi-monitor setups.
+- Hardened wallpaper reliability across edge cases: smooth manual-schedule pre-dawn/night-shift azimuth, exact flat-stop shader monotonicity, lock-screen/accent sync thread safety and failure backoff, true 0-wakeup display-off/lock idling, immediate weather-ready startup/refresh updates, and safe abrupt-exit cleanup.
+
 ## 3.12.5
 
 - Kept dynamic wallpaper updates running on visible monitors when another display has a fullscreen app, pausing only when every connected monitor is fully covered.

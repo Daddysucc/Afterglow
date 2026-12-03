@@ -163,6 +163,7 @@ public partial class App : Application, IDisposable
                 )
         );
         weatherService.ShowRequested += (_, _) => wallpaperService.ShowNow();
+        weatherService.Updated += (_, _) => wallpaperService.NotifyTargetChanged();
 
         // The dashboard says what the wallpaper shows (and when it's waiting for the weather)
         dashboard.WallpaperStatusSource = () =>
@@ -481,6 +482,9 @@ public partial class App : Application, IDisposable
 
         // Otherwise the tray icon lingers until the mouse moves over it
         TryRun(() => _notifyIcon?.Dispose());
+
+        // Immediately release the desktop host window on abrupt exit so the user's wallpaper returns
+        TryRun(() => _services.GetService<WallpaperService>()?.Dispose());
     }
 
     public void Dispose()

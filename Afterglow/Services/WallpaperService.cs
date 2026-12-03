@@ -61,7 +61,11 @@ public class WallpaperService : IDisposable
     private const string AppliedLockScreenFileName = "Applied lock screen.txt";
     private const string LockScreenImageFileName = "LockScreen.png";
 
-    private sealed record RenderSnapshot(WallpaperTarget Target, long Sequence);
+    private sealed record RenderSnapshot(
+        WallpaperTarget Target,
+        long Sequence,
+        bool ForceJump = false
+    );
 
     private sealed record RenderedGradientCache(RenderSnapshot Snapshot, SkyGradient Gradient);
 
@@ -83,14 +87,16 @@ public class WallpaperService : IDisposable
     private volatile RenderSnapshot? _snapshot;
     private volatile RenderedGradientCache? _renderedGradientCache;
     private long _snapshotSeq;
-    private volatile bool _forceJumpRequested = true;
+    private long _lastProcessedSnapshotSeq;
+    private int _jumpOnNextSnapshot;
     private volatile bool _surfaceReattachRequested;
     private volatile bool _spanMonitors;
     private volatile bool _isDisplayOff;
     private volatile bool _isSessionLocked;
 
     private bool _isStarted;
-    private volatile bool _isDisposed;
+    private int _isDisposed;
+    private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
     private WallpaperColor? _appliedAccentColor;
     private WallpaperTarget? _lastSteppedTarget;
     private DateTimeOffset _lastStepChangedAt = DateTimeOffset.MinValue;
@@ -107,6 +113,7 @@ public class WallpaperService : IDisposable
     private bool _legacyWallpapersCleaned;
 
     private SkyKind? _reachedKind;
+    private volatile bool _isSkyTransitioning;
 
     public WallpaperStatus? Status { get; private set; }
 
@@ -143,7 +150,6 @@ public class WallpaperService : IDisposable
     {
         _isStarted = true;
 
-        _isSessionLocked = InputDesktop.IsLocked();
         _sessionSubscription = PowerKit.Disposable.Merge(
             PowerSettingNotification.TryRegister(
                 PowerSettingNotification.Ids.ConsoleDisplayStateChanged,
@@ -156,7 +162,7 @@ public class WallpaperService : IDisposable
                     _isDisplayOff = isOff;
                     if (!isOff)
                     {
-                        _forceJumpRequested = true;
+                        Interlocked.Exchange(ref _jumpOnNextSnapshot, 1);
                         _surfaceReattachRequested = true;
                         SignalRenderWorker();
                     }
@@ -168,7 +174,7 @@ public class WallpaperService : IDisposable
                 _isSessionLocked = isLocked;
                 if (!isLocked)
                 {
-                    _forceJumpRequested = true;
+                    Interlocked.Exchange(ref _jumpOnNextSnapshot, 1);
                     SignalRenderWorker();
                 }
                 Dispatcher.UIThread.Post(OnSessionPowerStateChanged);
@@ -177,7 +183,7 @@ public class WallpaperService : IDisposable
             {
                 if (!isSuspending)
                 {
-                    _forceJumpRequested = true;
+                    Interlocked.Exchange(ref _jumpOnNextSnapshot, 1);
                     _surfaceReattachRequested = true;
                     SignalRenderWorker();
                     Dispatcher.UIThread.Post(
@@ -222,7 +228,7 @@ public class WallpaperService : IDisposable
             if (!_legacyWallpapersCleaned)
             {
                 _legacyWallpapersCleaned = true;
-                _ = RunLockedAsync(() => RestoreWallpapers(_dirPath));
+                _ = RunLockedAsync(() => RestoreWallpapers(_dirPath, includeLockScreen: false));
             }
 
             StartRenderWorker();
@@ -260,7 +266,10 @@ public class WallpaperService : IDisposable
                 _ = RunLockedAsync(() => RestoreLockScreen(_dirPath));
             }
 
-            _isLockScreenRequested = IsLockScreenMatched && !_wasLockScreenMatched;
+            if (IsLockScreenMatched && !_wasLockScreenMatched)
+                _isLockScreenRequested = true;
+            else if (!IsLockScreenMatched)
+                _isLockScreenRequested = false;
             _wasLockScreenMatched = IsLockScreenMatched;
 
             SampleTargetAndSync();
@@ -275,8 +284,11 @@ public class WallpaperService : IDisposable
 
             _snapshot = null;
             _renderedGradientCache = null;
+            Volatile.Write(ref _lastProcessedSnapshotSeq, 0);
+            Interlocked.Exchange(ref _jumpOnNextSnapshot, 0);
             _lastSteppedTarget = null;
             _reachedKind = null;
+            _isSkyTransitioning = false;
             Status = null;
             _appliedAccentColor = null;
             _isAccentRequested = false;
@@ -297,8 +309,7 @@ public class WallpaperService : IDisposable
 
     public void ShowNow()
     {
-        _forceJumpRequested = true;
-        SignalRenderWorker();
+        Interlocked.Exchange(ref _jumpOnNextSnapshot, 1);
         NotifyTargetChanged();
     }
 
@@ -355,6 +366,8 @@ public class WallpaperService : IDisposable
             _renderThread = null;
             _renderCts = null;
             _wakeSignal = null;
+            _isSkyTransitioning = false;
+            Volatile.Write(ref _lastProcessedSnapshotSeq, 0);
 
             cts?.Cancel();
             signal?.Set();
@@ -446,10 +459,10 @@ public class WallpaperService : IDisposable
         if (!IsEnabled || _getTarget?.Invoke() is not { } target)
             return;
 
-        if (_wasImmediate && !target.IsImmediate)
+        var exitedImmediate = _wasImmediate && !target.IsImmediate;
+        if (exitedImmediate)
         {
             _isAccentRequested = true;
-            _forceJumpRequested = true;
             _lastSteppedTarget = null;
             _accentDebounceTimer?.Stop();
         }
@@ -464,11 +477,19 @@ public class WallpaperService : IDisposable
         }
         _wasImmediate = target.IsImmediate;
 
+        var jumpNow = exitedImmediate || Interlocked.Exchange(ref _jumpOnNextSnapshot, 0) != 0;
+
+        var processedSeq = Volatile.Read(ref _lastProcessedSnapshotSeq);
         var prevSnap = _snapshot;
-        if (prevSnap is null || prevSnap.Target != target)
+        var prevPendingJump = prevSnap is { ForceJump: true } && processedSeq < prevSnap.Sequence;
+        if (prevSnap is null || prevSnap.Target != target || jumpNow)
         {
             var seq = Interlocked.Increment(ref _snapshotSeq);
-            _snapshot = new RenderSnapshot(target, seq);
+            _snapshot = new RenderSnapshot(
+                target,
+                seq,
+                ForceJump: jumpNow || prevSnap is null || prevPendingJump
+            );
             SignalRenderWorker();
         }
 
@@ -485,9 +506,30 @@ public class WallpaperService : IDisposable
         UpdateTargetTimerActivity();
 
         var targetKind = target.Weather.Kind;
-        _reachedKind ??= targetKind;
-        Status = new WallpaperStatus(targetKind, _reachedKind != targetKind ? _reachedKind : null);
-        _reachedKind = targetKind;
+        if (target.IsImmediate || jumpNow)
+        {
+            _reachedKind = targetKind;
+            Status = new WallpaperStatus(targetKind);
+        }
+        else
+        {
+            _reachedKind ??= targetKind;
+            if (
+                _reachedKind != targetKind
+                && !_isSkyTransitioning
+                && prevSnap is not null
+                && processedSeq >= prevSnap.Sequence
+                && prevSnap.Target.Weather.Kind == targetKind
+            )
+            {
+                _reachedKind = targetKind;
+            }
+
+            Status = new WallpaperStatus(
+                targetKind,
+                _reachedKind != targetKind ? _reachedKind : null
+            );
+        }
 
         SyncAccentAndLockScreen(target);
     }
@@ -583,7 +625,7 @@ public class WallpaperService : IDisposable
 
     private async Task ApplyStaticSyncAsync(WallpaperColor? accent, SkyGradient? lockScreenGradient)
     {
-        if (_isDisposed)
+        if (IsDisposed)
             return;
 
         _isSyncBusy = true;
@@ -592,17 +634,17 @@ public class WallpaperService : IDisposable
             await _syncLock.WaitAsync();
             try
             {
-                if (_isDisposed)
+                if (IsDisposed)
                     return;
 
-                await Task.Run(() =>
+                var (accentDone, lockScreenDone, lockScreenPath) = await Task.Run(() =>
                 {
+                    var didAccent = false;
+                    var didLockScreen = false;
+                    string? writtenLockPath = null;
+
                     if (accent is { } accentColor && IsAccentColorMatched)
-                    {
-                        if (SetAccentColor(accentColor))
-                            _appliedAccentColor = accentColor;
-                        _isAccentRequested = false;
-                    }
+                        didAccent = SetAccentColor(accentColor);
 
                     if (lockScreenGradient is { } grad && IsLockScreenMatched)
                     {
@@ -626,13 +668,37 @@ public class WallpaperService : IDisposable
                         var path = Path.Combine(_dirPath, LockScreenImageFileName);
 
                         RenderGradientToPng(grad, w, h, path);
-                        SetLockScreen(path);
-                        _appliedLockScreenImage = path;
-                        _appliedLockScreenGradient = grad;
+                        if (SetLockScreen(path))
+                        {
+                            didLockScreen = true;
+                            writtenLockPath = path;
+                        }
+                    }
+
+                    return (didAccent, didLockScreen, writtenLockPath);
+                });
+
+                if (!IsDisposed && IsEnabled)
+                {
+                    if (accent is { } appliedAccent && IsAccentColorMatched)
+                    {
+                        if (accentDone)
+                            _appliedAccentColor = appliedAccent;
+                        _isAccentRequested = false;
+                    }
+
+                    if (lockScreenGradient is { } appliedGrad && IsLockScreenMatched)
+                    {
+                        if (lockScreenDone)
+                        {
+                            _appliedLockScreenImage = lockScreenPath;
+                            _appliedLockScreenGradient = appliedGrad;
+                        }
+
                         _isLockScreenRequested = false;
                         _lockScreenSetAt = DateTimeOffset.Now;
                     }
-                });
+                }
             }
             finally
             {
@@ -646,6 +712,8 @@ public class WallpaperService : IDisposable
         finally
         {
             _isSyncBusy = false;
+            if (!IsDisposed && IsEnabled && (_isAccentRequested || _isLockScreenRequested))
+                SampleTargetAndSync();
         }
     }
 
@@ -946,16 +1014,18 @@ public class WallpaperService : IDisposable
                 lastComputedGradient = ComputeGradientForSnapshot(snap);
                 lastComputedSnap = snap;
                 _renderedGradientCache = new RenderedGradientCache(snap, lastComputedGradient);
+
+                if (snap.ForceJump)
+                    sceneState.Snap(lastComputedGradient);
             }
 
-            if (_forceJumpRequested || immediate)
+            if (immediate)
             {
                 sceneState.Snap(lastComputedGradient);
-                _forceJumpRequested = false;
             }
             else if (!sceneState.IsSettled(lastComputedGradient))
             {
-                sceneState.Step(dt, lastComputedGradient, rate: 3.0);
+                sceneState.Step(dt, lastComputedGradient);
             }
 
             var spanMonitors = _spanMonitors;
@@ -1008,10 +1078,15 @@ public class WallpaperService : IDisposable
             }
 
             var isAnimating = !sceneState.IsSettled(lastComputedGradient);
+            _isSkyTransitioning = isAnimating;
+            Volatile.Write(ref _lastProcessedSnapshotSeq, snap.Sequence);
             var isPendingPresent = surfaceInvalidated || lastPresentedSpanMonitors != spanMonitors;
+            var isDisplayOrSessionPaused = !immediate && (_isDisplayOff || _isSessionLocked);
             var waitTimeoutMs =
-                hasDeferredRender ? 1500
-                : (snap.Target.IsPreviewPlaying || isAnimating || isPendingPresent) ? 33
+                isDisplayOrSessionPaused ? Timeout.Infinite
+                : hasDeferredRender ? 1500
+                : (snap.Target.IsPreviewPlaying || isPendingPresent) ? 33
+                : isAnimating ? 500
                 : Timeout.Infinite;
 
             if (nextSettleAt is { } nextCheck)
@@ -1245,9 +1320,17 @@ public class WallpaperService : IDisposable
             ?? throw new InvalidOperationException("Failed to encode the lock screen wallpaper.");
 
         var tempPath = $"{filePath}.{Guid.NewGuid():N}.tmp";
-        using (var stream = File.Create(tempPath))
-            data.SaveTo(stream);
-        File.Move(tempPath, filePath, true);
+        try
+        {
+            using (var stream = File.Create(tempPath))
+                data.SaveTo(stream);
+            File.Move(tempPath, filePath, true);
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            throw;
+        }
     }
 
     private static float MonotoneSlope(float d0, float d1)
@@ -1343,18 +1426,21 @@ public class WallpaperService : IDisposable
         }
     }
 
-    private void SetLockScreen(string imagePath)
+    private bool SetLockScreen(string imagePath)
     {
         if (!IsLockScreenMatched || !File.Exists(imagePath))
-            return;
+            return false;
 
         var appliedPath = Path.Combine(_dirPath, AppliedLockScreenFileName);
         var originalPath = Path.Combine(_dirPath, OriginalLockScreenFileName);
         if (!File.Exists(appliedPath) && !File.Exists(originalPath))
             LockScreenImage.TrySave(originalPath);
 
-        if (LockScreenImage.TrySet(imagePath))
-            File.WriteAllText(appliedPath, imagePath);
+        if (!LockScreenImage.TrySet(imagePath))
+            return false;
+
+        File.WriteAllText(appliedPath, imagePath);
+        return true;
     }
 
     private static void RestoreLockScreen(string dirPath)
@@ -1386,7 +1472,7 @@ public class WallpaperService : IDisposable
         }
     }
 
-    private static void RestoreWallpapers(string dirPath)
+    private static void RestoreWallpapers(string dirPath, bool includeLockScreen = true)
     {
         if (!Directory.Exists(dirPath))
             return;
@@ -1445,6 +1531,16 @@ public class WallpaperService : IDisposable
 
         foreach (var imagePath in Directory.EnumerateFiles(dirPath))
         {
+            if (
+                !includeLockScreen
+                && string.Equals(
+                    Path.GetFileName(imagePath),
+                    LockScreenImageFileName,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+                continue;
+
             if (
                 imagePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
                 || imagePath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
@@ -1551,13 +1647,16 @@ public class WallpaperService : IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed)
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
             return;
 
-        _isDisposed = true;
         StopRenderWorker();
-        _targetTimer?.Stop();
-        _accentDebounceTimer?.Stop();
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            _targetTimer?.Stop();
+            _accentDebounceTimer?.Stop();
+        }
+
         _settingsSubscription.Dispose();
         _sessionSubscription?.Dispose();
     }

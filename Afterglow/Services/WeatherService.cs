@@ -71,6 +71,7 @@ public class WeatherService : IDisposable
     private bool _isNetworkListened;
 
     public event EventHandler? ShowRequested;
+    public event EventHandler? Updated;
 
     public WeatherService(SettingsService settingsService)
     {
@@ -300,10 +301,13 @@ public class WeatherService : IDisposable
 
         if (!NetworkInterface.GetIsNetworkAvailable())
         {
+            var wasWaiting = IsWaiting;
             if (_forecast?.GetAt(DateTimeOffset.Now) is not null)
             {
                 _waitUntil = null;
                 _isShowRequested = false;
+                if (wasWaiting)
+                    Updated?.Invoke(this, EventArgs.Empty);
             }
 
             Schedule(RetryInterval);
@@ -522,6 +526,8 @@ public class WeatherService : IDisposable
 
             if (isShown)
                 ShowRequested?.Invoke(this, EventArgs.Empty);
+            else if (isUpdated && Url == url)
+                Updated?.Invoke(this, EventArgs.Empty);
         }
 
         _forecastUrl ??= Url == url ? url : null;

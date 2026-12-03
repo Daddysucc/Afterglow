@@ -272,6 +272,23 @@ public static class DynamicWallpaper
         return -depth * Math.Sin(Math.PI * (sinceSunrise - dayLength) / nightLength);
     }
 
+    public static double GetSunAzimuth(SolarTimes solarTimes, DateTimeOffset instant)
+    {
+        var dayLength = Wrap(
+            (solarTimes.Sunset.ToTimeSpan() - solarTimes.Sunrise.ToTimeSpan()).TotalHours
+        );
+
+        if (dayLength < 0.1)
+            return 180.0;
+
+        var sinceSunrise = Wrap((instant.TimeOfDay - solarTimes.Sunrise.ToTimeSpan()).TotalHours);
+        if (sinceSunrise <= dayLength)
+            return 90.0 + 180.0 * Math.Clamp(sinceSunrise / dayLength, 0.0, 1.0);
+
+        var nightLength = Math.Max(0.0, 24.0 - dayLength);
+        return sinceSunrise - dayLength <= nightLength * 0.5 ? 270.0 : 90.0;
+    }
+
     private static double Wrap(double hours) => ((hours % 24) + 24) % 24;
 
     public static double GetSunElevation(GeoLocation location, DateTimeOffset instant) =>

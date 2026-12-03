@@ -477,19 +477,7 @@ public partial class DashboardViewModel : ViewModelBase
         _settingsService
             is { IsManualSunriseSunsetEnabled: false, Location: { IsValid: true } location }
             ? Astronomy.ComputeSolarPosition(location, Instant).Azimuth
-            : 90.0
-                + 180.0
-                    * Math.Clamp(
-                        (Instant.TimeOfDay.TotalHours - SolarTimes.Sunrise.ToTimeSpan().TotalHours)
-                            / Math.Max(
-                                1.0,
-                                (
-                                    SolarTimes.Sunset.ToTimeSpan() - SolarTimes.Sunrise.ToTimeSpan()
-                                ).TotalHours
-                            ),
-                        0.0,
-                        1.0
-                    );
+            : DynamicWallpaper.GetSunAzimuth(SolarTimes, Instant);
 
     // Moves on to the next time of day (starting from the next step after now), holding the
     // screen, the lights and the dynamic wallpaper there until stopped

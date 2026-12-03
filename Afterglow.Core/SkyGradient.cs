@@ -24,6 +24,56 @@ public readonly record struct SkyColor(byte Red, byte Green, byte Blue)
         return FromLinearRgb(ar + (br - ar) * k, ag + (bg - ag) * k, ab + (bb - ab) * k);
     }
 
+    public static SkyColor LerpPerceptual(SkyColor a, SkyColor b, double t)
+    {
+        if (t <= 0.0)
+            return a;
+        if (t >= 1.0)
+            return b;
+        if (a == b)
+            return a;
+
+        var k = Math.Clamp(t, 0.0, 1.0);
+        var (aL, aA, aB) = ToOklab(a);
+        var (bL, bA, bB) = ToOklab(b);
+        return FromOklab(aL + (bL - aL) * k, aA + (bA - aA) * k, aB + (bB - aB) * k);
+    }
+
+    private static (double L, double A, double B) ToOklab(SkyColor c)
+    {
+        var (r, g, b) = c.ToLinearRgb();
+        var l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+        var m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+        var s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+
+        var lRoot = Math.Cbrt(Math.Max(0.0, l));
+        var mRoot = Math.Cbrt(Math.Max(0.0, m));
+        var sRoot = Math.Cbrt(Math.Max(0.0, s));
+
+        return (
+            0.2104542553 * lRoot + 0.7936177850 * mRoot - 0.0040720468 * sRoot,
+            1.9779984951 * lRoot - 2.4285922050 * mRoot + 0.4505937099 * sRoot,
+            0.0259040371 * lRoot + 0.7827717662 * mRoot - 0.8086757660 * sRoot
+        );
+    }
+
+    private static SkyColor FromOklab(double okL, double okA, double okB)
+    {
+        var lRoot = okL + 0.3963377774 * okA + 0.2158037573 * okB;
+        var mRoot = okL - 0.1055613458 * okA - 0.0638541728 * okB;
+        var sRoot = okL - 0.0894841775 * okA - 1.2914855480 * okB;
+
+        var l = lRoot * lRoot * lRoot;
+        var m = mRoot * mRoot * mRoot;
+        var s = sRoot * sRoot * sRoot;
+
+        var r = +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+        var g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+        var b = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+
+        return FromLinearRgb(r, g, b);
+    }
+
     public static int GetMaxChannelDifference(SkyColor a, SkyColor b) =>
         Math.Max(
             Math.Abs(a.Red - b.Red),
@@ -75,6 +125,23 @@ public readonly record struct SkyGradient(
             SkyColor.LerpLinear(a.NearHorizon, b.NearHorizon, k),
             SkyColor.LerpLinear(a.Horizon, b.Horizon, k),
             SkyColor.LerpLinear(a.Glow, b.Glow, k),
+            a.GlowStrength + (b.GlowStrength - a.GlowStrength) * k,
+            a.SunHorizontalPosition + (b.SunHorizontalPosition - a.SunHorizontalPosition) * k,
+            a.GlowSpread + (b.GlowSpread - a.GlowSpread) * k
+        );
+    }
+
+    public static SkyGradient LerpPerceptual(SkyGradient a, SkyGradient b, double t)
+    {
+        var k = Math.Clamp(t, 0.0, 1.0);
+        return new SkyGradient(
+            SkyColor.LerpPerceptual(a.Zenith, b.Zenith, k),
+            SkyColor.LerpPerceptual(a.Upper, b.Upper, k),
+            SkyColor.LerpPerceptual(a.Mid, b.Mid, k),
+            SkyColor.LerpPerceptual(a.Lower, b.Lower, k),
+            SkyColor.LerpPerceptual(a.NearHorizon, b.NearHorizon, k),
+            SkyColor.LerpPerceptual(a.Horizon, b.Horizon, k),
+            SkyColor.LerpPerceptual(a.Glow, b.Glow, k),
             a.GlowStrength + (b.GlowStrength - a.GlowStrength) * k,
             a.SunHorizontalPosition + (b.SunHorizontalPosition - a.SunHorizontalPosition) * k,
             a.GlowSpread + (b.GlowSpread - a.GlowSpread) * k
@@ -137,14 +204,45 @@ public static class SkyViewDirectionExtensions
 }
 
 /// <summary>
-/// Frame-rate-independent linear-light smoother for real-time sky transitions so GPU swaps run
-/// smoothly when moving and settle to 0% GPU idle when converged.
+/// Frame-rate-independent perceptually uniform (OKLab) smoother for real-time sky transitions so
+/// sudden weather or sun shifts glide imperceptibly over proportional durations (~1.5 levels/sec,
+/// up to 60 s) and settle to 0% GPU idle when converged.
 /// </summary>
 public sealed class SkySceneState
 {
+    private const double SecondsPerPerceptualStep = 0.65;
+    private const double MinTransitionDurationSeconds = 0.65;
+    private const double MaxTransitionDurationSeconds = 60.0;
+
     private bool _isInitialized;
+    private bool _hasActiveTransition;
+    private SkyGradient _fromGradient;
+    private SkyGradient _targetGradient;
+    private double _elapsedSeconds;
+    private double _durationSeconds;
 
     public SkyGradient CurrentGradient { get; private set; }
+
+    public static double ComputeTransitionDuration(SkyGradient from, SkyGradient to)
+    {
+        var maxColorDiff = SkyGradient.GetMaxChannelDifference(from, to);
+        var glowDiff = Math.Abs(from.GlowStrength - to.GlowStrength);
+        var sunDiff = Math.Abs(from.SunHorizontalPosition - to.SunHorizontalPosition);
+        var spreadDiff = Math.Abs(from.GlowSpread - to.GlowSpread);
+
+        var perceptualSteps = Math.Max(
+            maxColorDiff,
+            Math.Max(glowDiff / 0.006, Math.Max(sunDiff / 0.004, spreadDiff / 0.015))
+        );
+        if (perceptualSteps <= 0.0)
+            return 0.0;
+
+        return Math.Clamp(
+            perceptualSteps * SecondsPerPerceptualStep,
+            MinTransitionDurationSeconds,
+            MaxTransitionDurationSeconds
+        );
+    }
 
     public bool IsSettled(SkyGradient target) =>
         _isInitialized
@@ -156,31 +254,56 @@ public sealed class SkySceneState
     public void Snap(SkyGradient target)
     {
         CurrentGradient = target;
+        _fromGradient = target;
+        _targetGradient = target;
+        _elapsedSeconds = 0.0;
+        _durationSeconds = 0.0;
+        _hasActiveTransition = false;
         _isInitialized = true;
     }
 
-    public void Step(double deltaSeconds, SkyGradient target, double rate = 2.8)
+    public void Step(double deltaSeconds, SkyGradient target)
     {
-        if (!_isInitialized)
+        if (!_isInitialized || IsSettled(target))
         {
             Snap(target);
             return;
         }
 
-        var dt = Math.Clamp(deltaSeconds, 0.001, 0.25);
-        var factor = 1.0 - Math.Exp(-dt * Math.Max(0.2, rate));
-        CurrentGradient = SkyGradient.LerpLinear(CurrentGradient, target, factor);
-
-        if (
-            SkyGradient.GetMaxChannelDifference(CurrentGradient, target) <= 2
-            && Math.Abs(CurrentGradient.GlowStrength - target.GlowStrength) < 0.01
-            && Math.Abs(CurrentGradient.SunHorizontalPosition - target.SunHorizontalPosition)
-                < 0.005
-        )
+        if (!_hasActiveTransition || _targetGradient != target)
         {
-            CurrentGradient = target;
+            _fromGradient = CurrentGradient;
+            _targetGradient = target;
+            _elapsedSeconds = 0.0;
+            _durationSeconds = ComputeTransitionDuration(_fromGradient, _targetGradient);
+            _hasActiveTransition = true;
+
+            if (_durationSeconds <= 0.0)
+            {
+                Snap(target);
+                return;
+            }
+
+            // Cap the very first frame step so waking from long idle never jumps forward abruptly
+            _elapsedSeconds += Math.Clamp(deltaSeconds, 0.001, 0.5);
         }
+        else
+        {
+            _elapsedSeconds += Math.Clamp(deltaSeconds, 0.001, 1.0);
+        }
+
+        var progress = Math.Clamp(_elapsedSeconds / _durationSeconds, 0.0, 1.0);
+        if (progress >= 1.0)
+            Snap(target);
+        else
+            CurrentGradient = SkyGradient.LerpPerceptual(_fromGradient, _targetGradient, progress);
     }
 
-    public void Reset() => _isInitialized = false;
+    public void Reset()
+    {
+        _isInitialized = false;
+        _hasActiveTransition = false;
+        _elapsedSeconds = 0.0;
+        _durationSeconds = 0.0;
+    }
 }
