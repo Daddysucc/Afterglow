@@ -5,7 +5,7 @@
 <h1 align="center">Afterglow</h1>
 
 <p align="center">
-    <strong>Circadian screen warmth, perceptual multi-monitor calibration, live atmospheric sky wallpaper, and local Philips Hue — in one lightweight Windows tray app.</strong>
+    <strong>Circadian screen warmth, per-monitor calibration, live weather sky wallpaper, and local Philips Hue for Windows.</strong>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-    <em>Light by default, everything optional — dynamic wallpaper, grayscale, and Philips Hue stay off until you enable them, and existing <a href="https://github.com/Tyrrrz/LightBulb">LightBulb</a> settings migrate automatically.</em>
+    <em>Dynamic wallpaper, grayscale, and Philips Hue are all off by default until you turn them on, and existing <a href="https://github.com/Tyrrrz/LightBulb">LightBulb</a> settings migrate automatically.</em>
 </p>
 
 ---
@@ -75,20 +75,20 @@ Control Philips Hue rooms directly over your local network with certificate pinn
 </td>
 <td width="50%" valign="top">
 
-### ⚡ Tray-First & Crash-Safe
-When started hidden, Afterglow skips creating the UI window until opened — cutting idle tray memory in half. Snooze screen tint, grayscale, or lights for **15 min**, **1 hr**, **3 hrs**, or **until sunrise** in one click, with live debounced auto-save and atomic disk flushes that survive shutdowns and crashes.
+### 🎛️ Tray Controls & Grayscale
+See the active phase and local weather from the tray, toggle **scheduled or on-demand grayscale** (neutral or warmth-tinted), or pause displays, grayscale, and lights for **15 min**, **1 hr**, **3 hrs**, or **until sunrise** in one click. Full global hotkey support covers the rest.
 
 </td>
 </tr>
 </table>
 
-Also included: **scheduled & temperature-tinted grayscale**, customizable **global hotkeys**, **in-app self-updater**, and full localization in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
+Also included: **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
 
 ---
 
 ## Live Atmospheric Sky
 
-Rendered directly on your GPU with Direct3D 11, Afterglow's optional dynamic wallpaper glides seamlessly through every time of day and weather condition with zero wakeups once settled, non-blocking VRR-safe presents, and automatic pausing whenever monitors are covered, locked, or powered off.
+Rendered on the GPU with Direct3D 11, Afterglow's optional sky wallpaper updates smoothly through the day and weather, stops rendering when the sky is steady or when monitors are covered by maximized/fullscreen windows, locked, or turned off, and submits frames without blocking VRR (G-Sync / FreeSync) refresh rates.
 
 <p align="center">
     <img src=".assets/screenshot-skies.png" width="780" alt="Afterglow live sky palette across Midday, Golden hour, Sunset, Twilight, Night, weather states, smoke, full moon, eclipse, aurora, and city glow" />
@@ -162,7 +162,7 @@ Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) an
 | **Quick controls** | Quick Settings toggle | Tray toggle & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
 | **Grayscale** | Separate OS Color Filters | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
 | **Sky & room sync** | — | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
-| **Footprint & themes** | Built into Windows (no install) | Minimal single-purpose utility; Light & Dark themes | Dark-slate theme; lazy tray startup (no UI window until opened); all extras off by default |
+| **Install & themes** | Built into Windows (no install) | Minimal single-purpose utility; Light & Dark themes | Dark-slate theme; optional extras off by default; UI window isn't created until opened |
 
 ---
 
