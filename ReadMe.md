@@ -20,7 +20,7 @@
     <a href="#features">Features</a> ·
     <a href="#live-atmospheric-sky">Sky Wallpaper</a> ·
     <a href="#screenshots">Screenshots</a> ·
-    <a href="#why-afterglow">Why Afterglow?</a> ·
+    <a href="#how-it-compares">Comparison</a> ·
     <a href="#philips-hue">Philips Hue</a> ·
     <a href="#privacy">Privacy</a>
 </p>
@@ -150,21 +150,19 @@ Check the current cycle phase, weather, and color temperature at a glance, pause
 
 ---
 
-## Why Afterglow?
+## How it compares
 
-Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) and brings substantial upgrades while automatically importing your existing LightBulb settings on first run:
+Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) and automatically imports existing LightBulb settings on first launch. Here is how it compares with Windows' built-in Night Light and upstream LightBulb:
 
-| Capability | Windows Night Light | LightBulb | Afterglow |
-|---|:---:|:---:|:---:|
-| **3-stage circadian cycle** (Day / Evening / Night) | ❌ | ❌ | ✅ |
-| **Per-monitor offsets & mired perceptual matching** | ❌ | ❌ | ✅ |
-| **Per-monitor fullscreen & whitelist pause** | ❌ | ❌ | ✅ |
-| **Streaming / RDP auto-pause** (Sunshine, Moonlight, RDP) | ❌ | ❌ | ✅ |
-| **Scheduled & warmth-tinted grayscale + snooze** | ❌ | ❌ | ✅ |
-| **Live D3D11 sky wallpaper, lock screen & accent sync** | ❌ | ❌ | ✅ |
-| **Local Philips Hue control** (cert-pinned, ZCL-paced) | ❌ | ❌ | ✅ |
-| **Lazy tray startup** (zero UI window until opened) | N/A | ❌ | ✅ |
-| **Atomic live auto-save & crash-safe rollback** | N/A | ❌ | ✅ |
+| | Windows Night Light | LightBulb | Afterglow |
+|---|---|---|---|
+| **Color schedule** | Sunset to sunrise or manual hours | Day & Night (sunrise/sunset or manual) | **Day, Evening & Night** (sunrise/sunset, bedtime, or manual) |
+| **Warmth & dimming** | Color warmth slider (OS-native, works in HDR) | Color temperature & brightness | Color temperature & brightness, plus **per-monitor offsets** with perceptual mired scaling |
+| **Auto-pause** | Manual toggle only | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
+| **Quick controls** | Quick Settings toggle | Tray toggle & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
+| **Grayscale** | Separate OS Color Filters | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
+| **Sky & room sync** | — | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
+| **Footprint & themes** | Built into Windows (no install) | Minimal single-purpose utility; Light & Dark themes | Dark-slate theme; lazy tray startup (no UI window until opened); all extras off by default |
 
 ---
 
