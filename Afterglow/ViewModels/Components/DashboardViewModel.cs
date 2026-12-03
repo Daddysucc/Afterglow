@@ -1129,17 +1129,29 @@ public partial class DashboardViewModel : ViewModelBase
         _pendingSaveRegistration.Dispose();
         _pendingSaveRegistration = null;
 
-        _settingsService.Save();
+        _settingsService.FlushPendingSaves(
+            includeUserRegistry: false,
+            includeElevatedRegistry: false
+        );
     }
 
     // For when the app is crashing or being terminated: writes pending changes to the settings
     // file only (without touching the registry or notifying the UI), so it's safe from any thread
     internal void TryFlushPendingSaveToFile()
     {
-        if (Volatile.Read(ref _pendingSaveRegistration) is null)
+        if (
+            Volatile.Read(ref _pendingSaveRegistration) is null
+            && !_settingsService.HasUnsavedFileChanges
+        )
+        {
             return;
+        }
 
-        _settingsService.TrySaveToFile();
+        _settingsService.FlushPendingSaves(
+            includeUserRegistry: false,
+            includeElevatedRegistry: false,
+            resyncOnRegistryFailure: false
+        );
     }
 
     private void RegisterHotKeys()

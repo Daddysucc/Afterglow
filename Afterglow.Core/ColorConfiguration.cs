@@ -12,11 +12,16 @@ public readonly partial record struct ColorConfiguration(double Temperature, dou
         double maximumTemperature,
         double minimumBrightness,
         double maximumBrightness
-    ) =>
-        new(
-            Math.Clamp(Temperature, minimumTemperature, maximumTemperature),
-            Math.Clamp(Brightness, minimumBrightness, maximumBrightness)
+    )
+    {
+        var temperature = double.IsFinite(Temperature) ? Temperature : Default.Temperature;
+        var brightness = double.IsFinite(Brightness) ? Brightness : Default.Brightness;
+
+        return new(
+            Math.Clamp(temperature, minimumTemperature, maximumTemperature),
+            Math.Clamp(brightness, minimumBrightness, maximumBrightness)
         );
+    }
 }
 
 public partial record struct ColorConfiguration

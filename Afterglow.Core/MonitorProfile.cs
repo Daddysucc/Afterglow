@@ -40,21 +40,25 @@ public record MonitorProfile
 
     // Halfway values round away from zero (e.g. 12.5 K becomes 25 K), rather than to an even step
     public static int NormalizeTemperatureOffset(double offset) =>
-        (int)(
-            Math.Round(
-                Math.Clamp(offset, -MaxTemperatureOffset, MaxTemperatureOffset)
-                    / TemperatureOffsetStep,
-                MidpointRounding.AwayFromZero
-            ) * TemperatureOffsetStep
-        );
+        double.IsFinite(offset)
+            ? (int)(
+                Math.Round(
+                    Math.Clamp(offset, -MaxTemperatureOffset, MaxTemperatureOffset)
+                        / TemperatureOffsetStep,
+                    MidpointRounding.AwayFromZero
+                ) * TemperatureOffsetStep
+            )
+            : 0;
 
     public static double NormalizeBrightnessOffset(double offset) =>
-        Math.Round(
-            Math.Round(
-                Math.Clamp(offset, -MaxBrightnessOffset, MaxBrightnessOffset)
-                    / BrightnessOffsetStep,
-                MidpointRounding.AwayFromZero
-            ) * BrightnessOffsetStep,
-            2
-        );
+        double.IsFinite(offset)
+            ? Math.Round(
+                Math.Round(
+                    Math.Clamp(offset, -MaxBrightnessOffset, MaxBrightnessOffset)
+                        / BrightnessOffsetStep,
+                    MidpointRounding.AwayFromZero
+                ) * BrightnessOffsetStep,
+                2
+            )
+            : 0;
 }

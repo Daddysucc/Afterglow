@@ -36,6 +36,7 @@ public partial class App : Application, IDisposable
     private NotifyIcon? _notifyIcon;
     private IDisposable? _notifyIconSubscription;
     private IDisposable? _hueSubscription;
+    private IDisposable? _sessionEndingSubscription;
     private TrayMenuWindow? _trayMenu;
     private TaskCompletionSource? _mainWindowLoaded;
     private int _isDisposed;
@@ -122,8 +123,20 @@ public partial class App : Application, IDisposable
 
     public override void OnFrameworkInitializationCompleted()
     {
-        // Load settings
+        // Load settings and enable automatic debounced persistence for all live edits
         _settingsService.Load();
+        _settingsService.EnableAutoSave(syncUserRegistry: true);
+        _sessionEndingSubscription = SessionEvents.RegisterSessionEnding(isEnding =>
+        {
+            if (isEnding)
+            {
+                _settingsService.FlushPendingSaves(
+                    includeUserRegistry: true,
+                    includeElevatedRegistry: false,
+                    resyncOnRegistryFailure: false
+                );
+            }
+        });
 
         // Make Hue lights follow the cycle as the screen shows it, if that's turned on (only
         // while Afterglow is on, or the cycle preview is playing)
@@ -426,7 +439,18 @@ public partial class App : Application, IDisposable
     /// Hides the main window to the tray. Once created, it's kept (releasing it again wouldn't
     /// free anything, as the rendering stays loaded, and showing it again would take longer).
     /// </summary>
-    public static void HideMainWindow() => Current?.ApplicationLifetime?.TryGetMainWindow()?.Hide();
+    public static void HideMainWindow()
+    {
+        if (Current is App app)
+        {
+            app._settingsService.FlushPendingSaves(
+                includeUserRegistry: true,
+                includeElevatedRegistry: app._mainViewModel.IsSettingsOpen
+            );
+        }
+
+        Current?.ApplicationLifetime?.TryGetMainWindow()?.Hide();
+    }
 
     public static void ToggleMainWindow()
     {
@@ -482,12 +506,25 @@ public partial class App : Application, IDisposable
     // Last-chance cleanup for when the app is crashing or being terminated, in which case the
     // regular shutdown may be skipped. May run on any thread, so it only does what's safe there.
     // (Gamma and grayscale are restored by their own services in these cases.)
-    private void OnProcessEnding()
+    private void OnProcessEnding(Exception? crashException = null)
     {
         if (Volatile.Read(ref _isDisposed) != 0)
             return;
 
-        TryRun(_mainViewModel.Dashboard.TryFlushPendingSaveToFile);
+        if (crashException is not null)
+        {
+            TryRun(() => _settingsService.FlushPendingToFileOnCrash(crashException));
+        }
+        else
+        {
+            TryRun(() =>
+                _settingsService.FlushPendingSaves(
+                    includeUserRegistry: true,
+                    includeElevatedRegistry: false,
+                    resyncOnRegistryFailure: false
+                )
+            );
+        }
 
         // Otherwise the tray icon lingers until the mouse moves over it
         TryRun(() => _notifyIcon?.Dispose());
@@ -511,6 +548,14 @@ public partial class App : Application, IDisposable
         TryRun(() => _trayMenu?.Close());
         TryRun(() => _notifyIconSubscription?.Dispose());
         TryRun(() => _hueSubscription?.Dispose());
+        TryRun(() => _sessionEndingSubscription?.Dispose());
+        TryRun(() =>
+            _settingsService.FlushPendingSaves(
+                includeUserRegistry: true,
+                includeElevatedRegistry: false,
+                resyncOnRegistryFailure: false
+            )
+        );
         TryRun(() => _notifyIcon?.Dispose());
         TryRun(_services.Dispose);
     }
@@ -518,13 +563,13 @@ public partial class App : Application, IDisposable
     private void OnProcessExit(object? sender, EventArgs args) => OnProcessEnding();
 
     private void OnUnhandledException(object? sender, UnhandledExceptionEventArgs args) =>
-        OnProcessEnding();
+        OnProcessEnding(args.ExceptionObject as Exception);
 
-    // On the UI thread, so pending changes can be saved the regular way before the app goes down
+    // On the UI thread, so pending changes can be saved and unsafe settings reverted before exit
     private void OnDispatcherUnhandledException(
         object? sender,
         DispatcherUnhandledExceptionEventArgs args
-    ) => TryRun(_mainViewModel.Dashboard.FlushPendingSave);
+    ) => TryRun(() => _settingsService.FlushPendingToFileOnCrash(args.Exception));
 }
 
 public partial class App

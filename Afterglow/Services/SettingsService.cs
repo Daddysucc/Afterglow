@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using Afterglow.Core;
@@ -19,7 +20,7 @@ using Microsoft.Win32;
 namespace Afterglow.Services;
 
 [ObservableObject]
-public partial class SettingsService : SettingsBase
+public partial class SettingsService : SettingsBase, IDisposable
 {
     private readonly string _filePath;
 
@@ -28,7 +29,11 @@ public partial class SettingsService : SettingsBase
 
     // Allows loading settings from a specific file (e.g. in tests)
     internal SettingsService(string filePath)
-        : base(filePath, SettingsSerializerContext.Default) => _filePath = filePath;
+        : base(filePath, SettingsSerializerContext.Default)
+    {
+        _filePath = filePath;
+        PropertyChanged += (_, args) => TrackPropertyChanged(args.PropertyName);
+    }
 
     private readonly RegistrySwitch<int> _extendedGammaRangeSwitch = new(
         RegistryHive.LocalMachine,
@@ -414,12 +419,24 @@ public partial class SettingsService : SettingsBase
 
     public override void Save()
     {
+        CancelPendingAutoSave();
+
         // Disallow auto-start in debug mode to make things simpler
 #if DEBUG
-        IsAutoStartEnabled = false;
+        Interlocked.Increment(ref _dirtyTrackingSuppressionDepth);
+        try
+        {
+            IsAutoStartEnabled = false;
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _dirtyTrackingSuppressionDepth);
+        }
 #endif
 
         TrySaveToFile();
+        _hasUnsavedExtendedGammaChange = false;
+        _hasUnsavedAutoStartChange = false;
 
         // Update values in the registry. Each one separately, so that failing to update one (e.g.
         // when privilege elevation for the gamma range is declined) doesn't skip the other.
@@ -430,10 +447,30 @@ public partial class SettingsService : SettingsBase
         if (
             !TryUpdateRegistry(() => _extendedGammaRangeSwitch.IsSet = IsExtendedGammaRangeUnlocked)
         )
-            IsExtendedGammaRangeUnlocked = _extendedGammaRangeSwitch.IsSet;
+        {
+            Interlocked.Increment(ref _dirtyTrackingSuppressionDepth);
+            try
+            {
+                IsExtendedGammaRangeUnlocked = _extendedGammaRangeSwitch.IsSet;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _dirtyTrackingSuppressionDepth);
+            }
+        }
 
         if (!TryUpdateRegistry(() => _autoStartSwitch.IsSet = IsAutoStartEnabled))
-            IsAutoStartEnabled = _autoStartSwitch.IsSet;
+        {
+            Interlocked.Increment(ref _dirtyTrackingSuppressionDepth);
+            try
+            {
+                IsAutoStartEnabled = _autoStartSwitch.IsSet;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _dirtyTrackingSuppressionDepth);
+            }
+        }
 
         // Trigger UI updates
         OnPropertyChanged(string.Empty);
@@ -463,14 +500,382 @@ public partial class SettingsService : SettingsBase
     // Set when the settings file exists but couldn't be read, so that it doesn't get overwritten
     private bool _isFileUnreadable;
     private readonly Lock _fileSaveLock = new();
+    private readonly Lock _autoSaveLock = new();
+    private System.Threading.Timer? _autoSaveTimer;
+    private bool _isAutoSaveEnabled;
+    private bool _syncAutoStartOnAutoSave;
+    private bool _isDisposed;
+    private int _dirtyTrackingSuppressionDepth;
+    private long _fileChangeVersion;
+    private long _lastSavedFileVersion;
+    private volatile bool _hasUnsavedAutoStartChange;
+    private volatile bool _hasUnsavedExtendedGammaChange;
+    private string? _lastChangedPropertyName;
+    private DateTimeOffset _lastChangedAt;
+
+    internal TimeSpan AutoSaveDelay { get; set; } = TimeSpan.FromMilliseconds(400);
+
+    internal bool HasUnsavedFileChanges =>
+        Volatile.Read(ref _fileChangeVersion) != Volatile.Read(ref _lastSavedFileVersion);
 
     internal static int FileAccessAttempts => 5;
 
     internal static TimeSpan FileAccessRetryDelay { get; } = TimeSpan.FromMilliseconds(100);
 
-    // Writes the settings file only, without touching the registry. Returns false if it couldn't be
-    // written (e.g. it's read-only or locked), which must not crash the app, as saving happens
-    // from the dashboard and the settings page at any time.
+    private void TrackPropertyChanged(string? propertyName)
+    {
+        if (
+            Volatile.Read(ref _dirtyTrackingSuppressionDepth) > 0
+            || string.IsNullOrEmpty(propertyName)
+            || string.Equals(propertyName, nameof(MonitorOffsetScaling), StringComparison.Ordinal)
+        )
+        {
+            return;
+        }
+
+        if (string.Equals(propertyName, nameof(IsAutoStartEnabled), StringComparison.Ordinal))
+        {
+            _hasUnsavedAutoStartChange = true;
+            ScheduleAutoSave();
+            return;
+        }
+
+        if (
+            string.Equals(
+                propertyName,
+                nameof(IsExtendedGammaRangeUnlocked),
+                StringComparison.Ordinal
+            )
+        )
+        {
+            // Requires UAC elevation, so only flush explicitly (e.g. Back or window hide)
+            _hasUnsavedExtendedGammaChange = true;
+            return;
+        }
+
+        Interlocked.Increment(ref _fileChangeVersion);
+        _lastChangedPropertyName = propertyName;
+        _lastChangedAt = DateTimeOffset.UtcNow;
+        ScheduleAutoSave();
+    }
+
+    internal void EnableAutoSave(bool syncUserRegistry = false)
+    {
+        using (_autoSaveLock.EnterScope())
+        {
+            if (_isDisposed)
+                return;
+
+            _isAutoSaveEnabled = true;
+            _syncAutoStartOnAutoSave = syncUserRegistry;
+        }
+    }
+
+    private void ScheduleAutoSave()
+    {
+        using (_autoSaveLock.EnterScope())
+        {
+            if (!_isAutoSaveEnabled || _isDisposed)
+                return;
+
+            var delay = AutoSaveDelay < TimeSpan.Zero ? TimeSpan.Zero : AutoSaveDelay;
+            if (_autoSaveTimer is null)
+                _autoSaveTimer = new System.Threading.Timer(
+                    OnAutoSaveTimerFired,
+                    null,
+                    delay,
+                    Timeout.InfiniteTimeSpan
+                );
+            else
+                _autoSaveTimer.Change(delay, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void CancelPendingAutoSave()
+    {
+        using (_autoSaveLock.EnterScope())
+            _autoSaveTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+    }
+
+    private void OnAutoSaveTimerFired(object? state)
+    {
+        try
+        {
+            FlushPendingSaves(
+                includeUserRegistry: _syncAutoStartOnAutoSave,
+                includeElevatedRegistry: false,
+                resyncOnRegistryFailure: false
+            );
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Auto-save failed: {ex}");
+        }
+    }
+
+    internal void FlushPendingSaves(
+        bool includeUserRegistry = true,
+        bool includeElevatedRegistry = false,
+        bool resyncOnRegistryFailure = true
+    )
+    {
+        CancelPendingAutoSave();
+
+        for (var attempt = 0; attempt < 2 && HasUnsavedFileChanges; attempt++)
+        {
+            if (!TrySaveToFile())
+                break;
+        }
+
+        if (includeUserRegistry && _hasUnsavedAutoStartChange)
+        {
+            _hasUnsavedAutoStartChange = false;
+#if !DEBUG
+            if (!TryUpdateRegistry(() => _autoStartSwitch.IsSet = IsAutoStartEnabled))
+            {
+                if (resyncOnRegistryFailure)
+                {
+                    Interlocked.Increment(ref _dirtyTrackingSuppressionDepth);
+                    try
+                    {
+                        IsAutoStartEnabled = _autoStartSwitch.IsSet;
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref _dirtyTrackingSuppressionDepth);
+                    }
+                }
+            }
+#endif
+        }
+
+        if (includeElevatedRegistry && _hasUnsavedExtendedGammaChange)
+        {
+            _hasUnsavedExtendedGammaChange = false;
+            if (
+                !TryUpdateRegistry(() =>
+                    _extendedGammaRangeSwitch.IsSet = IsExtendedGammaRangeUnlocked
+                )
+            )
+            {
+                if (resyncOnRegistryFailure)
+                {
+                    Interlocked.Increment(ref _dirtyTrackingSuppressionDepth);
+                    try
+                    {
+                        IsExtendedGammaRangeUnlocked = _extendedGammaRangeSwitch.IsSet;
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref _dirtyTrackingSuppressionDepth);
+                    }
+                }
+            }
+        }
+    }
+
+    private SettingsService CreateDetachedCopy()
+    {
+        var copy = new SettingsService(_filePath);
+        foreach (var property in SettingsSerializerContext.Default.SettingsService.Properties)
+        {
+            if (property is { Get: { } get, Set: { } set })
+                set(copy, get(this));
+        }
+
+        copy._isFileUnreadable = _isFileUnreadable;
+        copy._lastChangedPropertyName = _lastChangedPropertyName;
+        copy._lastChangedAt = _lastChangedAt;
+        return copy;
+    }
+
+    internal void FlushPendingToFileOnCrash(Exception? crashException)
+    {
+        CancelPendingAutoSave();
+
+        using var safeCopy = CreateDetachedCopy();
+
+        var reverted = safeCopy.TryRevertViolatingSettings(crashException);
+        var sanitized = safeCopy.SanitizeValues();
+
+        if (HasUnsavedFileChanges || reverted || sanitized)
+        {
+            using (_fileSaveLock.EnterScope())
+            {
+                if (safeCopy.TrySaveToFile())
+                {
+                    Interlocked.Exchange(
+                        ref _lastSavedFileVersion,
+                        Volatile.Read(ref _fileChangeVersion)
+                    );
+                }
+            }
+        }
+    }
+
+    private bool TryRevertViolatingSettings(Exception? crashException)
+    {
+        if (crashException is null)
+            return false;
+
+        var trace = crashException.ToString();
+        var wasRecent =
+            _lastChangedAt != default
+            && DateTimeOffset.UtcNow - _lastChangedAt <= TimeSpan.FromSeconds(30);
+
+        if (
+            trace.Contains("WallpaperService", StringComparison.Ordinal)
+            || trace.Contains("D3D11SkyRenderer", StringComparison.Ordinal)
+            || trace.Contains("DesktopWallpaperHost", StringComparison.Ordinal)
+            || trace.Contains("SkyGradient", StringComparison.Ordinal)
+            || trace.Contains("DynamicWallpaper", StringComparison.Ordinal)
+            || trace.Contains("LockScreenImage", StringComparison.Ordinal)
+            || trace.Contains("AccentColor", StringComparison.Ordinal)
+        )
+        {
+            if (
+                IsWallpaperSpanningMonitors
+                && wasRecent
+                && string.Equals(
+                    _lastChangedPropertyName,
+                    nameof(IsWallpaperSpanningMonitors),
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                IsWallpaperSpanningMonitors = false;
+                return true;
+            }
+
+            if (
+                IsLockScreenMatched
+                && trace.Contains("LockScreen", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                IsLockScreenMatched = false;
+                return true;
+            }
+
+            if (
+                IsAccentColorMatched
+                && trace.Contains("AccentColor", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                IsAccentColorMatched = false;
+                return true;
+            }
+
+            if (IsDynamicWallpaperEnabled)
+            {
+                IsDynamicWallpaperEnabled = false;
+                return true;
+            }
+        }
+
+        if (
+            trace.Contains("HueService", StringComparison.Ordinal)
+            || trace.Contains("HueLightController", StringComparison.Ordinal)
+            || trace.Contains("HueBridge", StringComparison.Ordinal)
+        )
+        {
+            if (IsHueEnabled)
+            {
+                IsHueEnabled = false;
+                return true;
+            }
+        }
+
+        if (
+            trace.Contains("GrayscaleService", StringComparison.Ordinal)
+            || trace.Contains("FullscreenColorEffect", StringComparison.Ordinal)
+        )
+        {
+            if (GrayscaleSchedule != GrayscaleSchedule.Off || GrayscaleOverride == true)
+            {
+                GrayscaleSchedule = GrayscaleSchedule.Off;
+                GrayscaleOverride = null;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void Dispose()
+    {
+        using (_autoSaveLock.EnterScope())
+        {
+            _isDisposed = true;
+            _isAutoSaveEnabled = false;
+            _autoSaveTimer?.Dispose();
+            _autoSaveTimer = null;
+        }
+    }
+
+    private MemoryStream SerializeToBuffer()
+    {
+        var buffer = new MemoryStream();
+        try
+        {
+            using (
+                var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true })
+            )
+            {
+                JsonSerializer.Serialize(
+                    writer,
+                    this,
+                    SettingsSerializerContext.Default.SettingsService
+                );
+            }
+
+            return buffer;
+        }
+        catch (ArgumentException)
+        {
+            buffer.Dispose();
+
+            using var safeCopy = CreateDetachedCopy();
+            safeCopy.SanitizeValues();
+
+            var retryBuffer = new MemoryStream();
+            using (
+                var writer = new Utf8JsonWriter(
+                    retryBuffer,
+                    new JsonWriterOptions { Indented = true }
+                )
+            )
+            {
+                JsonSerializer.Serialize(
+                    writer,
+                    safeCopy,
+                    SettingsSerializerContext.Default.SettingsService
+                );
+            }
+
+            return retryBuffer;
+        }
+    }
+
+    private static void MoveTempFileWithRetries(string sourcePath, string destinationPath)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(sourcePath, destinationPath, overwrite: true);
+                return;
+            }
+            catch (IOException ex) when (attempt < FileAccessAttempts)
+            {
+                Debug.WriteLine($"Settings file is not writable (attempt {attempt}): {ex}");
+                Thread.Sleep(FileAccessRetryDelay);
+            }
+        }
+    }
+
+    // Atomically writes the settings file only, without touching the registry. Returns false if it
+    // couldn't be written (e.g. it's read-only or locked), which must not crash the app, as saving
+    // happens from the dashboard and the settings page at any time.
     internal bool TrySaveToFile()
     {
         using (_fileSaveLock.EnterScope())
@@ -483,9 +888,30 @@ public partial class SettingsService : SettingsBase
                 return false;
             }
 
+            var saveVersion = Volatile.Read(ref _fileChangeVersion);
+            var tempPath = $"{_filePath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+
             try
             {
-                base.Save();
+                if (Path.GetDirectoryName(_filePath) is { Length: > 0 } directoryPath)
+                    Directory.CreateDirectory(directoryPath);
+
+                using (var buffer = SerializeToBuffer())
+                using (
+                    var stream = new FileStream(
+                        tempPath,
+                        FileMode.CreateNew,
+                        FileAccess.Write,
+                        FileShare.None
+                    )
+                )
+                {
+                    buffer.WriteTo(stream);
+                    stream.Flush(flushToDisk: true);
+                }
+
+                MoveTempFileWithRetries(tempPath, _filePath);
+                Interlocked.Exchange(ref _lastSavedFileVersion, saveVersion);
                 return true;
             }
             // Any file system error, including a missing or invalid directory
@@ -494,6 +920,20 @@ public partial class SettingsService : SettingsBase
             {
                 Debug.WriteLine($"Failed to save settings: {ex}");
                 return false;
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                {
+                    try
+                    {
+                        File.Delete(tempPath);
+                    }
+                    catch
+                    {
+                        // Ignore temp cleanup failure
+                    }
+                }
             }
         }
     }
@@ -521,57 +961,57 @@ public partial class SettingsService : SettingsBase
         bool wasLoaded;
         _isFileUnreadable = false;
 
+        Interlocked.Increment(ref _dirtyTrackingSuppressionDepth);
         try
         {
-            wasLoaded = LoadFileWithRetries();
+            try
+            {
+                wasLoaded = LoadFileWithRetries();
+            }
+            catch (Exception ex) when (IsFileAccessError(ex))
+            {
+                // The file exists but can't be read. It's not corrupt, so it's neither backed up
+                // nor replaced: run with defaults for now, and leave the file alone for the next
+                // launch.
+                Debug.WriteLine($"Failed to read settings, using defaults for this session: {ex}");
+
+                Reset();
+                _isFileUnreadable = true;
+
+                wasLoaded = false;
+            }
+            catch (Exception ex)
+            {
+                // The file is corrupted (e.g. malformed JSON or invalid values). Rather than
+                // crashing on startup, keep a copy of it for reference, and start over with clean
+                // defaults for everything that can't be read, keeping everything that still can.
+                Debug.WriteLine($"Failed to load settings, recovering what can be read: {ex}");
+
+                BackUpCorruptFile();
+                Reset();
+
+                wasLoaded = TryRecoverReadableSettings();
+            }
+
+            // Settings files may come from older versions, may have been edited by hand, or may
+            // contain values that newer versions no longer accept, so bring everything within valid
+            // ranges
+            SanitizeValues();
+
+            // Get values from the registry
+            IsExtendedGammaRangeUnlocked = _extendedGammaRangeSwitch.IsSet;
+            IsAutoStartEnabled = _autoStartSwitch.IsSet;
+
+            _hasUnsavedAutoStartChange = false;
+            _hasUnsavedExtendedGammaChange = false;
+            _lastChangedPropertyName = null;
+            _lastChangedAt = default;
+            Interlocked.Exchange(ref _lastSavedFileVersion, Volatile.Read(ref _fileChangeVersion));
         }
-        catch (Exception ex) when (IsFileAccessError(ex))
+        finally
         {
-            // The file exists but can't be read. It's not corrupt, so it's neither backed up nor
-            // replaced: run with defaults for now, and leave the file alone for the next launch.
-            Debug.WriteLine($"Failed to read settings, using defaults for this session: {ex}");
-
-            Reset();
-            _isFileUnreadable = true;
-
-            wasLoaded = false;
+            Interlocked.Decrement(ref _dirtyTrackingSuppressionDepth);
         }
-        catch (Exception ex)
-        {
-            // The file is corrupted (e.g. malformed JSON or invalid values). Rather than crashing
-            // on startup, keep a copy of it for reference, and start over with clean defaults for
-            // everything that can't be read, keeping everything that still can.
-            Debug.WriteLine($"Failed to load settings, recovering what can be read: {ex}");
-
-            BackUpCorruptFile();
-            Reset();
-
-            wasLoaded = TryRecoverReadableSettings();
-        }
-
-        // Settings files may come from older versions, may have been edited by hand, or may contain
-        // values that newer versions no longer accept, so bring everything within valid ranges
-        SanitizeLoadedValues();
-
-        // The evening is an intermediate stage, so keep it between the day and night values.
-        // This matters for settings files saved before the evening stage existed, where the
-        // default evening configuration may not fit the user's own day and night configurations.
-        EveningConfiguration = new ColorConfiguration(
-            ClampBetween(
-                EveningConfiguration.Temperature,
-                NightConfiguration.Temperature,
-                DayConfiguration.Temperature
-            ),
-            ClampBetween(
-                EveningConfiguration.Brightness,
-                NightConfiguration.Brightness,
-                DayConfiguration.Brightness
-            )
-        );
-
-        // Get values from the registry
-        IsExtendedGammaRangeUnlocked = _extendedGammaRangeSwitch.IsSet;
-        IsAutoStartEnabled = _autoStartSwitch.IsSet;
 
         // Trigger UI updates
         OnPropertyChanged(string.Empty);
@@ -704,97 +1144,264 @@ public partial class SettingsService : SettingsBase
             ),
         ];
 
-    private void SanitizeLoadedValues()
+    internal bool SanitizeValues()
     {
         static TimeSpan ClampTime(TimeSpan value, TimeSpan min, TimeSpan max) =>
             value < min ? min
             : value > max ? max
             : value;
 
-        DayConfiguration = DayConfiguration.Clamp(
-            MinimumTemperature,
-            MaximumTemperature,
-            MinimumBrightness,
-            MaximumBrightness
+        static double SanitizeDouble(double value, double fallback, double min, double max) =>
+            double.IsFinite(value) ? Math.Clamp(value, min, max) : Math.Clamp(fallback, min, max);
+
+        ColorConfiguration SanitizeColor(
+            ColorConfiguration value,
+            double fallbackTemperature,
+            double fallbackBrightness
+        )
+        {
+            var temperature = double.IsFinite(value.Temperature)
+                ? value.Temperature
+                : fallbackTemperature;
+            var brightness = double.IsFinite(value.Brightness)
+                ? value.Brightness
+                : fallbackBrightness;
+
+            return new ColorConfiguration(temperature, brightness).Clamp(
+                MinimumTemperature,
+                MaximumTemperature,
+                MinimumBrightness,
+                MaximumBrightness
+            );
+        }
+
+        var changed = false;
+
+        void Update<T>(T current, T next, Action<T> assign)
+        {
+            if (!EqualityComparer<T>.Default.Equals(current, next))
+            {
+                assign(next);
+                changed = true;
+            }
+        }
+
+        var day = SanitizeColor(DayConfiguration, 6600, 1);
+        var night = SanitizeColor(NightConfiguration, 3900, 0.85);
+        var evening = SanitizeColor(EveningConfiguration, 4500, 0.95);
+
+        // The evening is an intermediate stage, so keep it between the day and night values.
+        // This matters for settings files saved before the evening stage existed, where the
+        // default evening configuration may not fit the user's own day and night configurations.
+        evening = new ColorConfiguration(
+            ClampBetween(evening.Temperature, night.Temperature, day.Temperature),
+            ClampBetween(evening.Brightness, night.Brightness, day.Brightness)
         );
 
-        EveningConfiguration = EveningConfiguration.Clamp(
-            MinimumTemperature,
-            MaximumTemperature,
-            MinimumBrightness,
-            MaximumBrightness
-        );
-
-        NightConfiguration = NightConfiguration.Clamp(
-            MinimumTemperature,
-            MaximumTemperature,
-            MinimumBrightness,
-            MaximumBrightness
-        );
+        Update(DayConfiguration, day, v => DayConfiguration = v);
+        Update(NightConfiguration, night, v => NightConfiguration = v);
+        Update(EveningConfiguration, evening, v => EveningConfiguration = v);
 
         // Also enforced by the property itself
-        ConfigurationTransitionDuration = Cycle.ClampTransitionDuration(
-            ConfigurationTransitionDuration
+        Update(
+            ConfigurationTransitionDuration,
+            Cycle.ClampTransitionDuration(ConfigurationTransitionDuration),
+            v => ConfigurationTransitionDuration = v
         );
 
-        ConfigurationTransitionOffset = double.IsFinite(ConfigurationTransitionOffset)
-            ? Math.Clamp(ConfigurationTransitionOffset, 0, 1)
-            : 0;
+        Update(
+            ConfigurationTransitionOffset,
+            double.IsFinite(ConfigurationTransitionOffset)
+                ? Math.Clamp(ConfigurationTransitionOffset, 0, 1)
+                : 0,
+            v => ConfigurationTransitionOffset = v
+        );
 
-        ConfigurationSmoothingMaxDuration = ClampTime(
+        Update(
             ConfigurationSmoothingMaxDuration,
-            TimeSpan.Zero,
-            TimeSpan.FromMinutes(1)
+            ClampTime(ConfigurationSmoothingMaxDuration, TimeSpan.Zero, TimeSpan.FromMinutes(1)),
+            v => ConfigurationSmoothingMaxDuration = v
         );
 
         // A very short interval would force gamma updates on every tick and waste CPU
-        GammaPollingInterval = ClampTime(
+        Update(
             GammaPollingInterval,
-            TimeSpan.FromSeconds(0.5),
-            TimeSpan.FromSeconds(10)
+            ClampTime(GammaPollingInterval, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(10)),
+            v => GammaPollingInterval = v
         );
 
-        StreamingPorts = StreamingPortList.Normalize(StreamingPorts);
+        Update(
+            StreamingPorts,
+            StreamingPortList.Normalize(StreamingPorts),
+            v => StreamingPorts = v
+        );
 
         // Blank entries (which could otherwise match every window), padding, and duplicates
-        if (WhitelistedWindowTitles is not null)
-            WhitelistedWindowTitles = WindowTitleKeywords.Normalize(WhitelistedWindowTitles);
+        if (WhitelistedWindowTitles is { } titles)
+        {
+            var normalizedTitles = WindowTitleKeywords.Normalize(titles);
+            if (!titles.SequenceEqual(normalizedTitles, StringComparer.Ordinal))
+            {
+                WhitelistedWindowTitles = normalizedTitles;
+                changed = true;
+            }
+        }
+
+        if (WhitelistedApplications is { } apps)
+        {
+            var validApps = apps.Where(a =>
+                    a is not null && !string.IsNullOrWhiteSpace(a.ExecutableFilePath)
+                )
+                .ToArray();
+            if (validApps.Length != apps.Count)
+            {
+                WhitelistedApplications = validApps;
+                changed = true;
+            }
+        }
 
         // Coordinates that don't exist on Earth (e.g. edited by hand) are treated as not set
         if (Location is { IsValid: false })
+        {
             Location = null;
+            changed = true;
+        }
 
         // Numeric values that don't correspond to any schedule
         if (!Enum.IsDefined(GrayscaleSchedule))
+        {
             GrayscaleSchedule = GrayscaleSchedule.Off;
+            changed = true;
+        }
 
         if (!Enum.IsDefined(HueShutdownAction))
+        {
             HueShutdownAction = HueShutdownAction.Leave;
+            changed = true;
+        }
 
         if (!Enum.IsDefined(HuePauseAction))
+        {
             HuePauseAction = HuePauseAction.Restore;
+            changed = true;
+        }
 
-        HueReclaimDuration = ClampTime(
+        Update(
             HueReclaimDuration,
-            HueService.MinimumReclaimDuration,
-            HueService.MaximumReclaimDuration
+            ClampTime(
+                HueReclaimDuration,
+                HueService.MinimumReclaimDuration,
+                HueService.MaximumReclaimDuration
+            ),
+            v => HueReclaimDuration = v
         );
 
+        Update(
+            LightWarmth,
+            SanitizeDouble(
+                LightWarmth,
+                HueLightController.DefaultWarmth,
+                HueLightController.MinimumWarmth,
+                HueLightController.MaximumWarmth
+            ),
+            v => LightWarmth = v
+        );
+
+        Update(
+            LightDimming,
+            SanitizeDouble(
+                LightDimming,
+                HueLightController.DefaultDimming,
+                HueLightController.MinimumDimming,
+                HueLightController.MaximumDimming
+            ),
+            v => LightDimming = v
+        );
+
+        Update(
+            HuePauseTemperature,
+            SanitizeDouble(
+                HuePauseTemperature,
+                2700,
+                HueService.MinimumLookTemperature,
+                HueService.MaximumLookTemperature
+            ),
+            v => HuePauseTemperature = v
+        );
+
+        Update(
+            HuePauseBrightness,
+            SanitizeDouble(HuePauseBrightness, 1, 0.01, 1),
+            v => HuePauseBrightness = v
+        );
+
+        Update(
+            HueShutdownTemperature,
+            SanitizeDouble(
+                HueShutdownTemperature,
+                2200,
+                HueService.MinimumLookTemperature,
+                HueService.MaximumLookTemperature
+            ),
+            v => HueShutdownTemperature = v
+        );
+
+        Update(
+            HueShutdownBrightness,
+            SanitizeDouble(HueShutdownBrightness, 0.3, 0.01, 1),
+            v => HueShutdownBrightness = v
+        );
+
+        if (HueRoomIds is { } roomIds)
+        {
+            var validRoomIds = roomIds
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (!roomIds.SequenceEqual(validRoomIds, StringComparer.Ordinal))
+            {
+                HueRoomIds = validRoomIds;
+                changed = true;
+            }
+        }
+
+        if (HueExcludedLightIds is { } excludedLightIds)
+        {
+            var validExcludedIds = excludedLightIds
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (!excludedLightIds.SequenceEqual(validExcludedIds, StringComparer.Ordinal))
+            {
+                HueExcludedLightIds = validExcludedIds;
+                changed = true;
+            }
+        }
+
         if (!Enum.IsDefined(UpdateCheckFrequency))
+        {
             UpdateCheckFrequency = UpdateCheckFrequency.Weekly;
+            changed = true;
+        }
 
         if (!Enum.IsDefined(Language))
+        {
             Language = Language.System;
+            changed = true;
+        }
 
         // With grayscale always on, turning it off manually only lasts for the session
-        if (GrayscaleSchedule == GrayscaleSchedule.On)
+        if (GrayscaleSchedule == GrayscaleSchedule.On && GrayscaleOverride is not null)
+        {
             GrayscaleOverride = null;
+            changed = true;
+        }
 
         // Drop entries without a device path (which can't be matched to any display) and
         // duplicates (keeping the last one), and keep offsets within the supported range
-        if (MonitorProfiles is not null)
+        if (MonitorProfiles is { } profiles)
         {
-            MonitorProfiles = MonitorProfiles
+            var sanitizedProfiles = profiles
                 .Where(p => p is not null && !string.IsNullOrWhiteSpace(p.DevicePath))
                 .GroupBy(p => p.DevicePath, StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.Last())
@@ -811,7 +1418,15 @@ public partial class SettingsService : SettingsBase
                     }
                 )
                 .ToArray();
+
+            if (!profiles.SequenceEqual(sanitizedProfiles))
+            {
+                MonitorProfiles = sanitizedProfiles;
+                changed = true;
+            }
         }
+
+        return changed;
     }
 
     // Copies (rather than moves) the corrupt file, so that if Afterglow is closed before the

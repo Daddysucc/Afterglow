@@ -181,6 +181,8 @@ public partial class MainViewModel(
     private bool _isSettingsOpen;
     private Dialogs.SettingsViewModel? _openSettings;
 
+    internal bool IsSettingsOpen => _isSettingsOpen;
+
     [RelayCommand]
     private async Task ShowSettingsAsync() =>
         await ShowSettingsTabAsync<CycleSettingsTabViewModel>();

@@ -2,6 +2,12 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.8
+
+- Fixed settings changes (including **Span one sky across all monitors**) not being saved unless the Settings back button was clicked: live setting edits now auto-save after a short debounce and flush immediately on window hide, close, exit, and Windows sign-out/shutdown/reboot.
+- Switched settings persistence to atomic temp-file writes with disk flushing (`FlushFileBuffers`) so abrupt termination or power loss cannot corrupt `Settings.json`.
+- Added crash-time safe-bounds sanitization and automatic rollback of subsystem settings (`IsWallpaperSpanningMonitors`, lock-screen/accent sync, dynamic wallpaper, Philips Hue, grayscale) when a subsystem triggers an unhandled crash, while preserving all other settings.
+
 ## 3.12.7
 
 - Fixed sleep/wake and lock/unlock recovery for gamma and grayscale, eliminated permanent 20 Hz CPU loops on HDR/virtual displays and idle open dashboards, and stopped unnecessary Win32 hotkey re-registration on settings saves.

@@ -32,7 +32,7 @@ public partial class MainView : Window<MainViewModel>
         if (args.CloseReason == WindowCloseReason.WindowClosing)
         {
             args.Cancel = true;
-            Hide();
+            App.HideMainWindow();
         }
     }
 
