@@ -152,17 +152,17 @@ Check the current cycle phase, weather, and color temperature at a glance, pause
 
 ## How it compares
 
-Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) and automatically imports existing LightBulb settings on first launch. Here is how it compares with Windows' built-in Night Light and upstream LightBulb:
+Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) and automatically imports existing LightBulb settings on first launch. Here is how it compares with Windows' built-in Night Light, f.lux, and upstream LightBulb:
 
-| | Windows Night Light | LightBulb | Afterglow |
-|---|---|---|---|
-| **Color schedule** | Sunset to sunrise or manual hours | Day & Night (sunrise/sunset or manual) | **Day, Evening & Night** (sunrise/sunset, bedtime, or manual) |
-| **Warmth & dimming** | Color warmth slider (OS-native, works in HDR) | Color temperature & brightness | Color temperature & brightness, plus **per-monitor offsets** with perceptual mired scaling |
-| **Auto-pause** | Manual toggle only | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
-| **Quick controls** | Quick Settings toggle | Tray toggle & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
-| **Grayscale** | Separate OS Color Filters | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
-| **Sky & room sync** | — | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
-| **Install & themes** | Built into Windows (no install) | Minimal single-purpose utility; Light & Dark themes | Dark-slate theme; optional extras off by default; UI window isn't created until opened |
+| | Windows Night Light | f.lux | LightBulb | Afterglow |
+|---|---|---|---|---|
+| **Color schedule** | Sunset to sunrise or manual hours | Daytime, Sunset & Bedtime, timed to your location and wake time | Day & Night (sunrise/sunset or manual) | **Day, Evening & Night** (sunrise/sunset, bedtime, or manual) |
+| **Warmth & dimming** | Color warmth slider (OS-native, works in HDR) | Color temperature per stage, plus color presets and effects like Darkroom | Color temperature & brightness | Color temperature & brightness, plus **per-monitor offsets** with perceptual mired scaling |
+| **Auto-pause** | Manual toggle only | Fullscreen apps & per-app exceptions (all monitors) | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
+| **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray toggle & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
+| **Grayscale** | Separate OS Color Filters | — | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
+| **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
+| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; Light & Dark themes | Dark-slate theme; optional extras off by default; UI window isn't created until opened |
 
 ---
 
