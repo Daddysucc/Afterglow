@@ -2,6 +2,10 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.5
+
+- Kept dynamic wallpaper updates running on visible monitors when another display has a fullscreen app, pausing only when every connected monitor is fully covered.
+
 ## 3.12.4
 
 - Fixed dynamic wallpaper alignment and recovery across `Win+P` display mode switches, monitor disconnects/reconnects, mixed DPI scaling, and asymmetric multi-monitor layouts.

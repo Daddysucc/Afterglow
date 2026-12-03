@@ -1034,12 +1034,6 @@ public class WallpaperService : IDisposable
         if (InputDesktop.IsLocked() || _isDisplayOff || UserActivity.IsScreenSaverRunning())
             return true;
 
-        if (
-            _externalApplicationService.TryGetForegroundFullScreenMonitor(out var fsMonitor)
-            && fsMonitor is not null
-        )
-            return true;
-
         var monitorCount = Afterglow.PlatformInterop.Monitor.GetAll().Count;
         if (monitorCount == 0 || DesktopCoverage.GetCoveredMonitorBounds().Count >= monitorCount)
             return true;
