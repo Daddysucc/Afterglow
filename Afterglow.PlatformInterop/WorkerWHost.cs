@@ -5,6 +5,13 @@ using Afterglow.PlatformInterop.Internal;
 
 namespace Afterglow.PlatformInterop;
 
+public readonly record struct DesktopSyncResult(
+    bool HandleChanged,
+    bool ParentChanged,
+    bool BoundsChanged,
+    bool IsParentAligned
+);
+
 /// <summary>
 /// Hosts a borderless GPU swap-chain window inside Windows' desktop WorkerW layer
 /// behind desktop icons, supporting both Windows 10/11 classic WorkerW and Windows 11 24H2+
@@ -31,7 +38,18 @@ public sealed partial class WorkerWHost : IDisposable
     private const uint SwpShowWindow = 0x0040;
     private const uint SwpFrameChanged = 0x0020;
     private const uint SmtoNormal = 0x0000;
+    private const int WmEraseBkgnd = 0x0014;
+    private const int WmSettingChange = 0x001A;
     private const int WmDisplayChange = 0x007E;
+    private const int WmDpiChanged = 0x02E0;
+    private const int WmDpiChangedAfterParent = 0x02E3;
+    private const int SpiSetDeskWallpaper = 0x0014;
+    private const int SpiSetWorkArea = 0x002F;
+    private const uint RdwInvalidate = 0x0001;
+    private const uint RdwErase = 0x0004;
+    private const uint RdwAllChildren = 0x0080;
+    private const uint RdwUpdateNow = 0x0100;
+    private const nint DpiAwarenessContextPerMonitorAwareV2 = -4;
     private const uint QsAllInput = 0x04FF;
     private const uint MwmoInputAvailable = 0x0004;
 
@@ -48,6 +66,7 @@ public sealed partial class WorkerWHost : IDisposable
     private nint _hwnd;
     private nint _watcherHwnd;
     private nint _parentHwnd;
+    private int _pendingForceReattach;
     private bool _disposed;
 
     public nint Handle => _hwnd;
@@ -57,13 +76,29 @@ public sealed partial class WorkerWHost : IDisposable
 
     public WorkerWHost()
     {
+        TrySetPerMonitorV2DpiAwareness();
         _wndProcDelegate = WindowProc;
         _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
         VirtualBounds = QueryVirtualBounds();
 
         CreateWatcherWindow();
         CreateHostWindow();
-        AttachToDesktopWorkerW();
+        SyncWithDesktop(forceReattach: true);
+    }
+
+    public bool ConsumePendingForceReattach() =>
+        Interlocked.Exchange(ref _pendingForceReattach, 0) != 0;
+
+    private static void TrySetPerMonitorV2DpiAwareness()
+    {
+        try
+        {
+            SetThreadDpiAwarenessContext(DpiAwarenessContextPerMonitorAwareV2);
+        }
+        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
+        {
+            // Fall back cleanly on older Windows builds without Per-Monitor V2
+        }
     }
 
     public static (int X, int Y, int Width, int Height) QueryVirtualBounds()
@@ -114,34 +149,130 @@ public sealed partial class WorkerWHost : IDisposable
         }
     }
 
-    public bool EnsureAttached()
+    public DesktopSyncResult SyncWithDesktop(
+        bool forceReattach = false,
+        (int X, int Y, int Width, int Height)? targetVirtualBounds = null
+    )
     {
         if (_disposed)
-            return false;
+            return new DesktopSyncResult(false, false, false, true);
+
+        var handleChanged = false;
+        var parentChanged = false;
+        var boundsChanged = false;
 
         if (_hwnd == 0 || !IsWindow(_hwnd))
         {
             CreateHostWindow();
-            AttachToDesktopWorkerW();
-            return true;
+            handleChanged = _hwnd != 0;
         }
 
-        if (_parentHwnd == 0 || !IsWindow(_parentHwnd) || GetParent(_hwnd) != _parentHwnd)
+        if (_hwnd == 0)
+            return new DesktopSyncResult(handleChanged, false, false, false);
+
+        var progman = FindWindow("Progman", "Program Manager");
+        if (progman == 0)
+            progman = FindWindow("Progman", null);
+
+        if (progman != 0)
         {
-            AttachToDesktopWorkerW();
-            return true;
+            var expectedParent = FindWallpaperHostWindow(progman);
+            if (
+                forceReattach
+                || expectedParent == 0
+                || expectedParent == progman
+                || _parentHwnd == 0
+                || !IsWindow(_parentHwnd)
+                || !IsWindowVisible(_parentHwnd)
+            )
+            {
+                SendMessageTimeout(progman, 0x052C, 0x0D, 0x01, SmtoNormal, 1000, out _);
+                expectedParent = FindWallpaperHostWindow(progman);
+            }
+
+            if (expectedParent == 0)
+                expectedParent = progman;
+
+            var needsAttach =
+                handleChanged
+                || _parentHwnd != expectedParent
+                || GetParent(_hwnd) != expectedParent
+                || !IsWindowVisible(_hwnd);
+
+            if (needsAttach)
+            {
+                ApplyChildHostStyle(_hwnd);
+                if (GetParent(_hwnd) != expectedParent)
+                    SetParent(_hwnd, expectedParent);
+
+                _parentHwnd = expectedParent;
+                parentChanged = true;
+            }
         }
 
-        return false;
+        if (_parentHwnd == 0 || !IsWindow(_parentHwnd))
+            return new DesktopSyncResult(handleChanged, parentChanged, false, false);
+
+        var rawVirtual = targetVirtualBounds ?? QueryVirtualBounds();
+        var expectedVirtual = (
+            rawVirtual.X,
+            rawVirtual.Y,
+            Math.Max(1, rawVirtual.Width),
+            Math.Max(1, rawVirtual.Height)
+        );
+        var (vx, vy, vw, vh) = expectedVirtual;
+        var expectedRect = new Rect(vx, vy, vx + vw, vy + vh);
+
+        var hasHostRect = GetWindowRect(_hwnd, out var actualHostRect);
+        if (
+            handleChanged
+            || parentChanged
+            || expectedVirtual != VirtualBounds
+            || !hasHostRect
+            || actualHostRect != expectedRect
+        )
+        {
+            ResizeToBounds(expectedVirtual);
+            boundsChanged = true;
+        }
+
+        var parentRect = default(Rect);
+        var hasParentRect = _parentHwnd != 0 && GetWindowRect(_parentHwnd, out parentRect);
+        var hasPostHostRect = GetWindowRect(_hwnd, out var postHostRect);
+        var isParentAligned =
+            hasParentRect
+            && parentRect == expectedRect
+            && hasPostHostRect
+            && postHostRect == expectedRect;
+
+        return new DesktopSyncResult(handleChanged, parentChanged, boundsChanged, isParentAligned);
     }
 
-    public void ResizeToVirtualDesktop()
+    public bool IsAttachedAndVisible() =>
+        !_disposed
+        && _hwnd != 0
+        && IsWindow(_hwnd)
+        && _parentHwnd != 0
+        && IsWindow(_parentHwnd)
+        && GetParent(_hwnd) == _parentHwnd
+        && IsWindowVisible(_hwnd);
+
+    public bool EnsureAttached()
+    {
+        var result = SyncWithDesktop(forceReattach: false);
+        return result.HandleChanged || result.ParentChanged || result.BoundsChanged;
+    }
+
+    public void ResizeToVirtualDesktop() => ResizeToBounds(QueryVirtualBounds());
+
+    private void ResizeToBounds((int X, int Y, int Width, int Height) bounds)
     {
         if (_hwnd == 0)
             return;
 
-        VirtualBounds = QueryVirtualBounds();
-        var (vx, vy, vw, vh) = VirtualBounds;
+        var expected = (bounds.X, bounds.Y, Math.Max(1, bounds.Width), Math.Max(1, bounds.Height));
+        VirtualBounds = expected;
+        var (vx, vy, vw, vh) = expected;
 
         var pt = new NativePt { X = vx, Y = vy };
         if (_parentHwnd != 0)
@@ -158,7 +289,11 @@ public sealed partial class WorkerWHost : IDisposable
         );
     }
 
-    public bool Reattach() => EnsureAttached() || (_hwnd != 0 && AttachToDesktopWorkerW());
+    public bool Reattach()
+    {
+        var result = SyncWithDesktop(forceReattach: true);
+        return result.HandleChanged || result.ParentChanged || result.BoundsChanged;
+    }
 
     private void CreateWatcherWindow()
     {
@@ -227,45 +362,30 @@ public sealed partial class WorkerWHost : IDisposable
         );
     }
 
-    private bool AttachToDesktopWorkerW()
+    private static void ApplyChildHostStyle(nint hwnd)
     {
-        if (_hwnd == 0)
-            return false;
-
-        var progman = FindWindow("Progman", "Program Manager");
-        if (progman == 0)
-            progman = FindWindow("Progman", null);
-
-        if (progman == 0)
-            return false;
-
-        SendMessageTimeout(progman, 0x052C, 0x0D, 0x01, SmtoNormal, 1000, out _);
-
-        var targetParent = FindWallpaperHostWindow(progman);
-        if (targetParent == 0)
-            targetParent = progman;
-
         var style =
             IntPtr.Size == 8
-                ? unchecked((uint)(long)NativeMethods.GetWindowLongPtr(_hwnd, GwlStyle))
-                : unchecked((uint)NativeMethods.GetWindowLong32(_hwnd, GwlStyle));
+                ? unchecked((uint)(long)NativeMethods.GetWindowLongPtr(hwnd, GwlStyle))
+                : unchecked((uint)NativeMethods.GetWindowLong32(hwnd, GwlStyle));
         style &= ~unchecked((uint)WsPopup);
         style |= (uint)(WsChild | WsVisible | WsClipsiblings);
 
         if (IntPtr.Size == 8)
-            NativeMethods.SetWindowLongPtr(_hwnd, GwlStyle, unchecked((nint)(long)style));
+            NativeMethods.SetWindowLongPtr(hwnd, GwlStyle, unchecked((nint)(long)style));
         else
-            NativeMethods.SetWindowLong32(_hwnd, GwlStyle, unchecked((int)style));
-
-        SetParent(_hwnd, targetParent);
-        _parentHwnd = targetParent;
-
-        ResizeToVirtualDesktop();
-        return true;
+            NativeMethods.SetWindowLong32(hwnd, GwlStyle, unchecked((int)style));
     }
 
     private static nint FindWallpaperHostWindow(nint progman)
     {
+        // Windows 11 24H2+ raised desktop keeps SHELLDLL_DefView and its wallpaper WorkerW as
+        // children of Progman directly.
+        var progmanShellView = FindWindowEx(progman, 0, "SHELLDLL_DefView", null);
+        var childWorker = FindWindowEx(progman, 0, "WorkerW", null);
+        if (progmanShellView != 0 && childWorker != 0)
+            return childWorker;
+
         nint workerW = 0;
 
         EnumWindows(
@@ -283,25 +403,36 @@ public sealed partial class WorkerWHost : IDisposable
         if (workerW != 0)
             return workerW;
 
-        var childWorker = FindWindowEx(progman, 0, "WorkerW", null);
         return childWorker != 0 ? childWorker : progman;
     }
 
     private nint WindowProc(nint hWnd, uint msg, nint wParam, nint lParam)
     {
-        if (msg == WmDisplayChange || msg == _taskbarCreatedMsg)
-        {
-            if (msg == _taskbarCreatedMsg)
-            {
-                if (_hwnd == 0 || !IsWindow(_hwnd))
-                    CreateHostWindow();
-                AttachToDesktopWorkerW();
-            }
-            else
-            {
-                ResizeToVirtualDesktop();
-            }
+        if (msg == WmEraseBkgnd && hWnd == _hwnd)
+            return 1;
 
+        var isWatcher = _watcherHwnd == 0 || hWnd == _watcherHwnd;
+
+        if (msg == _taskbarCreatedMsg && isWatcher)
+        {
+            Interlocked.Exchange(ref _pendingForceReattach, 1);
+            SurfaceInvalidated?.Invoke(this, EventArgs.Empty);
+        }
+        else if (msg == WmDisplayChange && isWatcher)
+        {
+            Interlocked.Exchange(ref _pendingForceReattach, 1);
+            SurfaceInvalidated?.Invoke(this, EventArgs.Empty);
+        }
+        else if (msg == WmDpiChanged || msg == WmDpiChangedAfterParent)
+        {
+            SurfaceInvalidated?.Invoke(this, EventArgs.Empty);
+        }
+        else if (
+            msg == WmSettingChange
+            && isWatcher
+            && (wParam == SpiSetWorkArea || wParam == SpiSetDeskWallpaper)
+        )
+        {
             SurfaceInvalidated?.Invoke(this, EventArgs.Empty);
         }
 
@@ -315,6 +446,8 @@ public sealed partial class WorkerWHost : IDisposable
 
         _disposed = true;
         var hInstance = GetModuleHandle(null);
+        var parent = _parentHwnd;
+        _parentHwnd = 0;
 
         if (_watcherHwnd != 0)
         {
@@ -327,6 +460,9 @@ public sealed partial class WorkerWHost : IDisposable
             DestroyWindow(_hwnd);
             _hwnd = 0;
         }
+
+        if (parent != 0 && IsWindow(parent))
+            RedrawWindow(parent, 0, 0, RdwInvalidate | RdwErase | RdwAllChildren | RdwUpdateNow);
 
         if (_watcherClassName is not null)
         {
@@ -472,6 +608,23 @@ public sealed partial class WorkerWHost : IDisposable
 
     [DllImport("user32.dll")]
     private static extern nint GetParent(nint hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetWindowRect(nint hWnd, out Rect lpRect);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool RedrawWindow(
+        nint hWnd,
+        nint lprcUpdate,
+        nint hrgnUpdate,
+        uint flags
+    );
+
+    [DllImport("user32.dll")]
+    private static extern nint SetThreadDpiAwarenessContext(nint dpiContext);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool UnregisterClass(string lpClassName, nint hInstance);

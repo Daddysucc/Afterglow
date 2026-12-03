@@ -43,9 +43,11 @@ float3 MonotoneSlope(float3 d0, float3 d1)
 {
     float3 signMatch = step(0.0, d0 * d1);
     float3 avg = 0.5 * (d0 + d1);
-    float3 denom = max(abs(d0) + abs(d1), 1e-5);
-    float3 harm = (2.0 * d0 * d1) / (d0 + d1 + sign(d0 + d1 + 1e-5) * 1e-5);
-    return lerp(float3(0.0, 0.0, 0.0), lerp(avg, harm, 0.5), signMatch) * step(1e-5, denom);
+    float3 sum = d0 + d1;
+    float3 valid = step(1e-5, abs(sum));
+    float3 safeSum = lerp(float3(1.0, 1.0, 1.0), sum, valid);
+    float3 harm = ((2.0 * d0 * d1) / safeSum) * valid;
+    return lerp(float3(0.0, 0.0, 0.0), lerp(avg, harm, 0.5), signMatch);
 }
 
 float3 EvaluateSegment(float x0, float3 y0, float x1, float3 y1, float3 m0, float3 m1, float x)

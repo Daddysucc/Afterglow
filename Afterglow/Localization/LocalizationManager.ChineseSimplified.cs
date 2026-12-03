@@ -302,6 +302,9 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "绘制壁纸",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "直接在桌面图标后方绘制平滑的光谱天空，保留你原有的壁纸不变，并自动跟随太阳、月亮与当地天气变化；静止时 GPU 占用为 0%。",
+            [nameof(WallpaperSpanMonitorsLabel)] = "跨所有显示器拼接为整片天空",
+            [nameof(WallpaperSpanMonitorsTooltip)] =
+                "将整片多显示器桌面绘成同一片连续天空——从最顶部显示器的上边缘对齐到最底部显示器的下边缘——而不在每块屏幕上各自重复地平线。关闭时不消耗任何额外资源。",
             [nameof(LockScreenMatchedLabel)] = "同时显示在锁屏界面上",
             [nameof(LockScreenMatchedTooltip)] =
                 "将锁屏界面图片设为主显示器的天空（包括天气）。大约每 10 分钟以及锁定屏幕时跟随天空更新。关闭后会恢复你自己的锁屏图片（Windows 聚焦或幻灯片放映会以其当前图片恢复，请在“设置 › 个性化 › 锁屏界面”中重新打开）。",

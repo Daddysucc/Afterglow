@@ -319,6 +319,10 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "Dibujar el fondo de pantalla",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "Muestra un cielo físico fluido detrás de los iconos del escritorio manteniendo intacto tu fondo debajo y siguiendo automáticamente al sol, la luna y el tiempo local (0 % de uso de GPU en reposo).",
+            [nameof(WallpaperSpanMonitorsLabel)] =
+                "Extender un único cielo por todos los monitores",
+            [nameof(WallpaperSpanMonitorsTooltip)] =
+                "Dibuja un único cielo continuo sobre todo el escritorio multimonitor —alineado desde el borde superior del monitor más alto hasta el inferior del más bajo— en lugar de repetir un horizonte distinto en cada pantalla. No consume recursos adicionales cuando está desactivado.",
             [nameof(LockScreenMatchedLabel)] = "Mostrarlo también en la pantalla de bloqueo",
             [nameof(LockScreenMatchedTooltip)] =
                 "Pone en la pantalla de bloqueo el cielo de la pantalla principal, con el tiempo incluido. Sigue al cielo cada 10 minutos más o menos, y al bloquear la pantalla. Tu propia imagen de la pantalla de bloqueo vuelve cuando se desactiva (Contenido destacado de Windows o una presentación vuelve como su imagen actual: vuelve a activarlo en Configuración › Personalización › Pantalla de bloqueo).",

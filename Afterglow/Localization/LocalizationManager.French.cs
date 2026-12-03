@@ -318,6 +318,9 @@ public partial class LocalizationManager
         [nameof(DynamicWallpaperEnabledLabel)] = "Dessiner le fond d'écran",
         [nameof(DynamicWallpaperEnabledTooltip)] =
             "Affiche un ciel physique fluide directement derrière vos icônes tout en conservant votre propre fond d'écran intact en dessous, en suivant le soleil, la lune et la météo locale (0 % d'utilisation GPU au repos).",
+        [nameof(WallpaperSpanMonitorsLabel)] = "Étendre un seul ciel sur tous les écrans",
+        [nameof(WallpaperSpanMonitorsTooltip)] =
+            "Dessine un unique ciel continu sur l'ensemble du bureau multi-écran — aligné du bord supérieur de l'écran le plus haut jusqu'au bord inférieur de l'écran le plus bas — au lieu de répéter un horizon séparé sur chaque écran. N'utilise aucune ressource supplémentaire lorsque l'option est désactivée.",
         [nameof(LockScreenMatchedLabel)] = "L'afficher aussi sur l'écran de verrouillage",
         [nameof(LockScreenMatchedTooltip)] =
             "Remplace l'image de l'écran de verrouillage par le ciel de l'écran principal, météo comprise. Elle suit le ciel toutes les 10 minutes environ, et quand vous verrouillez l'écran. Votre propre image revient quand cette option est désactivée (Windows à la une ou un diaporama revient sous forme de son image actuelle : réactivez-le dans Paramètres › Personnalisation › Écran de verrouillage).",

@@ -296,6 +296,9 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "繪製桌布",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "直接在桌面圖示後方繪製平滑的光譜天空，底層完整保留你原有的桌布，並自動跟隨太陽、月亮與當地天氣變化；靜止時 GPU 使用率為 0%。",
+            [nameof(WallpaperSpanMonitorsLabel)] = "跨所有螢幕拼成整片天空",
+            [nameof(WallpaperSpanMonitorsTooltip)] =
+                "將整個多螢幕桌面繪製成同一片連續天空——從最上方螢幕的上邊緣對齊到最下方螢幕的下邊緣——而不在每台顯示器上各自重複地平線。關閉時不佔用任何額外資源。",
             [nameof(LockScreenMatchedLabel)] = "同時顯示在鎖定畫面上",
             [nameof(LockScreenMatchedTooltip)] =
                 "將鎖定畫面圖片設為主螢幕的天空（包括天氣）。大約每 10 分鐘以及鎖定畫面時跟隨天空更新。關閉後會恢復你自己的鎖定畫面圖片（Windows 焦點或投影片放映會以其目前圖片恢復，請在「設定 › 個人化 › 鎖定畫面」中重新開啟）。",

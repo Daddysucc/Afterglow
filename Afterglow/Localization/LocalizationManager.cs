@@ -356,6 +356,8 @@ public partial class LocalizationManager
     public string DynamicWallpaperCardSubtitle => Get();
     public string DynamicWallpaperEnabledLabel => Get();
     public string DynamicWallpaperEnabledTooltip => Get();
+    public string WallpaperSpanMonitorsLabel => Get();
+    public string WallpaperSpanMonitorsTooltip => Get();
     public string LockScreenMatchedLabel => Get();
     public string LockScreenMatchedTooltip => Get();
     public string AccentColorMatchedLabel => Get();

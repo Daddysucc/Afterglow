@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Reflection;
@@ -13,6 +14,15 @@ using Vortice.DXGI;
 namespace Afterglow.PlatformInterop;
 
 public sealed record CompiledSkyShaders(byte[] VertexBytecode, byte[] PixelBytecode);
+
+public readonly record struct MonitorViewport(
+    float X,
+    float Y,
+    float Width,
+    float Height,
+    float PhysicalWidth,
+    float PhysicalHeight
+);
 
 /// <summary>
 /// Ultra-lightweight Direct3D 11 procedural sky wallpaper renderer targeting a Win32 WorkerW HWND.
@@ -36,6 +46,8 @@ public sealed class D3D11SkyRenderer : IDisposable
     private ID3D11Buffer? _constantBuffer;
     private int _width;
     private int _height;
+    private int _virtualWidth;
+    private int _virtualHeight;
     private bool _disposed;
 
     public bool IsReady => _device is not null && _swapChain is not null && _rtv is not null;
@@ -43,7 +55,9 @@ public sealed class D3D11SkyRenderer : IDisposable
     public D3D11SkyRenderer(nint hwnd, int virtualWidth, int virtualHeight)
     {
         _hwnd = hwnd;
-        (_width, _height) = ComputeBackBufferSize(virtualWidth, virtualHeight);
+        _virtualWidth = Math.Max(1, virtualWidth);
+        _virtualHeight = Math.Max(1, virtualHeight);
+        (_width, _height) = ComputeBackBufferSize(_virtualWidth, _virtualHeight);
         InitializeDeviceResources();
     }
 
@@ -67,6 +81,131 @@ public sealed class D3D11SkyRenderer : IDisposable
         );
     }
 
+    public static (int X, int Y, int Width, int Height) ResolveVirtualBounds(
+        ReadOnlySpan<Rect> monitorBounds,
+        (int X, int Y, int Width, int Height) fallbackBounds
+    )
+    {
+        var hasValid = false;
+        var minL = int.MaxValue;
+        var minT = int.MaxValue;
+        var maxR = int.MinValue;
+        var maxB = int.MinValue;
+
+        foreach (var m in monitorBounds)
+        {
+            if (m.Right <= m.Left || m.Bottom <= m.Top)
+                continue;
+
+            hasValid = true;
+            if (m.Left < minL)
+                minL = m.Left;
+            if (m.Top < minT)
+                minT = m.Top;
+            if (m.Right > maxR)
+                maxR = m.Right;
+            if (m.Bottom > maxB)
+                maxB = m.Bottom;
+        }
+
+        if (hasValid)
+            return (minL, minT, Math.Max(1, maxR - minL), Math.Max(1, maxB - minT));
+
+        return (
+            fallbackBounds.X,
+            fallbackBounds.Y,
+            Math.Max(1, fallbackBounds.Width),
+            Math.Max(1, fallbackBounds.Height)
+        );
+    }
+
+    public static MonitorViewport[] ComputeMonitorViewports(
+        ReadOnlySpan<Rect> monitorBounds,
+        (int X, int Y, int Width, int Height) virtualBounds,
+        int backBufferWidth,
+        int backBufferHeight
+    )
+    {
+        var bw = Math.Max(1, backBufferWidth);
+        var bh = Math.Max(1, backBufferHeight);
+        var vw = Math.Max(1, virtualBounds.Width);
+        var vh = Math.Max(1, virtualBounds.Height);
+        var vRight = virtualBounds.X + vw;
+        var vBottom = virtualBounds.Y + vh;
+        var scaleX = (float)bw / vw;
+        var scaleY = (float)bh / vh;
+
+        var seen = new HashSet<Rect>();
+        var list = new List<MonitorViewport>(monitorBounds.Length);
+
+        foreach (var m in monitorBounds)
+        {
+            if (m.Right <= m.Left || m.Bottom <= m.Top)
+                continue;
+
+            if (!seen.Add(m))
+                continue;
+
+            if (
+                m.Right <= virtualBounds.X
+                || m.Left >= vRight
+                || m.Bottom <= virtualBounds.Y
+                || m.Top >= vBottom
+            )
+                continue;
+
+            var clampedLeft = Math.Max(m.Left, virtualBounds.X);
+            var clampedTop = Math.Max(m.Top, virtualBounds.Y);
+            var clampedRight = Math.Min(m.Right, vRight);
+            var clampedBottom = Math.Min(m.Bottom, vBottom);
+
+            var left = Math.Clamp(
+                MathF.Round((clampedLeft - virtualBounds.X) * scaleX),
+                0f,
+                bw - 1f
+            );
+            var top = Math.Clamp(MathF.Round((clampedTop - virtualBounds.Y) * scaleY), 0f, bh - 1f);
+            var right = Math.Clamp(
+                MathF.Round((clampedRight - virtualBounds.X) * scaleX),
+                left + 1f,
+                bw
+            );
+            var bottom = Math.Clamp(
+                MathF.Round((clampedBottom - virtualBounds.Y) * scaleY),
+                top + 1f,
+                bh
+            );
+
+            list.Add(
+                new MonitorViewport(
+                    left,
+                    top,
+                    right - left,
+                    bottom - top,
+                    m.Right - m.Left,
+                    m.Bottom - m.Top
+                )
+            );
+        }
+
+        return list.ToArray();
+    }
+
+    public static (float UMin, float VMin, float UMax, float VMax) ComputeSpanUvBounds(
+        Rect monitor,
+        (int X, int Y, int Width, int Height) virtualBounds
+    )
+    {
+        var vw = Math.Max(1, virtualBounds.Width);
+        var vh = Math.Max(1, virtualBounds.Height);
+        return (
+            (monitor.Left - virtualBounds.X) / (float)vw,
+            (monitor.Top - virtualBounds.Y) / (float)vh,
+            (monitor.Right - virtualBounds.X) / (float)vw,
+            (monitor.Bottom - virtualBounds.Y) / (float)vh
+        );
+    }
+
     public static CompiledSkyShaders CompileShaders()
     {
         var source = LoadEmbeddedShaderSource();
@@ -75,34 +214,75 @@ public sealed class D3D11SkyRenderer : IDisposable
         return new CompiledSkyShaders(vsResult.ToArray(), psResult.ToArray());
     }
 
-    public void RebindTarget(nint hwnd, int virtualWidth, int virtualHeight)
+    private bool IsFactoryCurrent()
+    {
+        if (_swapChain is null)
+            return false;
+
+        try
+        {
+            using var factory = _swapChain.GetParent<IDXGIFactory2>();
+            return factory is not null && factory.IsCurrent;
+        }
+        catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException or COMException)
+        {
+            return false;
+        }
+    }
+
+    public void RebindTarget(
+        nint hwnd,
+        int virtualWidth,
+        int virtualHeight,
+        bool forceRecreate = false,
+        bool forceResize = false
+    )
     {
         if (_disposed || hwnd == 0)
             return;
 
-        if (hwnd == _hwnd)
+        if (
+            !forceRecreate
+            && hwnd == _hwnd
+            && _swapChain is not null
+            && _device is not null
+            && IsFactoryCurrent()
+        )
         {
-            Resize(virtualWidth, virtualHeight);
+            Resize(virtualWidth, virtualHeight, force: forceResize);
             return;
         }
 
         ReleaseDeviceResources();
         _hwnd = hwnd;
-        (_width, _height) = ComputeBackBufferSize(virtualWidth, virtualHeight);
+        _virtualWidth = Math.Max(1, virtualWidth);
+        _virtualHeight = Math.Max(1, virtualHeight);
+        (_width, _height) = ComputeBackBufferSize(_virtualWidth, _virtualHeight);
         InitializeDeviceResources();
     }
 
-    public void Resize(int virtualWidth, int virtualHeight)
+    public void Resize(int virtualWidth, int virtualHeight, bool force = false)
     {
         if (_disposed)
             return;
 
-        var (newW, newH) = ComputeBackBufferSize(virtualWidth, virtualHeight);
-        if (newW == _width && newH == _height && _rtv is not null)
+        var vw = Math.Max(1, virtualWidth);
+        var vh = Math.Max(1, virtualHeight);
+        var (newW, newH) = ComputeBackBufferSize(vw, vh);
+        if (
+            !force
+            && newW == _width
+            && newH == _height
+            && vw == _virtualWidth
+            && vh == _virtualHeight
+            && _rtv is not null
+        )
             return;
 
         _width = newW;
         _height = newH;
+        _virtualWidth = vw;
+        _virtualHeight = vh;
 
         if (_swapChain is null || _device is null)
             return;
@@ -133,7 +313,8 @@ public sealed class D3D11SkyRenderer : IDisposable
     public unsafe bool Render(
         in SkyUniforms uniforms,
         ReadOnlySpan<Rect> monitorBounds,
-        (int X, int Y, int Width, int Height) virtualBounds
+        (int X, int Y, int Width, int Height) virtualBounds,
+        bool spanMonitors = false
     )
     {
         if (_disposed)
@@ -166,28 +347,7 @@ public sealed class D3D11SkyRenderer : IDisposable
             _context.PSSetShader(_pixelShader);
             _context.PSSetConstantBuffer(0, _constantBuffer);
 
-            if (monitorBounds.Length > 1)
-            {
-                _context.ClearRenderTargetView(_rtv, new Vortice.Mathematics.Color4(0, 0, 0, 1));
-                var scaleX = (float)_width / Math.Max(1, virtualBounds.Width);
-                var scaleY = (float)_height / Math.Max(1, virtualBounds.Height);
-
-                foreach (var m in monitorBounds)
-                {
-                    var vpX = Math.Clamp((m.Left - virtualBounds.X) * scaleX, 0f, _width - 1f);
-                    var vpY = Math.Clamp((m.Top - virtualBounds.Y) * scaleY, 0f, _height - 1f);
-                    var vpW = MathF.Max(1f, Math.Min((m.Right - m.Left) * scaleX, _width - vpX));
-                    var vpH = MathF.Max(1f, Math.Min((m.Bottom - m.Top) * scaleY, _height - vpY));
-
-                    var physW = MathF.Max(1f, m.Right - m.Left);
-                    var physH = MathF.Max(1f, m.Bottom - m.Top);
-
-                    WriteConstantBuffer(uniforms, physW, physH);
-                    _context.RSSetViewport(vpX, vpY, vpW, vpH);
-                    _context.Draw(3, 0);
-                }
-            }
-            else
+            if (spanMonitors)
             {
                 WriteConstantBuffer(
                     uniforms,
@@ -196,6 +356,60 @@ public sealed class D3D11SkyRenderer : IDisposable
                 );
                 _context.RSSetViewport(0, 0, _width, _height);
                 _context.Draw(3, 0);
+            }
+            else
+            {
+                var viewports = ComputeMonitorViewports(
+                    monitorBounds,
+                    virtualBounds,
+                    _width,
+                    _height
+                );
+                if (viewports.Length == 0)
+                {
+                    WriteConstantBuffer(
+                        uniforms,
+                        Math.Max(1, virtualBounds.Width),
+                        Math.Max(1, virtualBounds.Height)
+                    );
+                    _context.RSSetViewport(0, 0, _width, _height);
+                    _context.Draw(3, 0);
+                }
+                else if (
+                    viewports.Length == 1
+                    && viewports[0].X <= 0f
+                    && viewports[0].Y <= 0f
+                    && viewports[0].Width >= _width
+                    && viewports[0].Height >= _height
+                )
+                {
+                    WriteConstantBuffer(
+                        uniforms,
+                        viewports[0].PhysicalWidth,
+                        viewports[0].PhysicalHeight
+                    );
+                    _context.RSSetViewport(0, 0, _width, _height);
+                    _context.Draw(3, 0);
+                }
+                else
+                {
+                    // Fill the full back buffer first with a virtual-desktop gradient so any
+                    // dead space around asymmetric/tiny monitors never bleeds black through bilinear filtering.
+                    WriteConstantBuffer(
+                        uniforms,
+                        Math.Max(1, virtualBounds.Width),
+                        Math.Max(1, virtualBounds.Height)
+                    );
+                    _context.RSSetViewport(0, 0, _width, _height);
+                    _context.Draw(3, 0);
+
+                    foreach (var vp in viewports)
+                    {
+                        WriteConstantBuffer(uniforms, vp.PhysicalWidth, vp.PhysicalHeight);
+                        _context.RSSetViewport(vp.X, vp.Y, vp.Width, vp.Height);
+                        _context.Draw(3, 0);
+                    }
+                }
             }
 
             var presentResult = _swapChain.Present(1, PresentFlags.None);
@@ -209,7 +423,8 @@ public sealed class D3D11SkyRenderer : IDisposable
                 return false;
             }
 
-            return presentResult.Success;
+            // Treat DXGI_STATUS_OCCLUDED (non-zero S_OK variant) as deferred so we retry once visible
+            return presentResult.Code == 0;
         }
         catch (Exception ex)
             when (ex

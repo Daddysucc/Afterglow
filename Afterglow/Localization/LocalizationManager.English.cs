@@ -328,6 +328,9 @@ public partial class LocalizationManager
             [nameof(DynamicWallpaperEnabledLabel)] = "Draw the wallpaper",
             [nameof(DynamicWallpaperEnabledTooltip)] =
                 "Renders a smooth physical sky directly behind your desktop icons while leaving your own wallpaper untouched underneath, automatically following the sun, moon, and local weather with 0% GPU usage when settled.",
+            [nameof(WallpaperSpanMonitorsLabel)] = "Span one sky across all monitors",
+            [nameof(WallpaperSpanMonitorsTooltip)] =
+                "Draws a single continuous sky across your entire multi-monitor desktop—aligned from the topmost monitor edge to the bottommost—instead of repeating a separate horizon on each display. Uses zero extra resources when turned off.",
             [nameof(LockScreenMatchedLabel)] = "Show it on the lock screen too",
             [nameof(LockScreenMatchedTooltip)] =
                 "Sets the lock screen picture to the primary display's sky, weather included. It follows the sky every 10 minutes or so, and as you lock the screen. Your own lock screen picture comes back when this is turned off (Windows Spotlight or a slideshow comes back as its current picture, so turn it back on in Settings › Personalization › Lock screen).",

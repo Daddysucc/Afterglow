@@ -313,6 +313,10 @@ public partial class LocalizationManager
         [nameof(DynamicWallpaperEnabledLabel)] = "Hintergrundbild zeichnen",
         [nameof(DynamicWallpaperEnabledTooltip)] =
             "Zeichnet einen weichen physikalischen Himmel direkt hinter die Desktopsymbole, lässt Ihr eigenes Hintergrundbild darunter unberührt und folgt automatisch Sonne, Mond und lokalem Wetter (0 % GPU-Last im Ruhezustand).",
+        [nameof(WallpaperSpanMonitorsLabel)] =
+            "Einen zusammenhängenden Himmel über alle Monitore spannen",
+        [nameof(WallpaperSpanMonitorsTooltip)] =
+            "Zeichnet einen einzigen durchgehenden Himmel über den gesamten Multi-Monitor-Desktop – ausgerichtet von der obersten Monitorkante bis zur untersten –, statt auf jedem Bildschirm einen eigenen Horizont zu wiederholen. Verbraucht ausgeschaltet keinerlei zusätzliche Ressourcen.",
         [nameof(LockScreenMatchedLabel)] = "Auch auf dem Sperrbildschirm zeigen",
         [nameof(LockScreenMatchedTooltip)] =
             "Setzt das Bild des Sperrbildschirms auf den Himmel des Hauptbildschirms, samt Wetter. Es folgt dem Himmel etwa alle 10 Minuten und beim Sperren des Bildschirms. Ihr eigenes Sperrbildschirmbild kehrt zurück, wenn dies ausgeschaltet wird (Windows-Blickpunkt oder eine Diashow kehrt als ihr aktuelles Bild zurück: schalten Sie sie unter Einstellungen › Personalisierung › Sperrbildschirm wieder ein).",

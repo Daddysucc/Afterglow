@@ -1233,6 +1233,7 @@ public class HueServiceSpecs : IDisposable
         var settings = CreateSettings();
         settings.LightWarmth = 3;
         settings.IsHueTurnedOnAtStart = true;
+        settings.IsWallpaperSpanningMonitors = true;
         settings.DayConfiguration = new ColorConfiguration(5000, 0.9);
         using var localization = new Afterglow.Localization.LocalizationManager(settings);
         using var hueService = new HueService(settings);
@@ -1249,6 +1250,7 @@ public class HueServiceSpecs : IDisposable
         // Assert
         settings.LightWarmth.Should().Be(HueLightController.DefaultWarmth);
         settings.IsHueTurnedOnAtStart.Should().BeFalse();
+        settings.IsWallpaperSpanningMonitors.Should().BeFalse();
         settings.IsHueEnabled.Should().BeFalse();
         settings.HueRoomIds.Should().BeNull();
 

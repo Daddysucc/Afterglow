@@ -39,6 +39,24 @@
                     />
                 </Grid>
 
+                <!--  One contiguous sky spanning all connected displays  -->
+                <Grid
+                    ColumnDefinitions="*,Auto"
+                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
+                    ToolTip.Tip="{Binding LocalizationManager.WallpaperSpanMonitorsTooltip}"
+                >
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="setting-label"
+                        Text="{Binding LocalizationManager.WallpaperSpanMonitorsLabel}"
+                    />
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding IsWallpaperSpanningMonitors}"
+                    />
+                </Grid>
+
                 <!--  The lock screen too (the primary display's sky)  -->
                 <Grid
                     ColumnDefinitions="*,Auto"

@@ -115,6 +115,7 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
         SettingsService.HueShutdownBrightness = defaults.HueShutdownBrightness;
         SettingsService.IsHueTurnedOnAtStart = defaults.IsHueTurnedOnAtStart;
         SettingsService.IsDynamicWallpaperEnabled = defaults.IsDynamicWallpaperEnabled;
+        SettingsService.IsWallpaperSpanningMonitors = defaults.IsWallpaperSpanningMonitors;
         SettingsService.IsAccentColorMatched = defaults.IsAccentColorMatched;
         SettingsService.IsLockScreenMatched = defaults.IsLockScreenMatched;
     }
@@ -126,6 +127,12 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
     {
         get => SettingsService.IsDynamicWallpaperEnabled;
         set => SettingsService.IsDynamicWallpaperEnabled = value;
+    }
+
+    public bool IsWallpaperSpanningMonitors
+    {
+        get => SettingsService.IsWallpaperSpanningMonitors;
+        set => SettingsService.IsWallpaperSpanningMonitors = value;
     }
 
     public bool IsAccentColorMatched

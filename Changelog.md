@@ -2,6 +2,12 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.12.4
+
+- Fixed dynamic wallpaper alignment and recovery across `Win+P` display mode switches, monitor disconnects/reconnects, mixed DPI scaling, and asymmetric multi-monitor layouts.
+- Added an optional **Span one sky across all monitors** setting to render one continuous sky aligned from the topmost to the bottommost monitor edge across any layout.
+- Fixed startup black-screen flicker while waiting for weather, instant wallpaper restoration on disable/exit, and lower CPU usage while paused behind fullscreen or maximized windows.
+
 ## 3.12.3
 
 - Prevented multi-bulb fixtures (such as chandeliers) from dropping Hue updates via ZCL-aware Zigbee pacing, slider debouncing, and calm sequential confirmation.

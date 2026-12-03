@@ -248,6 +248,11 @@ public partial class SettingsService : SettingsBase
     [ObservableProperty]
     public partial bool IsDynamicWallpaperEnabled { get; set; }
 
+    // Draws one continuous sky spanning the entire multi-monitor desktop bounding box instead of
+    // repeating a separate sky and horizon on each display
+    [ObservableProperty]
+    public partial bool IsWallpaperSpanningMonitors { get; set; }
+
     // Along with the dynamic wallpaper, the Windows accent color is set to the light's color and
     // brightness exactly (for Windows Dynamic Lighting), rather than picked from the wallpaper
     [ObservableProperty]

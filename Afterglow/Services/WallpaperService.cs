@@ -85,6 +85,7 @@ public class WallpaperService : IDisposable
     private long _snapshotSeq;
     private volatile bool _forceJumpRequested = true;
     private volatile bool _surfaceReattachRequested;
+    private volatile bool _spanMonitors;
     private volatile bool _isDisplayOff;
     private volatile bool _isSessionLocked;
 
@@ -121,6 +122,7 @@ public class WallpaperService : IDisposable
         _settingsSubscription = settingsService.WatchProperties(
             [
                 o => o.IsDynamicWallpaperEnabled,
+                o => o.IsWallpaperSpanningMonitors,
                 o => o.IsAccentColorMatched,
                 o => o.IsLockScreenMatched,
                 o => o.Location,
@@ -156,6 +158,7 @@ public class WallpaperService : IDisposable
                     {
                         _forceJumpRequested = true;
                         _surfaceReattachRequested = true;
+                        SignalRenderWorker();
                     }
                     Dispatcher.UIThread.Post(OnSessionPowerStateChanged);
                 }
@@ -164,7 +167,10 @@ public class WallpaperService : IDisposable
             {
                 _isSessionLocked = isLocked;
                 if (!isLocked)
+                {
                     _forceJumpRequested = true;
+                    SignalRenderWorker();
+                }
                 Dispatcher.UIThread.Post(OnSessionPowerStateChanged);
             }),
             SessionEvents.RegisterSleep(isSuspending =>
@@ -173,6 +179,7 @@ public class WallpaperService : IDisposable
                 {
                     _forceJumpRequested = true;
                     _surfaceReattachRequested = true;
+                    SignalRenderWorker();
                     Dispatcher.UIThread.Post(
                         OnSessionPowerStateChanged,
                         DispatcherPriority.Background
@@ -184,6 +191,7 @@ public class WallpaperService : IDisposable
                 () =>
                 {
                     _surfaceReattachRequested = true;
+                    SignalRenderWorker();
                     Dispatcher.UIThread.Post(NotifyTargetChanged);
                 }
             )
@@ -205,6 +213,10 @@ public class WallpaperService : IDisposable
         if (!_isStarted)
             return;
 
+        var nextSpan = _settingsService.IsWallpaperSpanningMonitors;
+        var spanChanged = _spanMonitors != nextSpan;
+        _spanMonitors = nextSpan;
+
         if (IsEnabled)
         {
             if (!_legacyWallpapersCleaned)
@@ -214,6 +226,9 @@ public class WallpaperService : IDisposable
             }
 
             StartRenderWorker();
+
+            if (spanChanged)
+                SignalRenderWorker();
 
             if (_targetTimer is null)
             {
@@ -283,6 +298,7 @@ public class WallpaperService : IDisposable
     public void ShowNow()
     {
         _forceJumpRequested = true;
+        SignalRenderWorker();
         NotifyTargetChanged();
     }
 
@@ -292,6 +308,15 @@ public class WallpaperService : IDisposable
             return;
 
         SampleTargetAndSync();
+    }
+
+    private void SignalRenderWorker()
+    {
+        lock (_renderControlGate)
+        {
+            if (_renderCts is { IsCancellationRequested: false })
+                _wakeSignal?.Set();
+        }
     }
 
     private void StartRenderWorker()
@@ -330,15 +355,19 @@ public class WallpaperService : IDisposable
             _renderThread = null;
             _renderCts = null;
             _wakeSignal = null;
+
+            cts?.Cancel();
+            signal?.Set();
         }
 
         if (cts is not null)
         {
-            cts.Cancel();
-            signal?.Set();
-            thread?.Join(TimeSpan.FromSeconds(2));
-            cts.Dispose();
-            signal?.Dispose();
+            var exited = thread is null || thread.Join(TimeSpan.FromSeconds(3));
+            if (exited)
+            {
+                cts.Dispose();
+                signal?.Dispose();
+            }
         }
     }
 
@@ -440,7 +469,7 @@ public class WallpaperService : IDisposable
         {
             var seq = Interlocked.Increment(ref _snapshotSeq);
             _snapshot = new RenderSnapshot(target, seq);
-            _wakeSignal?.Set();
+            SignalRenderWorker();
         }
 
         var pollInterval = target.IsPreviewPlaying
@@ -587,8 +616,13 @@ public class WallpaperService : IDisposable
                                 .Select(m => m.TryGetBounds())
                                 .FirstOrDefault();
 
-                        var w = bounds is { } b1 ? Math.Clamp(b1.Right - b1.Left, 640, 2560) : 1920;
-                        var h = bounds is { } b2 ? Math.Clamp(b2.Bottom - b2.Top, 480, 1440) : 1080;
+                        var (w, h) = bounds is { } b
+                            ? D3D11SkyRenderer.ComputeBackBufferSize(
+                                b.Right - b.Left,
+                                b.Bottom - b.Top,
+                                maxDimension: 2560
+                            )
+                            : (1920, 1080);
                         var path = Path.Combine(_dirPath, LockScreenImageFileName);
 
                         RenderGradientToPng(grad, w, h, path);
@@ -617,6 +651,7 @@ public class WallpaperService : IDisposable
 
     private static Rect[] QueryMonitorBounds()
     {
+        var seen = new HashSet<Rect>();
         var list = new List<Rect>();
         foreach (var monitor in Afterglow.PlatformInterop.Monitor.GetAll())
         {
@@ -624,11 +659,40 @@ public class WallpaperService : IDisposable
                 monitor.TryGetBounds() is { } bounds
                 && bounds.Right > bounds.Left
                 && bounds.Bottom > bounds.Top
+                && seen.Add(bounds)
             )
                 list.Add(bounds);
         }
 
+        list.Sort(
+            static (a, b) =>
+            {
+                var cmp = a.Left.CompareTo(b.Left);
+                if (cmp != 0)
+                    return cmp;
+                cmp = a.Top.CompareTo(b.Top);
+                if (cmp != 0)
+                    return cmp;
+                cmp = a.Right.CompareTo(b.Right);
+                return cmp != 0 ? cmp : a.Bottom.CompareTo(b.Bottom);
+            }
+        );
+
         return list.ToArray();
+    }
+
+    private static bool MonitorBoundsEqual(Rect[] a, Rect[] b)
+    {
+        if (a.Length != b.Length)
+            return false;
+
+        for (var i = 0; i < a.Length; i++)
+        {
+            if (a[i] != b[i])
+                return false;
+        }
+
+        return true;
     }
 
     private void RenderLoop(CancellationToken token, AutoResetEvent wakeSignal)
@@ -636,6 +700,7 @@ public class WallpaperService : IDisposable
         var backoffSeconds = 5;
         while (!token.IsCancellationRequested)
         {
+            var sessionWatch = Stopwatch.StartNew();
             try
             {
                 RunRenderSession(token, wakeSignal);
@@ -644,7 +709,10 @@ public class WallpaperService : IDisposable
             catch (Exception ex)
             {
                 Debug.WriteLine($"Sky wallpaper render session recovered from error: {ex}");
-                wakeSignal.WaitOne(backoffSeconds * 1000);
+                if (sessionWatch.Elapsed >= TimeSpan.FromSeconds(30))
+                    backoffSeconds = 5;
+
+                token.WaitHandle.WaitOne(backoffSeconds * 1000);
                 backoffSeconds = Math.Min(60, backoffSeconds * 2);
             }
         }
@@ -652,18 +720,36 @@ public class WallpaperService : IDisposable
 
     private void RunRenderSession(CancellationToken token, AutoResetEvent wakeSignal)
     {
+        // Wait for the initial snapshot (e.g., while startup weather loads) before creating the
+        // WorkerW host window so the user's wallpaper isn't covered by an undrawn black host.
+        while (!token.IsCancellationRequested && _snapshot is null)
+            wakeSignal.WaitOne(Timeout.Infinite);
+
+        if (token.IsCancellationRequested)
+            return;
+
         using var host = new WorkerWHost();
-        var initBounds = host.VirtualBounds;
         var monitorBounds = QueryMonitorBounds();
-        using var renderer = new D3D11SkyRenderer(host.Handle, initBounds.Width, initBounds.Height);
+        var systemVirtual = WorkerWHost.QueryVirtualBounds();
+        var virtualBounds = D3D11SkyRenderer.ResolveVirtualBounds(monitorBounds, systemVirtual);
+        var initSync = host.SyncWithDesktop(
+            forceReattach: false,
+            targetVirtualBounds: virtualBounds
+        );
+        using var renderer = new D3D11SkyRenderer(
+            host.Handle,
+            virtualBounds.Width,
+            virtualBounds.Height
+        );
 
         var surfaceInvalidated = true;
+        var topologyCheckRequested = false;
+        var lastMonitorBounds = monitorBounds;
+        var lastVirtualBounds = virtualBounds;
+
         host.SurfaceInvalidated += (_, _) =>
         {
-            var (_, _, rw, rh) = host.VirtualBounds;
-            monitorBounds = QueryMonitorBounds();
-            renderer.RebindTarget(host.Handle, rw, rh);
-            surfaceInvalidated = true;
+            topologyCheckRequested = true;
             wakeSignal.Set();
         };
 
@@ -675,28 +761,171 @@ public class WallpaperService : IDisposable
         var cachedPaused = false;
         var hasDeferredRender = false;
         SkyUniforms? lastPresentedUniforms = null;
+        bool? lastPresentedSpanMonitors = null;
         RenderSnapshot? lastComputedSnap = null;
         SkyGradient lastComputedGradient = default;
+
+        // Explorer moves/recreates WorkerW asynchronously after WM_DISPLAYCHANGE; run a brief,
+        // bounded settle sequence to catch late layout updates, then drop back to 0-wakeup idle.
+        int[] settleDelaysMs = [150, 450, 1000, 2000, 3500];
+        var maxSettleSpan = TimeSpan.FromSeconds(10);
+        var settleIndex = -1;
+        TimeSpan? nextSettleAt = null;
+        TimeSpan? settleStartedAt = null;
+        var settleAnchor = TimeSpan.Zero;
+
+        void ArmSettle(TimeSpan now, bool resetAnchor)
+        {
+            settleStartedAt ??= now;
+            if (now - settleStartedAt.Value >= maxSettleSpan)
+            {
+                settleIndex = -1;
+                nextSettleAt = null;
+                return;
+            }
+
+            if (resetAnchor || settleIndex < 0)
+            {
+                settleAnchor = now;
+                settleIndex = 0;
+                nextSettleAt = now + TimeSpan.FromMilliseconds(settleDelaysMs[0]);
+            }
+        }
+
+        if (!initSync.IsParentAligned || virtualBounds != systemVirtual)
+            ArmSettle(activityStopwatch.Elapsed, resetAnchor: true);
 
         while (!token.IsCancellationRequested)
         {
             host.PumpEvents();
 
-            if (_surfaceReattachRequested)
-            {
+            var nowLoop = activityStopwatch.Elapsed;
+            var forceReattach = _surfaceReattachRequested;
+            if (forceReattach)
                 _surfaceReattachRequested = false;
-                host.Reattach();
-                monitorBounds = QueryMonitorBounds();
-                var (_, _, rw, rh) = host.VirtualBounds;
-                renderer.RebindTarget(host.Handle, rw, rh);
-                surfaceInvalidated = true;
-            }
-            else if (host.EnsureAttached())
+            if (host.ConsumePendingForceReattach())
+                forceReattach = true;
+
+            var settleDue = nextSettleAt is { } due && nowLoop >= due;
+            if (forceReattach || topologyCheckRequested || settleDue)
             {
-                monitorBounds = QueryMonitorBounds();
-                var (_, _, rw, rh) = host.VirtualBounds;
-                renderer.RebindTarget(host.Handle, rw, rh);
-                surfaceInvalidated = true;
+                if (forceReattach || topologyCheckRequested)
+                {
+                    settleStartedAt = nowLoop;
+                    ArmSettle(nowLoop, resetAnchor: true);
+                }
+
+                topologyCheckRequested = false;
+
+                var currentMonitors = QueryMonitorBounds();
+                var currentSystemVirtual = WorkerWHost.QueryVirtualBounds();
+                var isHeadless =
+                    currentMonitors.Length == 0
+                    && currentSystemVirtual.Width <= 1
+                    && currentSystemVirtual.Height <= 1;
+
+                if (isHeadless)
+                {
+                    monitorBounds = currentMonitors;
+                    lastMonitorBounds = currentMonitors;
+                    surfaceInvalidated = true;
+                    settleIndex = -1;
+                    nextSettleAt = null;
+                    settleStartedAt = null;
+                }
+                else
+                {
+                    var currentVirtual = D3D11SkyRenderer.ResolveVirtualBounds(
+                        currentMonitors,
+                        currentSystemVirtual
+                    );
+                    var sync = host.SyncWithDesktop(forceReattach, currentVirtual);
+                    var layoutChanged =
+                        sync.HandleChanged
+                        || sync.ParentChanged
+                        || sync.BoundsChanged
+                        || currentVirtual != lastVirtualBounds
+                        || !MonitorBoundsEqual(currentMonitors, lastMonitorBounds);
+
+                    if (layoutChanged || forceReattach)
+                    {
+                        monitorBounds = currentMonitors;
+                        lastMonitorBounds = currentMonitors;
+                        lastVirtualBounds = currentVirtual;
+                        virtualBounds = currentVirtual;
+                        renderer.RebindTarget(
+                            host.Handle,
+                            currentVirtual.Width,
+                            currentVirtual.Height,
+                            forceRecreate: sync.HandleChanged || sync.ParentChanged,
+                            forceResize: sync.BoundsChanged || layoutChanged || forceReattach
+                        );
+                        surfaceInvalidated = true;
+
+                        if (settleDue && layoutChanged)
+                            ArmSettle(nowLoop, resetAnchor: true);
+                    }
+                    else if (settleDue)
+                    {
+                        settleIndex++;
+                        var nextAt =
+                            settleIndex < settleDelaysMs.Length
+                                ? settleAnchor
+                                    + TimeSpan.FromMilliseconds(settleDelaysMs[settleIndex])
+                                : (TimeSpan?)null;
+                        if (
+                            nextAt is { } validNext
+                            && settleStartedAt is { } started
+                            && validNext - started < maxSettleSpan
+                        )
+                        {
+                            nextSettleAt = validNext;
+                        }
+                        else
+                        {
+                            settleIndex = -1;
+                            nextSettleAt = null;
+                            settleStartedAt = null;
+                        }
+                    }
+                }
+            }
+            else if (nextSettleAt is null && !host.IsAttachedAndVisible())
+            {
+                var currentMonitors = QueryMonitorBounds();
+                var currentSystemVirtual = WorkerWHost.QueryVirtualBounds();
+                if (
+                    currentMonitors.Length == 0
+                    && currentSystemVirtual.Width <= 1
+                    && currentSystemVirtual.Height <= 1
+                )
+                {
+                    monitorBounds = currentMonitors;
+                    lastMonitorBounds = currentMonitors;
+                    surfaceInvalidated = true;
+                }
+                else
+                {
+                    var currentVirtual = D3D11SkyRenderer.ResolveVirtualBounds(
+                        currentMonitors,
+                        currentSystemVirtual
+                    );
+                    host.SyncWithDesktop(forceReattach: false, targetVirtualBounds: currentVirtual);
+                    monitorBounds = currentMonitors;
+                    lastMonitorBounds = currentMonitors;
+                    lastVirtualBounds = currentVirtual;
+                    virtualBounds = currentVirtual;
+                    renderer.RebindTarget(
+                        host.Handle,
+                        currentVirtual.Width,
+                        currentVirtual.Height,
+                        forceRecreate: true,
+                        forceResize: true
+                    );
+                    surfaceInvalidated = true;
+                    settleStartedAt = nowLoop;
+                    ArmSettle(nowLoop, resetAnchor: true);
+                }
             }
 
             var snap = _snapshot;
@@ -729,7 +958,8 @@ public class WallpaperService : IDisposable
                 sceneState.Step(dt, lastComputedGradient, rate: 3.0);
             }
 
-            var virtualBounds = host.VirtualBounds;
+            var spanMonitors = _spanMonitors;
+            var modeChanged = lastPresentedSpanMonitors != spanMonitors;
             var uniforms = BuildUniforms(
                 sceneState.CurrentGradient,
                 virtualBounds.Width,
@@ -737,6 +967,7 @@ public class WallpaperService : IDisposable
             );
             var needsPresent =
                 surfaceInvalidated
+                || modeChanged
                 || lastPresentedUniforms is not { } prev
                 || !uniforms.Equals(prev);
 
@@ -745,6 +976,8 @@ public class WallpaperService : IDisposable
                 var elapsed = activityStopwatch.Elapsed;
                 if (
                     immediate
+                    || surfaceInvalidated
+                    || modeChanged
                     || hasDeferredRender
                     || elapsed - lastActivityCheck >= TimeSpan.FromSeconds(1)
                 )
@@ -757,9 +990,10 @@ public class WallpaperService : IDisposable
                 {
                     hasDeferredRender = true;
                 }
-                else if (renderer.Render(in uniforms, monitorBounds, virtualBounds))
+                else if (renderer.Render(in uniforms, monitorBounds, virtualBounds, spanMonitors))
                 {
                     lastPresentedUniforms = uniforms;
+                    lastPresentedSpanMonitors = spanMonitors;
                     surfaceInvalidated = false;
                     hasDeferredRender = false;
                 }
@@ -773,20 +1007,25 @@ public class WallpaperService : IDisposable
                 hasDeferredRender = false;
             }
 
-            var isSettled = sceneState.IsSettled(lastComputedGradient) && !surfaceInvalidated;
-            if (snap.Target.IsPreviewPlaying || !isSettled)
+            var isAnimating = !sceneState.IsSettled(lastComputedGradient);
+            var isPendingPresent = surfaceInvalidated || lastPresentedSpanMonitors != spanMonitors;
+            var waitTimeoutMs =
+                hasDeferredRender ? 1500
+                : (snap.Target.IsPreviewPlaying || isAnimating || isPendingPresent) ? 33
+                : Timeout.Infinite;
+
+            if (nextSettleAt is { } nextCheck)
             {
-                host.WaitForMessageOrSignal(wakeSignal, 33);
+                var remainingMs = Math.Max(
+                    1,
+                    (int)Math.Ceiling((nextCheck - activityStopwatch.Elapsed).TotalMilliseconds)
+                );
+                if (waitTimeoutMs == Timeout.Infinite || remainingMs < waitTimeoutMs)
+                    waitTimeoutMs = remainingMs;
             }
-            else if (hasDeferredRender)
-            {
-                host.WaitForMessageOrSignal(wakeSignal, 1500);
-            }
-            else
-            {
-                // True 0-wakeup idle until a new snapshot or Win32 display/shell event arrives
-                host.WaitForMessageOrSignal(wakeSignal, Timeout.Infinite);
-            }
+
+            // True 0-wakeup idle once settled and outside the post-display-change settle window
+            host.WaitForMessageOrSignal(wakeSignal, waitTimeoutMs);
         }
     }
 
@@ -802,7 +1041,7 @@ public class WallpaperService : IDisposable
             return true;
 
         var monitorCount = Afterglow.PlatformInterop.Monitor.GetAll().Count;
-        if (monitorCount > 0 && DesktopCoverage.GetCoveredMonitorBounds().Count >= monitorCount)
+        if (monitorCount == 0 || DesktopCoverage.GetCoveredMonitorBounds().Count >= monitorCount)
             return true;
 
         return false;
