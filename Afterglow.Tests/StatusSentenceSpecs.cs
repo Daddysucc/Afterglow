@@ -53,7 +53,8 @@ public class StatusSentenceSpecs : IDisposable
         bool isGrayscaleTemperatureShiftEnabled = true,
         bool isDefaultToDayConfigurationEnabled = false,
         TimeSpan? grayscaleSnoozeRemaining = null,
-        bool isGrayscaleHeldUntilScheduleChange = false
+        bool isGrayscaleHeldUntilScheduleChange = false,
+        string? gameName = null
     ) =>
         StatusSentenceBuilder.Build(
             new StatusSentenceContext(
@@ -71,7 +72,8 @@ public class StatusSentenceSpecs : IDisposable
                 isGrayscaleTemperatureShiftEnabled,
                 isDefaultToDayConfigurationEnabled,
                 grayscaleSnoozeRemaining,
-                isGrayscaleHeldUntilScheduleChange
+                isGrayscaleHeldUntilScheduleChange,
+                gameName
             ),
             _localization
         );
@@ -158,6 +160,7 @@ public class StatusSentenceSpecs : IDisposable
     [InlineData(PauseReason.FullScreen)]
     [InlineData(PauseReason.ScreenLocked)]
     [InlineData(PauseReason.Whitelist)]
+    [InlineData(PauseReason.Game)]
     public void I_can_see_a_pause_explained_rather_than_grayscale_while_paused(PauseReason reason)
     {
         // Act & assert
@@ -183,6 +186,57 @@ public class StatusSentenceSpecs : IDisposable
         Build(CycleStage.Night, pauseReason: reason, isDefaultToDayConfigurationEnabled: true)
             .Should()
             .Be(expected);
+    }
+
+    [Fact]
+    public void I_can_see_which_game_I_am_playing_while_it_pauses_the_screen()
+    {
+        // Act & assert
+        Build(CycleStage.Night, pauseReason: PauseReason.Game, gameName: "Hades II")
+            .Should()
+            .Be("Paused while you play Hades II.");
+    }
+
+    [Fact]
+    public void I_can_see_that_a_game_restores_my_daytime_configuration_when_set_to_do_so()
+    {
+        // Act & assert
+        Build(
+                CycleStage.Night,
+                pauseReason: PauseReason.Game,
+                gameName: "Hades II",
+                isDefaultToDayConfigurationEnabled: true
+            )
+            .Should()
+            .Be("Paused for Hades II with daytime colors.");
+    }
+
+    [Theory]
+    [InlineData(false, "Paused automatically with native color restored.")]
+    [InlineData(true, "Paused automatically with daytime configuration restored.")]
+    public void I_can_see_a_game_pause_explained_while_the_game_is_not_known_yet(
+        bool isDefaultToDayConfigurationEnabled,
+        string expected
+    )
+    {
+        // Act & assert
+        Build(
+                CycleStage.Night,
+                pauseReason: PauseReason.Game,
+                gameName: null,
+                isDefaultToDayConfigurationEnabled: isDefaultToDayConfigurationEnabled
+            )
+            .Should()
+            .Be(expected);
+    }
+
+    [Fact]
+    public void I_do_not_see_a_game_named_when_something_else_pauses_the_screen()
+    {
+        // Act & assert
+        Build(CycleStage.Night, pauseReason: PauseReason.FullScreen, gameName: "Hades II")
+            .Should()
+            .Be("Paused while a fullscreen application is active.");
     }
 
     [Fact]

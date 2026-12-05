@@ -103,6 +103,165 @@
                     </Border>
                 </Panel>
 
+                <!--  Games (windowed or fullscreen)  -->
+                <Border Classes="row">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.PauseWhenGamingLabel}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                Text="{Binding LocalizationManager.PauseWhenGamingTooltip}"
+                            />
+                        </StackPanel>
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            IsChecked="{Binding IsPauseWhenGamingEnabled}"
+                            AutomationProperties.Name="{Binding LocalizationManager.PauseWhenGamingLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.PauseWhenGamingTooltip}"
+                        />
+                    </Grid>
+                </Border>
+                <Panel IsVisible="{Binding IsPauseWhenGamingEnabled}">
+                    <Border Classes="sub-row-line" />
+                    <StackPanel>
+                        <Border Classes="sub-row">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                <TextBlock
+                                    Classes="setting-label sub"
+                                    Text="{Binding LocalizationManager.PerMonitorGamePauseLabel}"
+                                />
+                                <ToggleSwitch
+                                    Grid.Column="1"
+                                    IsChecked="{Binding IsPerMonitorGamePauseEnabled}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.PerMonitorGamePauseLabel}"
+                                    ToolTip.Tip="{Binding LocalizationManager.PerMonitorGamePauseTooltip}"
+                                />
+                            </Grid>
+                        </Border>
+
+                        <!--  Recent detections, each of which can be said not to be a game  -->
+                        <StackPanel Margin="16,2,0,9" Spacing="6">
+                            <TextBlock
+                                Classes="setting-label sub"
+                                Text="{Binding LocalizationManager.RecentGamesLabel}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                IsVisible="{Binding !HasRecentGames}"
+                                Text="{Binding LocalizationManager.RecentGamesEmptyText}"
+                            />
+                            <Border Classes="list" IsVisible="{Binding HasRecentGames}">
+                                <ItemsControl ItemsSource="{Binding RecentGames}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="settings:RecentGameItem">
+                                            <Border
+                                                Padding="11,7"
+                                                BorderBrush="{DynamicResource InsetDividerBrush}"
+                                                BorderThickness="0,0,0,1"
+                                            >
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                    <StackPanel
+                                                        Background="Transparent"
+                                                        ToolTip.Tip="{Binding Path}"
+                                                    >
+                                                        <TextBlock
+                                                            FontSize="13"
+                                                            FontWeight="Medium"
+                                                            Foreground="{DynamicResource TextPrimaryBrush}"
+                                                            Text="{Binding Name}"
+                                                            TextTrimming="CharacterEllipsis"
+                                                        />
+                                                        <TextBlock
+                                                            FontSize="12"
+                                                            Foreground="{DynamicResource TextMutedBrush}"
+                                                            Text="{Binding Details}"
+                                                            TextTrimming="CharacterEllipsis"
+                                                        />
+                                                        <TextBlock
+                                                            FontSize="11"
+                                                            Foreground="{DynamicResource TextDimBrush}"
+                                                            Text="{Binding Path}"
+                                                            TextTrimming="PrefixCharacterEllipsis"
+                                                        />
+                                                    </StackPanel>
+                                                    <Button
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Command="{Binding #UserControl.((settings:RulesSettingsTabViewModel)DataContext).MarkAsNotAGameCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="{Binding #UserControl.((settings:RulesSettingsTabViewModel)DataContext).LocalizationManager.NotAGameButton}"
+                                                        Theme="{StaticResource SecondaryButton}"
+                                                        AutomationProperties.Name="{Binding #UserControl.((settings:RulesSettingsTabViewModel)DataContext).LocalizationManager.NotAGameButton}"
+                                                        ToolTip.Tip="{Binding #UserControl.((settings:RulesSettingsTabViewModel)DataContext).LocalizationManager.NotAGameTooltip}"
+                                                    />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+
+                            <!--  What was said not to be a game, to undo it  -->
+                            <WrapPanel
+                                Margin="0,4,0,0"
+                                IsVisible="{Binding HasNonGames}"
+                                ItemSpacing="8"
+                                LineSpacing="8"
+                            >
+                                <TextBlock
+                                    Margin="0,0,4,0"
+                                    Classes="setting-label sub"
+                                    Text="{Binding LocalizationManager.NonGamesLabel}"
+                                />
+                                <ItemsControl ItemsSource="{Binding NonGames}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="settings:NonGameItem">
+                                            <Border
+                                                Padding="10,3,6,3"
+                                                Background="{DynamicResource InsetBrush}"
+                                                BorderBrush="{DynamicResource InsetBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                ToolTip.Tip="{Binding Key}"
+                                            >
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <TextBlock
+                                                        VerticalAlignment="Center"
+                                                        FontSize="12"
+                                                        FontWeight="Medium"
+                                                        Foreground="{DynamicResource TextSecondaryBrush}"
+                                                        Text="{Binding Name}"
+                                                    />
+                                                    <Button
+                                                        Width="18"
+                                                        Height="18"
+                                                        Padding="0"
+                                                        Command="{Binding #UserControl.((settings:RulesSettingsTabViewModel)DataContext).UnmarkAsNotAGameCommand}"
+                                                        CommandParameter="{Binding Key}"
+                                                        Content="×"
+                                                        CornerRadius="9"
+                                                        Theme="{StaticResource GhostButton}"
+                                                        AutomationProperties.Name="{Binding #UserControl.((settings:RulesSettingsTabViewModel)DataContext).LocalizationManager.RemoveNonGameTooltip}"
+                                                        ToolTip.Tip="{Binding #UserControl.((settings:RulesSettingsTabViewModel)DataContext).LocalizationManager.RemoveNonGameTooltip}"
+                                                    />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Panel>
+
                 <!--  Locked screen  -->
                 <Border Classes="row">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">

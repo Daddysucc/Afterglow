@@ -181,6 +181,9 @@ public partial class LocalizationManager
             [nameof(PausedScreenLockedLabel)] = "已暫停（螢幕已鎖定）",
             [nameof(PausedFullScreenLabel)] = "已暫停（全螢幕應用程式）",
             [nameof(PausedWhitelistLabel)] = "已暫停（白名單應用程式）",
+            [nameof(StatusPausedGameText)] = "正在玩 {0}，已暫停。",
+            [nameof(StatusPausedGameDayText)] = "正在玩 {0}，已暫停並恢復白天設定。",
+            [nameof(PausedGameLabel)] = "已暫停（遊戲）",
             [nameof(PausedCaption)] = "{0} · {1} K（亮度 {2}）",
             [nameof(SolarEventPastText)] = "{0}：{1}前",
             [nameof(SolarEventFutureText)] = "{0}：{1}後",
@@ -436,6 +439,22 @@ public partial class LocalizationManager
             [nameof(PerMonitorFullscreenPauseLabel)] = "僅暫停執行全螢幕應用程式的顯示器",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "當全螢幕應用程式位於前景時，僅在執行該應用程式的顯示器上恢復正常色彩，其他顯示器繼續跟隨週期",
+            [nameof(PauseWhenGamingLabel)] = "玩遊戲時暫停",
+            [nameof(PauseWhenGamingTooltip)] =
+                "當遊戲位於前景時恢復正常色彩，無論是全螢幕還是視窗模式。遊戲透過 Game Bar 以及 Steam、Epic、EA、Ubisoft、GOG、Riot 和 Xbox 的遊戲庫辨識。",
+            [nameof(PerMonitorGamePauseLabel)] = "僅暫停顯示遊戲的顯示器",
+            [nameof(PerMonitorGamePauseTooltip)] =
+                "其他顯示器保持調整，使用其他應用程式時遊戲所在的顯示器仍保持暫停。關閉時，遊戲位於前景期間將暫停所有顯示器。",
+            [nameof(RecentGamesLabel)] = "最近偵測到",
+            [nameof(RecentGamesEmptyText)] = "尚未偵測到遊戲。你玩過的遊戲會顯示在這裡。",
+            [nameof(NotAGameButton)] = "不是遊戲",
+            [nameof(NotAGameTooltip)] = "不再為此應用程式暫停",
+            [nameof(NonGamesLabel)] = "非遊戲",
+            [nameof(RemoveNonGameTooltip)] = "重新視為遊戲",
+            [nameof(GameReasonKnownText)] = "{0} 已知",
+            [nameof(GameReasonFolderText)] = "{0} 資料夾",
+            [nameof(GameReasonLauncherText)] = "由 {0} 啟動",
+            [nameof(GamePathHiddenText)] = "遊戲隱藏了路徑",
             [nameof(StreamingAutoPauseLabel)] = "遠端串流時暫停（Sunshine / RDP）",
             [nameof(StreamingAutoPauseTooltip)] =
                 "當這台電腦正透過 Sunshine 串流或透過遠端桌面存取時，在所有顯示器上恢復正常色彩",

@@ -100,6 +100,8 @@ public class LocalizationSpecs : IDisposable
         nameof(LocalizationManager.StatusPausedAutomaticallyText),
         nameof(LocalizationManager.StatusPausedRemoteStreamingDayText),
         nameof(LocalizationManager.StatusPausedAutomaticallyDayText),
+        nameof(LocalizationManager.StatusPausedGameText),
+        nameof(LocalizationManager.StatusPausedGameDayText),
         nameof(LocalizationManager.StatusGrayscaleText),
         nameof(LocalizationManager.StatusGrayscaleNeutralText),
         nameof(LocalizationManager.StatusGrayscaleHeldText),
@@ -195,6 +197,34 @@ public class LocalizationSpecs : IDisposable
                 string.Format(Get(nameof(LocalizationManager.StatusGrayscaleSnoozedText)), d)
             )
             .ToArray();
+
+        // Assert
+        var maxLength =
+            language == Language.English ? MaxEnglishStatusSentenceLength : MaxStatusSentenceLength;
+
+        sentences.Should().AllSatisfy(s => s.Length.Should().BeLessThanOrEqualTo(maxLength, s));
+        sentences.Should().AllSatisfy(s => s.Should().NotContainAny("·", "—", "–"));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllLanguages))]
+    public void I_can_read_which_game_pauses_the_screen_in_full_in_the_dashboard_header(
+        Language language
+    )
+    {
+        // Arrange
+        var localization = LocalizationManager.GetLocalization(language);
+        string Get(string key) => LocalizationManager.Resolve(localization, key);
+
+        // The longest name a game is shown with
+        var name = new string('W', Utils.GameDetectionText.MaxStatusNameLength);
+
+        // Act
+        var sentences = new[]
+        {
+            string.Format(Get(nameof(LocalizationManager.StatusPausedGameText)), name),
+            string.Format(Get(nameof(LocalizationManager.StatusPausedGameDayText)), name),
+        };
 
         // Assert
         var maxLength =

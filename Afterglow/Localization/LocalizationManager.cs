@@ -138,6 +138,8 @@ public partial class LocalizationManager
     public string StatusPausedAutomaticallyText => Get();
     public string StatusPausedRemoteStreamingDayText => Get();
     public string StatusPausedAutomaticallyDayText => Get();
+    public string StatusPausedGameText => Get();
+    public string StatusPausedGameDayText => Get();
     public string StatusGrayscaleText => Get();
     public string StatusGrayscaleNeutralText => Get();
     public string StatusGrayscaleSnoozedText => Get();
@@ -147,6 +149,7 @@ public partial class LocalizationManager
     public string PausedScreenLockedLabel => Get();
     public string PausedFullScreenLabel => Get();
     public string PausedWhitelistLabel => Get();
+    public string PausedGameLabel => Get();
     public string PausedCaption => Get();
     public string SolarEventPastText => Get();
     public string SolarEventFutureText => Get();
@@ -501,6 +504,20 @@ public partial class LocalizationManager
     public string UpdateCheckUnavailableText => Get();
     public string PerMonitorFullscreenPauseLabel => Get();
     public string PerMonitorFullscreenPauseTooltip => Get();
+    public string PauseWhenGamingLabel => Get();
+    public string PauseWhenGamingTooltip => Get();
+    public string PerMonitorGamePauseLabel => Get();
+    public string PerMonitorGamePauseTooltip => Get();
+    public string RecentGamesLabel => Get();
+    public string RecentGamesEmptyText => Get();
+    public string NotAGameButton => Get();
+    public string NotAGameTooltip => Get();
+    public string NonGamesLabel => Get();
+    public string RemoveNonGameTooltip => Get();
+    public string GameReasonKnownText => Get();
+    public string GameReasonFolderText => Get();
+    public string GameReasonLauncherText => Get();
+    public string GamePathHiddenText => Get();
     public string StreamingAutoPauseLabel => Get();
     public string StreamingAutoPauseTooltip => Get();
     public string StreamingPortsLabel => Get();

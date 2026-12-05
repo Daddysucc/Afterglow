@@ -208,6 +208,15 @@ internal static partial class NativeMethods
         uint dwFlags
     );
 
+    // Read-only: fails (returns false) for windows drawn with UpdateLayeredWindow
+    [DllImport(User32, SetLastError = true)]
+    public static extern bool GetLayeredWindowAttributes(
+        nint hwnd,
+        out uint pcrKey,
+        out byte pbAlpha,
+        out uint pdwFlags
+    );
+
     [DllImport(User32, SetLastError = true, EntryPoint = "GetWindowLongPtrW")]
     public static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
 

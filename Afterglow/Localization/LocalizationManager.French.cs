@@ -202,6 +202,9 @@ public partial class LocalizationManager
         [nameof(PausedScreenLockedLabel)] = "En pause (écran verrouillé)",
         [nameof(PausedFullScreenLabel)] = "En pause (application en plein écran)",
         [nameof(PausedWhitelistLabel)] = "En pause (application sur liste blanche)",
+        [nameof(StatusPausedGameText)] = "En pause pendant que vous jouez à {0}.",
+        [nameof(StatusPausedGameDayText)] = "En pause pour {0}, couleurs de jour rétablies.",
+        [nameof(PausedGameLabel)] = "En pause (jeu)",
         [nameof(PausedCaption)] = "{0} · {1} K (luminosité {2})",
         [nameof(SolarEventPastText)] = "{0} : il y a {1}",
         [nameof(SolarEventFutureText)] = "{0} : dans {1}",
@@ -481,6 +484,23 @@ public partial class LocalizationManager
             "Mettre en pause uniquement l'écran en plein écran",
         [nameof(PerMonitorFullscreenPauseTooltip)] =
             "Lorsqu'une application en plein écran est au premier plan, rétablir les couleurs normales uniquement sur l'écran qui l'affiche, et laisser les autres écrans suivre le cycle",
+        [nameof(PauseWhenGamingLabel)] = "Mettre en pause pendant les jeux",
+        [nameof(PauseWhenGamingTooltip)] =
+            "Rétablir les couleurs normales lorsqu'un jeu est au premier plan, en plein écran ou dans une fenêtre. Les jeux sont reconnus grâce à la Game Bar et aux bibliothèques Steam, Epic, EA, Ubisoft, GOG, Riot et Xbox.",
+        [nameof(PerMonitorGamePauseLabel)] = "Mettre en pause uniquement l'écran affichant le jeu",
+        [nameof(PerMonitorGamePauseTooltip)] =
+            "Les autres écrans restent ajustés, et l'écran du jeu reste en pause pendant que vous utilisez une autre application. Si désactivé, tous les écrans sont mis en pause lorsqu'un jeu est au premier plan.",
+        [nameof(RecentGamesLabel)] = "Détections récentes",
+        [nameof(RecentGamesEmptyText)] =
+            "Aucun jeu détecté pour le moment. Les jeux auxquels vous jouez apparaîtront ici.",
+        [nameof(NotAGameButton)] = "Pas un jeu",
+        [nameof(NotAGameTooltip)] = "Ne plus mettre en pause pour cette application",
+        [nameof(NonGamesLabel)] = "Pas des jeux",
+        [nameof(RemoveNonGameTooltip)] = "Considérer de nouveau comme un jeu",
+        [nameof(GameReasonKnownText)] = "Connu de {0}",
+        [nameof(GameReasonFolderText)] = "Dossier {0}",
+        [nameof(GameReasonLauncherText)] = "Lancé par {0}",
+        [nameof(GamePathHiddenText)] = "Chemin masqué par le jeu",
         [nameof(StreamingAutoPauseLabel)] =
             "Pause pendant le streaming à distance (Sunshine / RDP)",
         [nameof(StreamingAutoPauseTooltip)] =

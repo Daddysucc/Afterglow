@@ -33,6 +33,7 @@ public partial class DashboardViewModel : ViewModelBase
     private readonly GrayscaleService _grayscaleService;
     private readonly HotKeyService _hotKeyService;
     private readonly ExternalApplicationService _externalApplicationService;
+    private readonly GameDetectionService _gameDetectionService;
     private readonly MonitorService _monitorService;
     private readonly UpdateService _updateService;
 
@@ -102,6 +103,7 @@ public partial class DashboardViewModel : ViewModelBase
         GrayscaleService grayscaleService,
         HotKeyService hotKeyService,
         ExternalApplicationService externalApplicationService,
+        GameDetectionService gameDetectionService,
         MonitorService monitorService,
         UpdateService updateService,
         HueService hueService
@@ -114,6 +116,7 @@ public partial class DashboardViewModel : ViewModelBase
         _grayscaleService = grayscaleService;
         _hotKeyService = hotKeyService;
         _externalApplicationService = externalApplicationService;
+        _gameDetectionService = gameDetectionService;
         _monitorService = monitorService;
         _updateService = updateService;
 
@@ -191,6 +194,16 @@ public partial class DashboardViewModel : ViewModelBase
                     _lastGrayscaleSchedule = v;
                     _grayscaleSnoozedUntil = null;
                 }
+            ),
+            // Pausing for games follows what's said about them right away (e.g. "Not a game"),
+            // rather than on the next check
+            settingsService.WatchProperties(
+                [
+                    o => o.IsPauseWhenGamingEnabled,
+                    o => o.IsPerMonitorGamePauseEnabled,
+                    o => o.NonGameApplications,
+                ],
+                UpdateIsPaused
             ),
             // Apply grayscale settings right away, rather than on the next update
             settingsService.WatchProperties(
@@ -454,6 +467,7 @@ public partial class DashboardViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(StatusSentence))]
     [NotifyPropertyChangedFor(nameof(TrayStatusText))]
     [NotifyPropertyChangedFor(nameof(StatusIndicator))]
+    [NotifyPropertyChangedFor(nameof(IsNotAGameActionVisible))]
     public partial bool IsEnabled { get; set; } = true;
 
     [ObservableProperty]
@@ -471,6 +485,30 @@ public partial class DashboardViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(TrayStatusText))]
     public partial PauseReason PauseReason { get; set; }
 
+    // The game that's pausing all displays, or the displays showing it, if any
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusSentence))]
+    [NotifyPropertyChangedFor(nameof(IsNotAGameActionVisible))]
+    [NotifyPropertyChangedFor(nameof(ActiveGameName))]
+    public partial GameDetection? ActiveGame { get; private set; }
+
+    // e.g. "Hades II", for the "Not a game" action's tooltip
+    public string? ActiveGameName =>
+        ActiveGame is { } game ? GameDetectionText.GetName(game) : null;
+
+    // Whether a game is pausing the screen now, so that it can be dismissed as not being one
+    public bool IsNotAGameActionVisible =>
+        ActiveGame is not null && IsEnabled && !IsCyclePreviewEnabled;
+
+    [RelayCommand]
+    private void MarkActiveGameAsNotAGame()
+    {
+        if (ActiveGame is { } game)
+            _gameDetectionService.MarkAsNotAGame(game);
+
+        // (the pause is lifted right away, as the list of non-games has changed)
+    }
+
     // GDI device names of the displays that are paused on their own (e.g. one running a fullscreen
     // application, and others showing whitelisted windows), while the rest stay on the cycle
     [ObservableProperty]
@@ -487,6 +525,7 @@ public partial class DashboardViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsActive))]
     [NotifyPropertyChangedFor(nameof(StatusText))]
     [NotifyPropertyChangedFor(nameof(StatusSentence))]
+    [NotifyPropertyChangedFor(nameof(IsNotAGameActionVisible))]
     public partial bool IsCyclePreviewEnabled { get; set; }
 
     public bool IsActive => IsEnabled && !IsPaused || IsCyclePreviewEnabled;
@@ -787,6 +826,7 @@ public partial class DashboardViewModel : ViewModelBase
             PauseReason.ScreenLocked => LocalizationManager.PausedScreenLockedLabel,
             PauseReason.FullScreen => LocalizationManager.PausedFullScreenLabel,
             PauseReason.Whitelist => LocalizationManager.PausedWhitelistLabel,
+            PauseReason.Game => LocalizationManager.PausedGameLabel,
             _ => LocalizationManager.PausedStateLabel,
         };
 
@@ -881,7 +921,10 @@ public partial class DashboardViewModel : ViewModelBase
                 _grayscaleSnoozedUntil is { } until && until > DateTimeOffset.Now
                     ? until - DateTimeOffset.Now
                     : null,
-                IsGrayscaleHeldUntilScheduleChange
+                IsGrayscaleHeldUntilScheduleChange,
+                IsPaused && PauseReason == PauseReason.Game && ActiveGame is { } game
+                    ? GameDetectionText.GetShortName(game)
+                    : null
             ),
             LocalizationManager
         );
@@ -1497,7 +1540,9 @@ public partial class DashboardViewModel : ViewModelBase
             _settingsService.IsPauseWhenFullScreenEnabled,
             _settingsService.IsPerMonitorFullscreenPauseEnabled,
             _settingsService.IsApplicationWhitelistEnabled,
-            _settingsService.IsPerMonitorWhitelistPauseEnabled
+            _settingsService.IsPerMonitorWhitelistPauseEnabled,
+            _settingsService.IsPauseWhenGamingEnabled,
+            _settingsService.IsPerMonitorGamePauseEnabled
         );
 
         // These are only checked when the corresponding setting is enabled, to avoid needless work
@@ -1542,6 +1587,14 @@ public partial class DashboardViewModel : ViewModelBase
                 _externalApplicationService.TryGetForegroundWhitelistWindow()
             );
 
+        // Games are looked for on their own (the fullscreen check above doesn't run for them),
+        // and not at all while pausing for them is off
+        var games = GameDetectionResult.None;
+        if (settings.IsPauseWhenGamingEnabled)
+            games = _gameDetectionService.Update(settings.IsPerMonitorGamePauseEnabled);
+        else
+            _gameDetectionService.Stop();
+
         var state = AutoPause.Evaluate(
             new AutoPauseConditions(
                 isRemoteStreamingActive,
@@ -1549,10 +1602,29 @@ public partial class DashboardViewModel : ViewModelBase
                 settings.IsPauseWhenFullScreenEnabled ? _fullScreenMonitor : null,
                 whitelist.IsMatched,
                 whitelist.Monitor,
-                GetMonitorDeviceNames()
+                GetMonitorDeviceNames(),
+                games.IsMatched,
+                games.Monitors
             ),
             settings
         );
+
+        // The game behind the pause, whether it pauses every display or only those showing games
+        // (not when something ranked higher pauses them all, e.g. a fullscreen application)
+        var activeGame =
+            games.IsMatched
+            && (
+                state.Reason == PauseReason.Game
+                || (!state.IsGloballyPaused && state.PausedMonitors is { Count: > 0 })
+            )
+                ? games.Games.FirstOrDefault()
+                : null;
+
+        // Only replaced when it's another game, or its title came in: it's seen every second
+        if (activeGame?.Key != ActiveGame?.Key || activeGame?.Title != ActiveGame?.Title)
+        {
+            ActiveGame = activeGame;
+        }
 
         PauseReason = state.Reason;
         IsPaused = state.IsGloballyPaused;

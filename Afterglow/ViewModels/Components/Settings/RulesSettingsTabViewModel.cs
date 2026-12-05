@@ -6,6 +6,7 @@ using Afterglow.Core;
 using Afterglow.Localization;
 using Afterglow.Models;
 using Afterglow.Services;
+using Afterglow.Utils;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,19 +15,42 @@ using PowerKit.Extensions;
 
 namespace Afterglow.ViewModels.Components.Settings;
 
+/// <summary>
+/// A game in the recent detections, as listed in the settings.
+/// </summary>
+/// <param name="Name">e.g. "Hades II" (or "Hades2" while the window has no title).</param>
+/// <param name="Details">e.g. "Hades2.exe · Steam folder".</param>
+/// <param name="Path">The executable's path, or a note that the game hides it.</param>
+public sealed record RecentGameItem(
+    GameDetection Detection,
+    string Name,
+    string Details,
+    string Path
+);
+
+/// <summary>
+/// An application said not to be a game, by its full path (or its file name, if it hid its path).
+/// </summary>
+/// <param name="Name">e.g. "Hades2.exe".</param>
+public sealed record NonGameItem(string Key, string Name);
+
 public partial class RulesSettingsTabViewModel : SettingsTabViewModelBase
 {
     private readonly ExternalApplicationService _externalApplicationService;
+    private readonly GameDetectionService _gameDetectionService;
     private readonly IDisposable _eventSubscription;
 
     public RulesSettingsTabViewModel(
         SettingsService settingsService,
         LocalizationManager localizationManager,
-        ExternalApplicationService externalApplicationService
+        ExternalApplicationService externalApplicationService,
+        GameDetectionService gameDetectionService
     )
         : base(settingsService, localizationManager, 2)
     {
         _externalApplicationService = externalApplicationService;
+        _gameDetectionService = gameDetectionService;
+        _gameDetectionService.Recent.Changed += Recent_OnChanged;
 
         _eventSubscription = Disposable.Merge(
             this.WatchProperty(
@@ -66,6 +90,9 @@ public partial class RulesSettingsTabViewModel : SettingsTabViewModelBase
         SettingsService.StreamingPorts = defaults.StreamingPorts;
         SettingsService.WhitelistedApplications = defaults.WhitelistedApplications;
         SettingsService.WhitelistedWindowTitles = defaults.WhitelistedWindowTitles;
+        SettingsService.IsPauseWhenGamingEnabled = defaults.IsPauseWhenGamingEnabled;
+        SettingsService.IsPerMonitorGamePauseEnabled = defaults.IsPerMonitorGamePauseEnabled;
+        SettingsService.NonGameApplications = defaults.NonGameApplications;
     }
 
     // ---- Smart auto-pause ----
@@ -81,6 +108,68 @@ public partial class RulesSettingsTabViewModel : SettingsTabViewModelBase
         get => SettingsService.IsPerMonitorFullscreenPauseEnabled;
         set => SettingsService.IsPerMonitorFullscreenPauseEnabled = value;
     }
+
+    // ---- Games ----
+
+    public bool IsPauseWhenGamingEnabled
+    {
+        get => SettingsService.IsPauseWhenGamingEnabled;
+        set => SettingsService.IsPauseWhenGamingEnabled = value;
+    }
+
+    public bool IsPerMonitorGamePauseEnabled
+    {
+        get => SettingsService.IsPerMonitorGamePauseEnabled;
+        set => SettingsService.IsPerMonitorGamePauseEnabled = value;
+    }
+
+    // The games detected most recently, newest first
+    public IReadOnlyList<RecentGameItem> RecentGames =>
+        _gameDetectionService
+            .Recent.Items.Select(d =>
+            {
+                var reason = GameDetectionText.GetReason(d, LocalizationManager);
+                return new RecentGameItem(
+                    d,
+                    GameDetectionText.GetName(d),
+                    string.IsNullOrEmpty(reason) ? d.ExeFileName : d.ExeFileName + " · " + reason,
+                    GameDetectionText.GetPath(d, LocalizationManager)
+                );
+            })
+            .ToArray();
+
+    public bool HasRecentGames => _gameDetectionService.Recent.Items.Count > 0;
+
+    // What was said not to be a game (full paths, or file names for games that hide their path)
+    public IReadOnlyList<NonGameItem> NonGames =>
+        (SettingsService.NonGameApplications ?? [])
+            .Select(k => new NonGameItem(k, GamePaths.GetFileName(k) ?? k))
+            .ToArray();
+
+    public bool HasNonGames => SettingsService.NonGameApplications is { Count: > 0 };
+
+    // The history changes as games are detected (on the UI thread, where pauses are checked),
+    // or are said not to be games
+    private void Recent_OnChanged(object? sender, EventArgs args)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            OnRecentGamesChanged();
+        else
+            Dispatcher.UIThread.Post(OnRecentGamesChanged);
+    }
+
+    private void OnRecentGamesChanged()
+    {
+        OnPropertyChanged(nameof(RecentGames));
+        OnPropertyChanged(nameof(HasRecentGames));
+    }
+
+    [RelayCommand]
+    private void MarkAsNotAGame(RecentGameItem item) =>
+        _gameDetectionService.MarkAsNotAGame(item.Detection);
+
+    [RelayCommand]
+    private void UnmarkAsNotAGame(string key) => _gameDetectionService.UnmarkAsNotAGame(key);
 
     public bool IsStreamingAutoPauseEnabled
     {
@@ -266,7 +355,10 @@ public partial class RulesSettingsTabViewModel : SettingsTabViewModelBase
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
             _eventSubscription.Dispose();
+            _gameDetectionService.Recent.Changed -= Recent_OnChanged;
+        }
 
         base.Dispose(disposing);
     }

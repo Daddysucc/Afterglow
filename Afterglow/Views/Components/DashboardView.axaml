@@ -52,6 +52,32 @@
                 Orientation="Horizontal"
                 Spacing="6"
             >
+                <!--  A game is pausing the screen: dismissing it as not being one lifts the pause  -->
+                <Button
+                    Padding="10,3"
+                    BorderBrush="{DynamicResource AccentBorderBrush}"
+                    Command="{Binding MarkActiveGameAsNotAGameCommand}"
+                    CornerRadius="999"
+                    IsVisible="{Binding IsNotAGameActionVisible}"
+                    Theme="{StaticResource SecondaryButton}"
+                    AutomationProperties.Name="{Binding LocalizationManager.NotAGameButton}"
+                    ToolTip.Tip="{Binding ActiveGameName}"
+                >
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <materialIcons:MaterialIcon
+                            Width="14"
+                            Height="14"
+                            Foreground="{DynamicResource TextMutedBrush}"
+                            Kind="GamepadVariantOutline"
+                        />
+                        <TextBlock
+                            FontWeight="Normal"
+                            Text="{Binding LocalizationManager.NotAGameButton}"
+                        />
+                        <TextBlock Foreground="{DynamicResource TextDimBrush}" Text="×" />
+                    </StackPanel>
+                </Button>
+
                 <!--  Offset set with hotkeys (clicking it resets it)  -->
                 <Button
                     Padding="10,3"

@@ -56,6 +56,7 @@ public partial class App : Application, IDisposable
 
         // Services
         services.AddSingleton<ExternalApplicationService>();
+        services.AddSingleton<GameDetectionService>();
         services.AddSingleton<LocalizationManager>();
         services.AddSingleton<MonitorService>();
         services.AddSingleton<GammaService>();

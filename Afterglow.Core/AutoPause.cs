@@ -11,6 +11,7 @@ public enum PauseReason
     ScreenLocked,
     FullScreen,
     Whitelist,
+    Game,
 }
 
 /// <summary>
@@ -20,13 +21,19 @@ public enum PauseReason
 /// <param name="IsWhitelistMatched">Whether the window in focus belongs to a whitelisted application, or has a whitelisted title.</param>
 /// <param name="WhitelistedMonitor">Identifier of the display that shows the whitelisted window, if known.</param>
 /// <param name="ConnectedMonitors">Identifiers of all connected displays, to tell when all of them are paused.</param>
+/// <param name="IsGameMatched">Whether a game counts right now: the window in focus is a game (or a
+/// game was in focus last, and focus is somewhere that can't be judged), or, when games pause
+/// displays on their own, a game's window is on screen, whether or not it's in focus.</param>
+/// <param name="GameMonitors">Identifiers of the displays that show games, if known.</param>
 public readonly record struct AutoPauseConditions(
     bool IsRemoteStreamingActive,
     bool IsScreenLocked,
     string? FullScreenMonitor,
     bool IsWhitelistMatched,
     string? WhitelistedMonitor = null,
-    IReadOnlyCollection<string>? ConnectedMonitors = null
+    IReadOnlyCollection<string>? ConnectedMonitors = null,
+    bool IsGameMatched = false,
+    IReadOnlyCollection<string>? GameMonitors = null
 );
 
 public readonly record struct AutoPauseSettings(
@@ -35,13 +42,15 @@ public readonly record struct AutoPauseSettings(
     bool IsPauseWhenFullScreenEnabled,
     bool IsPerMonitorFullScreenPauseEnabled,
     bool IsApplicationWhitelistEnabled,
-    bool IsPerMonitorWhitelistPauseEnabled = false
+    bool IsPerMonitorWhitelistPauseEnabled = false,
+    bool IsPauseWhenGamingEnabled = false,
+    bool IsPerMonitorGamePauseEnabled = false
 )
 {
     /// <summary>
-    /// Whether the foreground application needs to be looked up at all (which involves opening
-    /// its process), as only the fullscreen check depends on it. The whitelist looks at the
-    /// foreground window on its own, opening its process only when the title doesn't match.
+    /// Whether the fullscreen check needs the foreground application looked up at all (which
+    /// involves opening its process). The whitelist and game detection look at windows on their
+    /// own, opening processes only when they need to, so neither of them turns this on.
     /// </summary>
     public bool IsForegroundApplicationNeeded => IsPauseWhenFullScreenEnabled;
 }
@@ -69,10 +78,11 @@ public static class AutoPause
 {
     /// <summary>
     /// Determines which displays should be paused. Global reasons take precedence, in order:
-    /// remote streaming, locked screen, fullscreen application (unless paused per display),
-    /// whitelisted window in focus (unless paused per display). Otherwise, the display running a
-    /// fullscreen application and the display showing the whitelisted window are paused on their
-    /// own, both at once. When that adds up to every connected display, all displays are paused.
+    /// remote streaming, locked screen, fullscreen application (unless paused per display), games
+    /// (unless paused per display), whitelisted window in focus (unless paused per display).
+    /// Otherwise, the display running a fullscreen application, the displays showing games and
+    /// the display showing the whitelisted window are paused on their own, all at once. When that
+    /// adds up to every connected display, all displays are paused.
     /// </summary>
     public static AutoPauseState Evaluate(
         AutoPauseConditions conditions,
@@ -90,6 +100,20 @@ public static class AutoPause
 
         if (isFullScreen && !settings.IsPerMonitorFullScreenPauseEnabled)
             return new AutoPauseState(PauseReason.FullScreen);
+
+        var isGame = settings.IsPauseWhenGamingEnabled && conditions.IsGameMatched;
+
+        // Without knowing which displays show games, all of them are paused
+        if (
+            isGame
+            && (
+                !settings.IsPerMonitorGamePauseEnabled
+                || conditions.GameMonitors is not { Count: > 0 }
+            )
+        )
+        {
+            return new AutoPauseState(PauseReason.Game);
+        }
 
         var isWhitelisted = settings.IsApplicationWhitelistEnabled && conditions.IsWhitelistMatched;
 
@@ -109,6 +133,9 @@ public static class AutoPause
         if (isFullScreen)
             pausedMonitors.Add(conditions.FullScreenMonitor!);
 
+        if (isGame)
+            pausedMonitors.UnionWith(conditions.GameMonitors!);
+
         if (isWhitelisted)
             pausedMonitors.Add(conditions.WhitelistedMonitor!);
 
@@ -122,7 +149,9 @@ public static class AutoPause
         )
         {
             return new AutoPauseState(
-                isFullScreen ? PauseReason.FullScreen : PauseReason.Whitelist
+                isFullScreen ? PauseReason.FullScreen
+                : isGame ? PauseReason.Game
+                : PauseReason.Whitelist
             );
         }
 

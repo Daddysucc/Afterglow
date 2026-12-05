@@ -200,6 +200,9 @@ public partial class LocalizationManager
             [nameof(PausedScreenLockedLabel)] = "Призупинено (екран заблоковано)",
             [nameof(PausedFullScreenLabel)] = "Призупинено (повноекранна програма)",
             [nameof(PausedWhitelistLabel)] = "Призупинено (програма з білого списку)",
+            [nameof(StatusPausedGameText)] = "Призупинено, поки ви граєте в {0}.",
+            [nameof(StatusPausedGameDayText)] = "Призупинено для {0}, відновлено денні кольори.",
+            [nameof(PausedGameLabel)] = "Призупинено (гра)",
             [nameof(PausedCaption)] = "{0} · {1} K (яскравість {2})",
             [nameof(SolarEventPastText)] = "{0}: {1} тому",
             [nameof(SolarEventFutureText)] = "{0}: через {1}",
@@ -477,6 +480,23 @@ public partial class LocalizationManager
                 "Призупиняти лише монітор із повноекранною програмою",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "Коли повноекранна програма на передньому плані, повертати звичайні кольори лише на дисплеї, де вона працює, а інші дисплеї залишати в циклі",
+            [nameof(PauseWhenGamingLabel)] = "Призупиняти під час ігор",
+            [nameof(PauseWhenGamingTooltip)] =
+                "Відновлювати звичайні кольори, поки гра на передньому плані, у повноекранному режимі чи у вікні. Ігри розпізнаються за допомогою Game Bar і бібліотек Steam, Epic, EA, Ubisoft, GOG, Riot та Xbox.",
+            [nameof(PerMonitorGamePauseLabel)] = "Призупиняти лише монітор із грою",
+            [nameof(PerMonitorGamePauseTooltip)] =
+                "Інші монітори залишаються налаштованими, а монітор гри залишається призупиненим, поки ви користуєтеся іншою програмою. Якщо вимкнено, призупиняються всі монітори, поки гра на передньому плані.",
+            [nameof(RecentGamesLabel)] = "Нещодавно виявлені",
+            [nameof(RecentGamesEmptyText)] =
+                "Ігор ще не виявлено. Ігри, у які ви граєте, з'являться тут.",
+            [nameof(NotAGameButton)] = "Не гра",
+            [nameof(NotAGameTooltip)] = "Більше не призупиняти для цієї програми",
+            [nameof(NonGamesLabel)] = "Не ігри",
+            [nameof(RemoveNonGameTooltip)] = "Знову вважати грою",
+            [nameof(GameReasonKnownText)] = "Відомо з {0}",
+            [nameof(GameReasonFolderText)] = "Тека {0}",
+            [nameof(GameReasonLauncherText)] = "Запущено з {0}",
+            [nameof(GamePathHiddenText)] = "Гра приховує шлях",
             [nameof(StreamingAutoPauseLabel)] =
                 "Призупиняти під час віддаленої трансляції (Sunshine / RDP)",
             [nameof(StreamingAutoPauseTooltip)] =

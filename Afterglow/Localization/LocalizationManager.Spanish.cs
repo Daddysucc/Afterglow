@@ -203,6 +203,10 @@ public partial class LocalizationManager
             [nameof(PausedScreenLockedLabel)] = "En pausa (pantalla bloqueada)",
             [nameof(PausedFullScreenLabel)] = "En pausa (aplicación en pantalla completa)",
             [nameof(PausedWhitelistLabel)] = "En pausa (aplicación de la lista blanca)",
+            [nameof(StatusPausedGameText)] = "En pausa mientras juegas a {0}.",
+            [nameof(StatusPausedGameDayText)] =
+                "En pausa por {0}, con colores diurnos restaurados.",
+            [nameof(PausedGameLabel)] = "En pausa (juego)",
             [nameof(PausedCaption)] = "{0} · {1} K (brillo {2})",
             [nameof(SolarEventPastText)] = "{0}: hace {1}",
             [nameof(SolarEventFutureText)] = "{0}: en {1}",
@@ -485,6 +489,23 @@ public partial class LocalizationManager
                 "Pausar solo el monitor en pantalla completa",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "Cuando una aplicación en pantalla completa esté en primer plano, restablecer los colores normales solo en la pantalla que la muestra y mantener las demás pantallas en el ciclo",
+            [nameof(PauseWhenGamingLabel)] = "Pausar mientras juegas",
+            [nameof(PauseWhenGamingTooltip)] =
+                "Restaurar los colores normales mientras un juego esté en primer plano, tanto a pantalla completa como en ventana. Los juegos se reconocen gracias a Game Bar y a las bibliotecas de Steam, Epic, EA, Ubisoft, GOG, Riot y Xbox.",
+            [nameof(PerMonitorGamePauseLabel)] = "Pausar solo el monitor que muestra el juego",
+            [nameof(PerMonitorGamePauseTooltip)] =
+                "Los demás monitores siguen ajustados, y el monitor del juego sigue en pausa mientras usas otra aplicación. Si está desactivado, se pausan todos mientras un juego esté en primer plano.",
+            [nameof(RecentGamesLabel)] = "Detecciones recientes",
+            [nameof(RecentGamesEmptyText)] =
+                "Aún no se ha detectado ningún juego. Los juegos a los que juegues aparecerán aquí.",
+            [nameof(NotAGameButton)] = "No es un juego",
+            [nameof(NotAGameTooltip)] = "Dejar de pausar para esta aplicación",
+            [nameof(NonGamesLabel)] = "No son juegos",
+            [nameof(RemoveNonGameTooltip)] = "Volver a tratar como juego",
+            [nameof(GameReasonKnownText)] = "Conocido por {0}",
+            [nameof(GameReasonFolderText)] = "Carpeta de {0}",
+            [nameof(GameReasonLauncherText)] = "Iniciado por {0}",
+            [nameof(GamePathHiddenText)] = "Ruta oculta por el juego",
             [nameof(StreamingAutoPauseLabel)] =
                 "Pausar durante la transmisión remota (Sunshine / RDP)",
             [nameof(StreamingAutoPauseTooltip)] =

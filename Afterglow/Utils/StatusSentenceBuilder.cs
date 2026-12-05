@@ -18,6 +18,7 @@ namespace Afterglow.Utils;
 /// <param name="IsGrayscaleActive">Whether the screen is grayscale right now.</param>
 /// <param name="IsGrayscaleTemperatureShiftEnabled">Whether the color temperature still applies in grayscale.</param>
 /// <param name="IsDefaultToDayConfigurationEnabled">Whether pauses restore the day configuration (rather than native colors).</param>
+/// <param name="GameName">The game being played, while it's why all displays are paused (already cut short to fit).</param>
 public readonly record struct StatusSentenceContext(
     bool IsPreviewing,
     bool IsEnabled,
@@ -33,7 +34,8 @@ public readonly record struct StatusSentenceContext(
     bool IsGrayscaleTemperatureShiftEnabled = true,
     bool IsDefaultToDayConfigurationEnabled = false,
     TimeSpan? GrayscaleSnoozeRemaining = null,
-    bool IsGrayscaleHeldUntilScheduleChange = false
+    bool IsGrayscaleHeldUntilScheduleChange = false,
+    string? GameName = null
 );
 
 /// <summary>
@@ -176,6 +178,19 @@ public static class StatusSentenceBuilder
                 return context.IsDefaultToDayConfigurationEnabled
                     ? localization.StatusPausedAutomaticallyDayText
                     : localization.StatusPausedAutomaticallyText;
+            // e.g. "Paused while you play Hades II." (or, while it isn't known, just paused)
+            case PauseReason.Game when string.IsNullOrWhiteSpace(context.GameName):
+                return context.IsDefaultToDayConfigurationEnabled
+                    ? localization.StatusPausedAutomaticallyDayText
+                    : localization.StatusPausedAutomaticallyText;
+            case PauseReason.Game:
+                return string.Format(
+                    CultureInfo.CurrentCulture,
+                    context.IsDefaultToDayConfigurationEnabled
+                        ? localization.StatusPausedGameDayText
+                        : localization.StatusPausedGameText,
+                    context.GameName
+                );
         }
 
         // Grayscale is the most visible change, so it's mentioned ahead of manual adjustments

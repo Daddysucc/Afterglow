@@ -15,6 +15,18 @@ public readonly record struct ScreenRect(int Left, int Top, int Right, int Botto
     public int CenterX => Left + Width / 2;
 
     public int CenterY => Top + Height / 2;
+
+    public bool IsEmpty => Right <= Left || Bottom <= Top;
+
+    public long Area => IsEmpty ? 0 : (long)Width * Height;
+
+    public ScreenRect Intersect(ScreenRect other) =>
+        new(
+            Math.Max(Left, other.Left),
+            Math.Max(Top, other.Top),
+            Math.Min(Right, other.Right),
+            Math.Min(Bottom, other.Bottom)
+        );
 }
 
 public static class PopupPlacement

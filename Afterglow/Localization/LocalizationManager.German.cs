@@ -196,6 +196,9 @@ public partial class LocalizationManager
         [nameof(PausedScreenLockedLabel)] = "Pausiert (Bildschirm gesperrt)",
         [nameof(PausedFullScreenLabel)] = "Pausiert (Vollbildanwendung)",
         [nameof(PausedWhitelistLabel)] = "Pausiert (Whitelist-Anwendung)",
+        [nameof(StatusPausedGameText)] = "Pausiert, während Sie {0} spielen.",
+        [nameof(StatusPausedGameDayText)] = "Pausiert für {0}, Tagesfarben wiederhergestellt.",
+        [nameof(PausedGameLabel)] = "Pausiert (Spiel)",
         [nameof(PausedCaption)] = "{0} · {1} K ({2} Helligkeit)",
         [nameof(SolarEventPastText)] = "{0}: vor {1}",
         [nameof(SolarEventFutureText)] = "{0}: in {1}",
@@ -474,6 +477,23 @@ public partial class LocalizationManager
         [nameof(PerMonitorFullscreenPauseLabel)] = "Nur den Monitor mit dem Vollbild pausieren",
         [nameof(PerMonitorFullscreenPauseTooltip)] =
             "Wenn eine Vollbildanwendung im Vordergrund ist, die normalen Farben nur auf dem Bildschirm wiederherstellen, auf dem sie läuft, und die anderen Bildschirme im Zyklus belassen",
+        [nameof(PauseWhenGamingLabel)] = "Beim Spielen pausieren",
+        [nameof(PauseWhenGamingTooltip)] =
+            "Normale Farben wiederherstellen, solange ein Spiel im Vordergrund ist, ob im Vollbild oder im Fenster. Spiele werden über die Game Bar und die Bibliotheken von Steam, Epic, EA, Ubisoft, GOG, Riot und Xbox erkannt.",
+        [nameof(PerMonitorGamePauseLabel)] = "Nur den Monitor mit dem Spiel pausieren",
+        [nameof(PerMonitorGamePauseTooltip)] =
+            "Die anderen Monitore bleiben angepasst, und der Monitor des Spiels bleibt pausiert, während Sie eine andere Anwendung verwenden. Wenn aus, werden alle Monitore pausiert, solange ein Spiel im Vordergrund ist.",
+        [nameof(RecentGamesLabel)] = "Zuletzt erkannt",
+        [nameof(RecentGamesEmptyText)] =
+            "Noch keine Spiele erkannt. Spiele, die Sie spielen, erscheinen hier.",
+        [nameof(NotAGameButton)] = "Kein Spiel",
+        [nameof(NotAGameTooltip)] = "Für diese Anwendung nicht mehr pausieren",
+        [nameof(NonGamesLabel)] = "Keine Spiele",
+        [nameof(RemoveNonGameTooltip)] = "Wieder als Spiel behandeln",
+        [nameof(GameReasonKnownText)] = "Bekannt aus {0}",
+        [nameof(GameReasonFolderText)] = "{0}-Ordner",
+        [nameof(GameReasonLauncherText)] = "Gestartet von {0}",
+        [nameof(GamePathHiddenText)] = "Pfad vom Spiel verborgen",
         [nameof(StreamingAutoPauseLabel)] = "Beim Remote-Streaming pausieren (Sunshine / RDP)",
         [nameof(StreamingAutoPauseTooltip)] =
             "Die normalen Farben auf allen Bildschirmen wiederherstellen, solange dieser Computer mit Sunshine gestreamt oder per Remotedesktop verwendet wird",

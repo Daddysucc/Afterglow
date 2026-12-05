@@ -62,6 +62,9 @@ public partial class LocalizationManager
             [nameof(PausedScreenLockedLabel)] = "Paused (Screen locked)",
             [nameof(PausedFullScreenLabel)] = "Paused (Fullscreen app)",
             [nameof(PausedWhitelistLabel)] = "Paused (Whitelisted app)",
+            [nameof(StatusPausedGameText)] = "Paused while you play {0}.",
+            [nameof(StatusPausedGameDayText)] = "Paused for {0} with daytime colors.",
+            [nameof(PausedGameLabel)] = "Paused (Game)",
             [nameof(PausedCaption)] = "{0} · {1} K ({2} brightness)",
             [nameof(SolarEventPastText)] = "{0}: {1} ago",
             [nameof(SolarEventFutureText)] = "{0}: in {1}",
@@ -483,6 +486,23 @@ public partial class LocalizationManager
             [nameof(PerMonitorFullscreenPauseLabel)] = "Pause only the monitor running fullscreen",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "When a fullscreen application is in the foreground, restore normal colors only on the display that runs it, and keep the other displays on the cycle",
+            [nameof(PauseWhenGamingLabel)] = "Pause while playing games",
+            [nameof(PauseWhenGamingTooltip)] =
+                "Restore normal colors while a game is in the foreground, whether it runs fullscreen or in a window. Games are recognized from Game Bar and the Steam, Epic, EA, Ubisoft, GOG, Riot and Xbox libraries.",
+            [nameof(PerMonitorGamePauseLabel)] = "Pause only the monitor showing the game",
+            [nameof(PerMonitorGamePauseTooltip)] =
+                "Keep the other monitors adjusted, and keep the game's monitor paused while you use another app. When off, all monitors are paused while a game is in the foreground.",
+            [nameof(RecentGamesLabel)] = "Recent detections",
+            [nameof(RecentGamesEmptyText)] =
+                "No games detected yet. Games you play will show up here.",
+            [nameof(NotAGameButton)] = "Not a game",
+            [nameof(NotAGameTooltip)] = "Stop pausing for this app",
+            [nameof(NonGamesLabel)] = "Not games",
+            [nameof(RemoveNonGameTooltip)] = "Treat as a game again",
+            [nameof(GameReasonKnownText)] = "Known to {0}",
+            [nameof(GameReasonFolderText)] = "{0} folder",
+            [nameof(GameReasonLauncherText)] = "Launched by {0}",
+            [nameof(GamePathHiddenText)] = "Path hidden by the game",
             [nameof(StreamingAutoPauseLabel)] = "Pause during remote streaming (Sunshine / RDP)",
             [nameof(StreamingAutoPauseTooltip)] =
                 "Restore normal colors on all displays while this computer is being streamed with Sunshine or accessed with Remote Desktop",

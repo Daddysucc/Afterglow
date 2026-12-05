@@ -190,6 +190,9 @@ public partial class LocalizationManager
             [nameof(PausedScreenLockedLabel)] = "已暂停（屏幕已锁定）",
             [nameof(PausedFullScreenLabel)] = "已暂停（全屏应用）",
             [nameof(PausedWhitelistLabel)] = "已暂停（白名单应用）",
+            [nameof(StatusPausedGameText)] = "正在玩 {0}，已暂停。",
+            [nameof(StatusPausedGameDayText)] = "正在玩 {0}，已暂停并恢复白天配置。",
+            [nameof(PausedGameLabel)] = "已暂停（游戏）",
             [nameof(PausedCaption)] = "{0} · {1} K（亮度 {2}）",
             [nameof(SolarEventPastText)] = "{0}：{1}前",
             [nameof(SolarEventFutureText)] = "{0}：{1}后",
@@ -444,6 +447,22 @@ public partial class LocalizationManager
             [nameof(PerMonitorFullscreenPauseLabel)] = "仅暂停运行全屏应用的显示器",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "当全屏应用处于前台时，仅在运行该应用的显示器上恢复正常色彩，其他显示器继续跟随周期",
+            [nameof(PauseWhenGamingLabel)] = "玩游戏时暂停",
+            [nameof(PauseWhenGamingTooltip)] =
+                "当游戏位于前台时恢复正常色彩，无论是全屏还是窗口模式。游戏通过 Game Bar 以及 Steam、Epic、EA、Ubisoft、GOG、Riot 和 Xbox 的游戏库识别。",
+            [nameof(PerMonitorGamePauseLabel)] = "仅暂停显示游戏的显示器",
+            [nameof(PerMonitorGamePauseTooltip)] =
+                "其他显示器保持调节，使用其他应用时游戏所在的显示器仍保持暂停。关闭时，游戏位于前台期间将暂停所有显示器。",
+            [nameof(RecentGamesLabel)] = "最近检测到",
+            [nameof(RecentGamesEmptyText)] = "尚未检测到游戏。你玩过的游戏会显示在这里。",
+            [nameof(NotAGameButton)] = "不是游戏",
+            [nameof(NotAGameTooltip)] = "不再为此应用暂停",
+            [nameof(NonGamesLabel)] = "非游戏",
+            [nameof(RemoveNonGameTooltip)] = "重新视为游戏",
+            [nameof(GameReasonKnownText)] = "{0} 已知",
+            [nameof(GameReasonFolderText)] = "{0} 文件夹",
+            [nameof(GameReasonLauncherText)] = "由 {0} 启动",
+            [nameof(GamePathHiddenText)] = "游戏隐藏了路径",
             [nameof(StreamingAutoPauseLabel)] = "远程串流时暂停（Sunshine / RDP）",
             [nameof(StreamingAutoPauseTooltip)] =
                 "当此电脑正通过 Sunshine 串流或通过远程桌面访问时，在所有显示器上恢复正常色彩",

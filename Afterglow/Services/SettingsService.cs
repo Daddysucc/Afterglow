@@ -369,6 +369,22 @@ public partial class SettingsService : SettingsBase, IDisposable
     [ObservableProperty]
     public partial bool IsPerMonitorWhitelistPauseEnabled { get; set; } = true;
 
+    // Games
+
+    // Pause while a game is played, telling games by what Windows and the game stores know
+    // about them (rather than by being fullscreen, as many are played in a window)
+    [ObservableProperty]
+    public partial bool IsPauseWhenGamingEnabled { get; set; }
+
+    // Only pause the displays that show games, rather than all of them
+    [ObservableProperty]
+    public partial bool IsPerMonitorGamePauseEnabled { get; set; } = true;
+
+    // What the user said isn't a game: executables' full paths, or file names for games that
+    // hide their path
+    [ObservableProperty]
+    public partial IReadOnlyList<string>? NonGameApplications { get; set; }
+
     // HotKeys
 
     [ObservableProperty]
@@ -1268,6 +1284,21 @@ public partial class SettingsService : SettingsBase, IDisposable
             if (!titles.SequenceEqual(normalizedTitles, StringComparer.Ordinal))
             {
                 WhitelistedWindowTitles = normalizedTitles;
+                changed = true;
+            }
+        }
+
+        // Blank entries, and the same application twice
+        if (NonGameApplications is { } nonGames)
+        {
+            var normalizedNonGames = nonGames
+                .Select(GamePaths.Normalize)
+                .OfType<string>()
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (!nonGames.SequenceEqual(normalizedNonGames, StringComparer.Ordinal))
+            {
+                NonGameApplications = normalizedNonGames;
                 changed = true;
             }
         }

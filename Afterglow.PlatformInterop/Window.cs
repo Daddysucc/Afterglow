@@ -95,6 +95,121 @@ public partial class Window(nint handle) : IDisposable
         return (int)processId;
     }
 
+    // IDs of the process and thread that created the window (both 0 once it's destroyed)
+    public (int ProcessId, int ThreadId) GetProcessAndThreadId()
+    {
+        var threadId = NativeMethods.GetWindowThreadProcessId(Handle, out var processId);
+        return ((int)processId, (int)threadId);
+    }
+
+    /// <summary>
+    /// The window's child windows: their class names and the processes that own them, e.g. to
+    /// find the app inside a Microsoft Store app's frame. Children that are being destroyed may
+    /// report no process (0).
+    /// </summary>
+    public IReadOnlyList<(string? ClassName, int ProcessId)> GetChildWindows()
+    {
+        var children = new List<(string? ClassName, int ProcessId)>();
+
+        NativeMethods.EnumChildWindows(
+            Handle,
+            (hWnd, _) =>
+            {
+                var child = new Window(hWnd);
+                children.Add((child.TryGetClassName(), child.GetProcessId()));
+
+                // Frames only ever hold a few windows; this is a backstop
+                return children.Count < 64;
+            },
+            0
+        );
+
+        return children;
+    }
+
+    // Tool windows (floating palettes, overlays) never show up in Alt+Tab, and are never games
+    public bool IsToolWindow() => (GetExtendedStyle() & WsExToolWindow) != 0;
+
+    /// <summary>
+    /// The extended styles that tell overlays apart, read at once: clicks go through it, it's
+    /// layered (so it may be see-through), it's always on top, it never takes focus.
+    /// </summary>
+    public (
+        bool IsClickThrough,
+        bool IsLayered,
+        bool IsTopmost,
+        bool IsNoActivate
+    ) GetOverlayStyles()
+    {
+        var exStyle = GetExtendedStyle();
+        return (
+            (exStyle & WsExTransparent) != 0,
+            (exStyle & WsExLayered) != 0,
+            (exStyle & WsExTopmost) != 0,
+            (exStyle & WsExNoActivate) != 0
+        );
+    }
+
+    /// <summary>
+    /// A layered window's opacity (null if it sets none) and whether it has a see-through color,
+    /// only read. Null if they can't be told: a window that isn't layered, or that draws with
+    /// per-pixel transparency (UpdateLayeredWindow, or DirectComposition), for which Windows
+    /// keeps none.
+    /// </summary>
+    public (byte? Alpha, bool IsColorKeyed)? TryGetLayeredAttributes()
+    {
+        try
+        {
+            if (
+                !NativeMethods.GetLayeredWindowAttributes(
+                    Handle,
+                    out _,
+                    out var alpha,
+                    out var flags
+                )
+            )
+                return null;
+
+            return ((flags & LwaAlpha) != 0 ? alpha : null, (flags & LwaColorKey) != 0);
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private long GetExtendedStyle() =>
+        IntPtr.Size == 8
+            ? (long)NativeMethods.GetWindowLongPtr(Handle, GwlExStyle)
+            : NativeMethods.GetWindowLong32(Handle, GwlExStyle);
+
+    // What the window draws on screen, without the invisible borders that its outer rectangle
+    // includes (e.g. a maximized window's reach onto the next display), or the outer rectangle
+    // if that can't be told
+    public Rect? TryGetFrameBounds()
+    {
+        const int dwmwaExtendedFrameBounds = 9;
+
+        try
+        {
+            if (
+                NativeMethods.DwmGetWindowRectAttribute(
+                    Handle,
+                    dwmwaExtendedFrameBounds,
+                    out var frame,
+                    Marshal.SizeOf<Rect>()
+                ) == 0
+            )
+            {
+                return frame;
+            }
+        }
+        // The desktop window manager API may be missing on stripped-down editions of Windows
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+
+        return TryGetRect();
+    }
+
     // The window's title, or null if it has none
     public string? TryGetTitle()
     {
@@ -232,6 +347,35 @@ public partial class Window
         return new Window(handle);
     }
 
+    /// <summary>
+    /// The top-level windows that are visible (which may still be minimized, cloaked, or off
+    /// screen), in z-order. Hidden windows, the bulk of them, are skipped without being kept.
+    /// </summary>
+    public static IReadOnlyList<Window> GetAllVisible()
+    {
+        var result = new List<Window>();
+
+        if (
+            !NativeMethods.EnumWindows(
+                (hWnd, _) =>
+                {
+                    if (hWnd != 0 && NativeMethods.IsWindowVisible(hWnd))
+                        result.Add(new Window(hWnd));
+
+                    return true;
+                },
+                0
+            )
+        )
+        {
+            Debug.WriteLine(
+                "Failed to enumerate windows. " + $"Error {Marshal.GetLastWin32Error()}."
+            );
+        }
+
+        return result;
+    }
+
     public static IReadOnlyList<Window> GetAll()
     {
         var result = new List<Window>();
@@ -264,10 +408,12 @@ public partial class Window
 public partial class Window
 {
     private const int GwlExStyle = -20;
+    private const long WsExTopmost = 0x00000008;
     private const long WsExTransparent = 0x00000020;
     private const long WsExToolWindow = 0x00000080;
     private const long WsExLayered = 0x00080000;
     private const long WsExNoActivate = 0x08000000;
+    private const uint LwaColorKey = 0x1;
     private const uint LwaAlpha = 0x2;
 
     /// <summary>
