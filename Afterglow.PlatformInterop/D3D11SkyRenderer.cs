@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
@@ -26,13 +27,13 @@ public readonly record struct MonitorViewport(
 
 /// <summary>
 /// Ultra-lightweight Direct3D 11 procedural sky wallpaper renderer targeting a Win32 WorkerW HWND.
-/// Caps swap-chain dimensions (default <= 1280 px) with hardware DXGI scaling so VRAM footprint stays
-/// minimal even on multi-4K displays, draws per-monitor viewports cleanly on asymmetric monitor layouts,
+/// Caps swap-chain dimensions (default <= 2560 px) with hardware DXGI scaling so VRAM footprint stays
+/// small even on multi-4K displays (about 20 MB at most), draws per-monitor viewports cleanly on asymmetric monitor layouts,
 /// and only presents when uniforms actually change (0% GPU idle).
 /// </summary>
 public sealed class D3D11SkyRenderer : IDisposable
 {
-    public const int DefaultMaxBackBufferDimension = 1280;
+    public const int DefaultMaxBackBufferDimension = 2560;
 
     private static readonly Lazy<CompiledSkyShaders> CachedShaders = new(CompileShaders);
 
@@ -48,17 +49,120 @@ public sealed class D3D11SkyRenderer : IDisposable
     private int _height;
     private int _virtualWidth;
     private int _virtualHeight;
+    private Rect[] _monitorBounds = [];
     private bool _disposed;
+
+    // How long to stay on the software (WARP) device before trying the hardware one again (e.g.
+    // after a driver update made it unavailable for a moment)
+    private static readonly TimeSpan WarpRetryInterval = TimeSpan.FromMinutes(5);
+
+    // The same error is only reported again after a while, so a lasting one doesn't flood the log
+    private static readonly TimeSpan RepeatedErrorInterval = TimeSpan.FromMinutes(10);
+
+    private readonly Action<string, Exception>? _onError;
+    private long _warpSinceTimestamp;
+    private string? _lastErrorKey;
+    private long _lastErrorTimestamp;
 
     public bool IsReady => _device is not null && _swapChain is not null && _rtv is not null;
 
-    public D3D11SkyRenderer(nint hwnd, int virtualWidth, int virtualHeight)
+    /// <summary>
+    /// Whether it's drawing with the software (WARP) device, the hardware one being unavailable.
+    /// </summary>
+    public bool IsUsingWarp => _warpSinceTimestamp != 0;
+
+    public D3D11SkyRenderer(
+        nint hwnd,
+        int virtualWidth,
+        int virtualHeight,
+        Action<string, Exception>? onError = null,
+        Rect[]? monitorBounds = null
+    )
     {
+        _onError = onError;
         _hwnd = hwnd;
+        _monitorBounds = monitorBounds ?? [];
         _virtualWidth = Math.Max(1, virtualWidth);
         _virtualHeight = Math.Max(1, virtualHeight);
-        (_width, _height) = ComputeBackBufferSize(_virtualWidth, _virtualHeight);
+        (_width, _height) = ComputeAlignedBackBufferSize(
+            _virtualWidth,
+            _virtualHeight,
+            _monitorBounds
+        );
         InitializeDeviceResources();
+    }
+
+    /// <summary>
+    /// The swap chain size for the given virtual desktop, adjusted (by a few pixels at most) so
+    /// that the edges between displays fall exactly between two of its pixels. The stretch onto
+    /// the screen blends neighbouring pixels, so an edge that falls inside one would show a thin
+    /// line of the neighbouring display's sky along it.
+    /// </summary>
+    public static (int Width, int Height) ComputeAlignedBackBufferSize(
+        int virtualWidth,
+        int virtualHeight,
+        ReadOnlySpan<Rect> monitorBounds,
+        int maxDimension = DefaultMaxBackBufferDimension
+    )
+    {
+        var vw = Math.Max(1, virtualWidth);
+        var vh = Math.Max(1, virtualHeight);
+        var (width, height) = ComputeBackBufferSize(vw, vh, maxDimension);
+        if (monitorBounds.IsEmpty || (width == vw && height == vh))
+            return (width, height);
+
+        var minLeft = int.MaxValue;
+        var minTop = int.MaxValue;
+        foreach (var m in monitorBounds)
+        {
+            if (m.Right <= m.Left || m.Bottom <= m.Top)
+                continue;
+
+            minLeft = Math.Min(minLeft, m.Left);
+            minTop = Math.Min(minTop, m.Top);
+        }
+
+        if (minLeft == int.MaxValue)
+            return (width, height);
+
+        // Along each axis, every edge sits at a multiple of the greatest common divisor of the
+        // edge offsets, so a size that's a multiple of (virtual size / that divisor) puts them
+        // all on whole pixels
+
+        static int Align(
+            int size,
+            int virtualSize,
+            bool isHorizontal,
+            ReadOnlySpan<Rect> monitorBounds,
+            int minLeft,
+            int minTop
+        )
+        {
+            var divisor = virtualSize;
+            foreach (var m in monitorBounds)
+            {
+                if (m.Right <= m.Left || m.Bottom <= m.Top)
+                    continue;
+
+                var start = (isHorizontal ? m.Left : m.Top) - (isHorizontal ? minLeft : minTop);
+                var end = (isHorizontal ? m.Right : m.Bottom) - (isHorizontal ? minLeft : minTop);
+                if (start >= 0 && start <= virtualSize)
+                    divisor = Gcd(divisor, start);
+                if (end >= 0 && end <= virtualSize)
+                    divisor = Gcd(divisor, end);
+            }
+
+            var unit = virtualSize / Math.Max(1, divisor);
+            var aligned = size / unit * unit;
+
+            // (some layouts can't be aligned without shrinking the sky a lot: those keep the size)
+            return aligned >= Math.Max(64, size * 3 / 4) ? aligned : size;
+        }
+
+        return (
+            Align(width, vw, isHorizontal: true, monitorBounds, minLeft, minTop),
+            Align(height, vh, isHorizontal: false, monitorBounds, minLeft, minTop)
+        );
     }
 
     public static (int Width, int Height) ComputeBackBufferSize(
@@ -230,16 +334,29 @@ public sealed class D3D11SkyRenderer : IDisposable
         }
     }
 
+    private static int Gcd(int a, int b)
+    {
+        a = Math.Abs(a);
+        b = Math.Abs(b);
+        while (b != 0)
+            (a, b) = (b, a % b);
+        return a;
+    }
+
     public void RebindTarget(
         nint hwnd,
         int virtualWidth,
         int virtualHeight,
         bool forceRecreate = false,
-        bool forceResize = false
+        bool forceResize = false,
+        Rect[]? monitorBounds = null
     )
     {
         if (_disposed || hwnd == 0)
             return;
+
+        if (monitorBounds is not null)
+            _monitorBounds = monitorBounds;
 
         if (
             !forceRecreate
@@ -257,7 +374,11 @@ public sealed class D3D11SkyRenderer : IDisposable
         _hwnd = hwnd;
         _virtualWidth = Math.Max(1, virtualWidth);
         _virtualHeight = Math.Max(1, virtualHeight);
-        (_width, _height) = ComputeBackBufferSize(_virtualWidth, _virtualHeight);
+        (_width, _height) = ComputeAlignedBackBufferSize(
+            _virtualWidth,
+            _virtualHeight,
+            _monitorBounds
+        );
         InitializeDeviceResources();
     }
 
@@ -268,7 +389,7 @@ public sealed class D3D11SkyRenderer : IDisposable
 
         var vw = Math.Max(1, virtualWidth);
         var vh = Math.Max(1, virtualHeight);
-        var (newW, newH) = ComputeBackBufferSize(vw, vh);
+        var (newW, newH) = ComputeAlignedBackBufferSize(vw, vh, _monitorBounds);
         if (
             !force
             && newW == _width
@@ -304,7 +425,35 @@ public sealed class D3D11SkyRenderer : IDisposable
         }
         catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException or COMException)
         {
+            ReportError("Resizing the sky", ex);
             ReleaseDeviceResources();
+        }
+    }
+
+    private void ReportError(string context, Exception ex)
+    {
+        if (_onError is null)
+            return;
+
+        var key = $"{context}|{ex.GetType().FullName}|{ex.HResult}";
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (
+            key == _lastErrorKey
+            && System.Diagnostics.Stopwatch.GetElapsedTime(_lastErrorTimestamp, now)
+                < RepeatedErrorInterval
+        )
+            return;
+
+        _lastErrorKey = key;
+        _lastErrorTimestamp = now;
+
+        try
+        {
+            _onError(context, ex);
+        }
+        catch
+        {
+            // (reporting must never break drawing)
         }
     }
 
@@ -322,6 +471,14 @@ public sealed class D3D11SkyRenderer : IDisposable
 
         try
         {
+            // (the hardware device is tried again once in a while, in case it's back)
+            if (
+                IsUsingWarp
+                && System.Diagnostics.Stopwatch.GetElapsedTime(_warpSinceTimestamp)
+                    >= WarpRetryInterval
+            )
+                ReleaseDeviceResources();
+
             if (
                 _device is null
                 || _context is null
@@ -419,8 +576,24 @@ public sealed class D3D11SkyRenderer : IDisposable
                 || presentResult == Vortice.DXGI.ResultCode.DeviceReset
             )
             {
+                ReportError(
+                    "Graphics device lost",
+                    new COMException("The sky's graphics device was lost.", presentResult.Code)
+                );
                 ReleaseDeviceResources();
                 InitializeDeviceResources();
+                return false;
+            }
+
+            // Any other failure is fixed by starting over too, rather than presenting to a swap
+            // chain that keeps refusing
+            if (presentResult.Failure)
+            {
+                ReportError(
+                    "Presenting the sky",
+                    new COMException("The sky couldn't be presented.", presentResult.Code)
+                );
+                ReleaseDeviceResources();
                 return false;
             }
 
@@ -434,6 +607,7 @@ public sealed class D3D11SkyRenderer : IDisposable
                         or InvalidOperationException
             )
         {
+            ReportError("Drawing the sky", ex);
             ReleaseDeviceResources();
             return false;
         }
@@ -496,12 +670,18 @@ public sealed class D3D11SkyRenderer : IDisposable
                 out _context
             );
 
+            _warpSinceTimestamp = 0;
             if (hr.Failure || _device is null)
             {
                 _context?.Dispose();
                 _context = null;
                 _device?.Dispose();
                 _device = null;
+
+                ReportError(
+                    "No hardware graphics device, drawing the sky in software",
+                    new COMException("D3D11CreateDevice (hardware) failed.", hr.Code)
+                );
 
                 D3D11.D3D11CreateDevice(
                     null,
@@ -511,6 +691,9 @@ public sealed class D3D11SkyRenderer : IDisposable
                     out _device,
                     out _context
                 );
+
+                if (_device is not null)
+                    _warpSinceTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             }
 
             if (_device is null || _context is null)
@@ -531,7 +714,7 @@ public sealed class D3D11SkyRenderer : IDisposable
                 AlphaMode = AlphaMode.Ignore,
             };
 
-            _swapChain = factory.CreateSwapChainForHwnd(_device, _hwnd, swapDesc);
+            _swapChain = CreateSwapChain(factory, swapDesc);
             factory.MakeWindowAssociation(_hwnd, WindowAssociationFlags.IgnoreAll);
             CreateRenderTargetView();
 
@@ -558,7 +741,40 @@ public sealed class D3D11SkyRenderer : IDisposable
                         or DllNotFoundException
             )
         {
+            ReportError("Setting up the sky's graphics", ex);
             ReleaseDeviceResources();
+        }
+    }
+
+    // E_ACCESSDENIED: the window still has a swap chain (one that's being destroyed)
+    private const int AccessDeniedHResult = unchecked((int)0x80070005);
+
+    // How long to wait before each further try, while the window's previous swap chain is still
+    // being let go of (about 200 ms in all, short enough that the sky doesn't visibly drop away)
+    private static readonly int[] SwapChainRetryDelaysMs = [16, 50, 120];
+
+    // The window can still have the swap chain it had before for a moment after it's released
+    // (Direct3D destroys it once it's done with it), so creating the new one is tried again a few
+    // times when it's refused for that reason, rather than leaving the sky undrawn until the next
+    // attempt to draw it
+    private IDXGISwapChain1 CreateSwapChain(
+        IDXGIFactory2 factory,
+        SwapChainDescription1 description
+    )
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return factory.CreateSwapChainForHwnd(_device!, _hwnd, description);
+            }
+            catch (SharpGen.Runtime.SharpGenException ex)
+                when (ex.HResult == AccessDeniedHResult && attempt < SwapChainRetryDelaysMs.Length)
+            {
+                _context?.ClearState();
+                _context?.Flush();
+                Thread.Sleep(SwapChainRetryDelaysMs[attempt]);
+            }
         }
     }
 
@@ -573,6 +789,21 @@ public sealed class D3D11SkyRenderer : IDisposable
 
     private void ReleaseDeviceResources()
     {
+        // A flip-model swap chain is only destroyed once the context lets go of everything bound to
+        // it, which Direct3D defers until the context is flushed. Until then the window still has
+        // a swap chain, and creating the next one for it fails with access denied (the sky drops
+        // away until a later attempt, once the old one is gone), so the context is cleared and
+        // flushed first.
+        try
+        {
+            _context?.ClearState();
+            _context?.Flush();
+        }
+        catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException or COMException)
+        {
+            // (a lost device can't be flushed, and is released all the same)
+        }
+
         _constantBuffer?.Dispose();
         _constantBuffer = null;
         _pixelShader?.Dispose();

@@ -16,6 +16,15 @@ internal static partial class NativeMethods
     );
 
     // Returns an HRESULT
+    [DllImport(Dwmapi)]
+    public static extern int DwmSetWindowAttribute(
+        nint hwnd,
+        int dwAttribute,
+        ref int pvAttribute,
+        int cbAttribute
+    );
+
+    // Returns an HRESULT
     [DllImport(Dwmapi, EntryPoint = "DwmGetWindowAttribute")]
     public static extern int DwmGetWindowRectAttribute(
         nint hwnd,

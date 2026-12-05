@@ -714,6 +714,107 @@ public sealed class HueLightController
     }
 
     /// <summary>
+    /// Batches commands that turn lights off into one grouped_light command per room, where every
+    /// light in the room that's on is being turned off (so none that's excluded or released is on),
+    /// so that a whole room is turned off at once rather than one light after another (e.g. when
+    /// the PC goes to sleep, where there's only a moment to send them all).
+    /// </summary>
+    public static HueCommandBatch BatchTurnOffByRooms(
+        IReadOnlyList<HueLight> allLights,
+        IReadOnlyList<HueRoom> selectedRooms,
+        HueCommandBatch batch
+    )
+    {
+        var turnOffById = new Dictionary<string, HueCommand>(StringComparer.Ordinal);
+        foreach (var cmd in batch.LightCommands)
+        {
+            if (
+                cmd is { IsOn: false, IsConfirmation: false }
+                && cmd.Mirek is null
+                && cmd.Brightness is null
+                && cmd.ColorX is null
+                && cmd.ColorY is null
+            )
+                turnOffById[cmd.LightId] = cmd;
+        }
+
+        if (turnOffById.Count < 2 || selectedRooms.Count == 0)
+            return batch;
+
+        var claimedIds = new HashSet<string>(StringComparer.Ordinal);
+        var groupCommands = new List<HueGroupCommand>(batch.GroupCommands);
+
+        var orderedRooms = selectedRooms
+            .Where(r => !string.IsNullOrEmpty(r.GroupedLightId))
+            .OrderByDescending(r =>
+                allLights.Count(l => r.Contains(l) && turnOffById.ContainsKey(l.Id))
+            );
+
+        foreach (var room in orderedRooms)
+        {
+            var members = new List<HueCommand>();
+            var isRoomSafe = true;
+            int? transitionMs = null;
+
+            foreach (var light in allLights)
+            {
+                if (!room.Contains(light))
+                    continue;
+
+                if (turnOffById.TryGetValue(light.Id, out var cmd))
+                {
+                    // (already turned off along with another room or zone it's also in)
+                    if (claimedIds.Contains(light.Id))
+                        continue;
+
+                    if (transitionMs is { } t && t != cmd.TransitionMilliseconds)
+                    {
+                        isRoomSafe = false;
+                        break;
+                    }
+
+                    transitionMs = cmd.TransitionMilliseconds;
+                    members.Add(cmd);
+                    continue;
+                }
+
+                // A light that's on and isn't being turned off (e.g. excluded, or released to
+                // the user) would be turned off too
+                if (light.IsOn)
+                {
+                    isRoomSafe = false;
+                    break;
+                }
+            }
+
+            if (!isRoomSafe || members.Count < 2 || transitionMs is not { } transition)
+                continue;
+
+            var payload = new HueCommand(
+                room.GroupedLightId!,
+                null,
+                null,
+                null,
+                null,
+                transition,
+                false
+            );
+            groupCommands.Add(new HueGroupCommand(room.GroupedLightId!, payload, members));
+
+            foreach (var m in members)
+                claimedIds.Add(m.LightId);
+        }
+
+        if (claimedIds.Count == 0)
+            return batch;
+
+        return new HueCommandBatch(
+            groupCommands,
+            batch.LightCommands.Where(c => !claimedIds.Contains(c.LightId)).ToArray()
+        );
+    }
+
+    /// <summary>
     /// Batches identical per-light commands into simultaneous room/zone grouped_light multicasts
     /// when every affected on light in the room is eligible and agrees on the exact state.
     /// </summary>

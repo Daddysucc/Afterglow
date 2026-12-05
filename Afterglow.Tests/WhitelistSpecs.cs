@@ -222,6 +222,10 @@ public class WhitelistSpecs : IDisposable
             Lookups++;
             return monitor;
         }
+
+        public bool IsShown { get; set; } = true;
+
+        public bool IsStillShown() => IsShown;
     }
 
     // A browser playing Netflix on the right display, a game on the center one, and an editor
@@ -402,6 +406,24 @@ public class WhitelistSpecs : IDisposable
         configurations
             .Should()
             .Equal(ActiveConfiguration, ActiveConfiguration, PausedConfiguration);
+    }
+
+    [Fact]
+    public void I_observe_the_pause_lifted_when_the_whitelisted_window_is_closed_and_focus_lands_on_the_desktop()
+    {
+        // Arrange
+        var whitelist = new ForegroundWhitelist();
+        Apply(whitelist, _netflix, PerMonitorSettings, out _);
+
+        // Act
+        // The browser is closed (or minimized), and the desktop gets focus
+        _netflix.IsShown = false;
+        var configurations = Apply(whitelist, null, PerMonitorSettings, out _);
+
+        // Assert
+        configurations
+            .Should()
+            .Equal(ActiveConfiguration, ActiveConfiguration, ActiveConfiguration);
     }
 
     [Fact]

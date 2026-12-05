@@ -134,13 +134,14 @@
 
         <!--  Small pill button (e.g. pause durations)  -->
         <Style Selector="Button.chip">
-            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InsetBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="8,2" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Padding" Value="9,2" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <ControlTemplate>
@@ -386,6 +387,7 @@
                             Classes="chip"
                             Command="{Binding Dashboard.DisableUntilSunriseCommand}"
                             Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
+                            IsVisible="{Binding Dashboard.HasSunriseToday}"
                         />
                     </WrapPanel>
                 </controls:InlineOrStackedPanel>
@@ -489,6 +491,7 @@
                             Classes="chip"
                             Command="{Binding Dashboard.SnoozeGrayscaleUntilSunriseCommand}"
                             Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
+                            IsVisible="{Binding Dashboard.HasSunriseToday}"
                         />
                     </WrapPanel>
                 </controls:InlineOrStackedPanel>

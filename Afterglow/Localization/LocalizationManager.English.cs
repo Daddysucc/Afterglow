@@ -197,14 +197,14 @@ public partial class LocalizationManager
             [nameof(TrayExitMenuItem)] = "Exit",
             [nameof(TrayTooltipDisabled)] = "Disabled",
             // Dialog messages
-            [nameof(CloseButton)] = "CLOSE",
+            [nameof(CloseButton)] = "Close",
             [nameof(UnstableBuildTitle)] = "Unstable build warning",
             [nameof(UnstableBuildMessage)] = """
                 You're using a development build of {0}. These builds are not thoroughly tested and may contain bugs.
 
                 If you want to switch to a stable release, you can download one from the releases page.
                 """,
-            [nameof(SeeReleasesButton)] = "SEE RELEASES",
+            [nameof(SeeReleasesButton)] = "See releases",
             [nameof(LimitedGammaRangeTitle)] = "Limited gamma range",
             [nameof(LimitedGammaRangeMessage)] = """
                 {0} has detected that extended gamma range controls are not enabled on this system.
@@ -212,7 +212,7 @@ public partial class LocalizationManager
 
                 Press FIX to unlock the gamma range. Administrator privileges may be required.
                 """,
-            [nameof(FixButton)] = "FIX",
+            [nameof(FixButton)] = "Fix",
             [nameof(WelcomeTitle)] = "Welcome!",
             [nameof(WelcomeMessage)] = """
                 Thank you for installing {0}!
@@ -236,7 +236,7 @@ public partial class LocalizationManager
             // Cycle & colors
             [nameof(DayCardSubtitle)] = "Sunrise to sunset",
             [nameof(EveningCardSubtitle)] = "Sunset to bedtime",
-            [nameof(NightCardSubtitle)] = "Bedtime to sunrise",
+            [nameof(NightCardSubtitle)] = "{0} to sunrise",
             [nameof(TemperatureLabel)] = "Temperature",
             [nameof(BrightnessLabel)] = "Brightness",
             [nameof(BedtimeNightStartLabel)] = "Bedtime (night start)",
@@ -506,7 +506,7 @@ public partial class LocalizationManager
             [nameof(EffectiveNowText)] = "Effective now: {0} K · {1}",
             [nameof(ExcludedNeutralText)] = "Excluded · Neutral 6600 K",
             [nameof(DisconnectedDisplaysLabel)] = "Saved disconnected displays ({0})",
-            [nameof(ForgetButton)] = "FORGET",
+            [nameof(ForgetButton)] = "Forget",
             [nameof(ForgetDisplayTooltip)] = "Remove the saved preferences for this display",
             // Controls & app
             [nameof(HotkeysCardTitle)] = "Global hotkeys",
@@ -556,5 +556,67 @@ public partial class LocalizationManager
                 "Keep applying the color temperature on top of grayscale, for a warm amber monochrome look. When off, grayscale uses a neutral white point, and brightness still applies.",
             [nameof(GrayscaleScheduleOnOption)] = "On",
             [nameof(TrayResumeGrayscaleMenuItem)] = "Resume grayscale",
+            [nameof(ActiveStateLabel)] = "Active",
+            [nameof(DashboardLightsFollowingText)] = "Lights following · {0}",
+            [nameof(DashboardTurnOnLightsText)] = "Turn on {0}",
+            [nameof(AllLightsOnText)] = "All on",
+            [nameof(CycleChartTitle)] = "24-hour cycle",
+            [nameof(PreviewDayButton)] = "Preview 24h",
+            [nameof(ResetPageButton)] = "Reset page",
+            [nameof(MinimizeTooltip)] = "Minimize",
+            [nameof(CloseSettingsTooltip)] = "Close settings (changes are saved)",
+            [nameof(WallpaperTabName)] = "Sky wallpaper",
+            [nameof(LiveLabel)] = "Live",
+            [nameof(AccentNowText)] = "Now ({0}): {1}",
+            [nameof(SkyWeatherHint)] =
+                "Clouds, rain, snow, fog and haze follow the live weather where you are.",
+            [nameof(MultipleMonitorsCardTitle)] = "Multiple monitors",
+            [nameof(WallpaperSeparateLabel)] = "A sky on each monitor",
+            [nameof(WallpaperSeparateHint)] = "Each display gets its own sky",
+            [nameof(WallpaperSpanHint)] = "A single continuous horizon",
+            [nameof(WindowsCardTitle)] = "Windows",
+            [nameof(LockScreenMatchedHint)] = "Uses the primary display's sky",
+            [nameof(AccentColorMatchedHint)] =
+                "The taskbar, Start and window accents take the sky's color",
+            [nameof(AccentThroughDayHint)] = "Through the day, as it looks on your tinted screen",
+            [nameof(NightCardSubtitleWithoutEvening)] = "Sunset to sunrise",
+            [nameof(StageLabel)] = "Stage",
+            [nameof(GrayscaleTemperatureShiftHint)] =
+                "Warm amber monochrome; off uses neutral white",
+            [nameof(IdentifyLabel)] = "Identify",
+            [nameof(EveningUntilLabel)] = "Sunset to",
+            [nameof(EveningSkippedText)] =
+                "Bedtime ({0}) is too close to sunset today: the sunset transition runs until {1}, so the cycle goes straight from day to night.",
+            [nameof(GrayscaleSummaryOffText)] =
+                "Only when turned on from the dashboard, tray or a hotkey",
+            [nameof(GrayscaleSummaryRangeText)] = "From {0} until {1}",
+            [nameof(GrayscaleSummaryAlwaysText)] = "All the time",
+            [nameof(AllDaySunDoesntSetText)] = "All day today: the sun doesn't set",
+            [nameof(NotTodaySunDoesntSetText)] = "Not today: the sun doesn't set",
+            [nameof(AllDaySunDoesntRiseText)] = "All day today: the sun doesn't rise",
+            [nameof(NotTodaySunDoesntRiseText)] = "Not today: the sun doesn't rise",
+            [nameof(BedtimeEveningOffNote)] = "Evening is off, so night begins at sunset",
+            [nameof(BedtimeNote)] = "Night begins · same as on Cycle & colors",
+            [nameof(SetByYouNote)] = "Set by you",
+            [nameof(FromYourLocationNote)] = "From your location",
+            [nameof(SearchButton)] = "Search",
+            [nameof(DetectButton)] = "Detect",
+            [nameof(AddLabel)] = "Add",
+            [nameof(RemovePortTooltip)] = "Remove this port",
+            [nameof(StreamingPortPlaceholder)] = "Add a port, e.g. 27036",
+            [nameof(StreamingPortInvalidText)] = "Not a port: {0} (ports go from 1 to 65535)",
+            [nameof(HueLightOnOffOnlyText)] = "On/off only",
+            [nameof(HueLightNotRespondingShortText)] = "Not responding",
+            [nameof(HueLightChangedElsewhereText)] = "Changed elsewhere",
+            [nameof(HueLightNothingToFollowText)] = "Nothing to follow",
+            [nameof(HueNeedsAttentionText)] = "Needs attention",
+            [nameof(HueNeedsAttentionCountText)] = "Needs attention ({0})",
+            [nameof(HueAllLightsFilter)] = "All",
+            [nameof(HueNoLightsNeedAttentionText)] = "Every light is following normally.",
+            [nameof(HueLightsLabel)] = "Lights",
+            [nameof(HueLightsHint)] = "Untick a light to leave it out.",
+            [nameof(LocationInUseNamedText)] = "Using {0} ({1}, {2})",
+            [nameof(FollowLocationTooltip)] =
+                "Follow your location: find it from your internet connection now, at startup, and whenever the PC wakes up (for when you travel or move). Click again to stop, keeping the location found.",
         };
 }

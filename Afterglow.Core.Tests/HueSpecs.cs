@@ -1544,6 +1544,42 @@ public class HueSpecs
     }
 
     [Fact]
+    public void I_get_a_whole_room_turned_off_at_once_only_when_every_light_on_in_it_is_turned_off()
+    {
+        // Arrange: a room whose lights are all being turned off, and one with another light on
+        var lights = new[]
+        {
+            Light("a"),
+            Light("b"),
+            Light("off", isOn: false),
+            Light("c"),
+            Light("d"),
+            Light("kept-on"),
+        };
+        var allOff = new HueRoom("room-1", "Living room", [], ["a", "b", "off"], "group-1");
+        var partly = new HueRoom("room-2", "Bedroom", [], ["c", "d", "kept-on"], "group-2");
+        HueCommand TurnOff(string id) => new(id, null, null, null, null, 400, false);
+        var batch = new HueCommandBatch(
+            [],
+            [TurnOff("a"), TurnOff("b"), TurnOff("c"), TurnOff("d")]
+        );
+
+        // Act
+        var result = HueLightController.BatchTurnOffByRooms(lights, [allOff, partly], batch);
+
+        // Assert
+        result.GroupCommands.Should().ContainSingle();
+        result.GroupCommands[0].GroupedLightId.Should().Be("group-1");
+        result.GroupCommands[0].Payload.IsOn.Should().BeFalse();
+        result
+            .GroupCommands[0]
+            .MemberCommands.Select(c => c.LightId)
+            .Should()
+            .BeEquivalentTo(["a", "b"]);
+        result.LightCommands.Select(c => c.LightId).Should().BeEquivalentTo(["c", "d"]);
+    }
+
+    [Fact]
     public void I_arm_one_shot_unicast_confirmation_for_multi_bulb_unicast_batches()
     {
         var controller = new HueLightController { Warmth = 2, Dimming = 1 };

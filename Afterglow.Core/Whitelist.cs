@@ -125,6 +125,10 @@ public interface IWhitelistWindow
 
     // Identifier of the display that shows the window (or the nearest one)
     string? TryGetMonitor();
+
+    // Whether the window is still open and on screen (checked while focus is somewhere that can't
+    // be judged, to tell whether its match still holds)
+    bool IsStillShown() => true;
 }
 
 /// <summary>
@@ -139,11 +143,13 @@ public readonly record struct WhitelistMatch(bool IsMatched, string? Monitor)
 /// Follows the window in focus: only that window is checked, never the ones behind it, so moving
 /// focus to a window that doesn't match clears the match right away. A window that can't be judged
 /// (e.g. the taskbar, the desktop, or this app) keeps the previous result, so that clicking the
-/// taskbar doesn't briefly lift the pause.
+/// taskbar doesn't briefly lift the pause, but only for as long as the matched window is still
+/// on screen: closing or minimizing it (and landing on the desktop) clears the match.
 /// </summary>
 public sealed class ForegroundWhitelist
 {
     private WhitelistRules? _rules;
+    private IWhitelistWindow? _matchedWindow;
 
     public WhitelistMatch Current { get; private set; } = WhitelistMatch.None;
 
@@ -151,11 +157,21 @@ public sealed class ForegroundWhitelist
     public WhitelistMatch Update(WhitelistRules rules, IWhitelistWindow? foregroundWindow)
     {
         if (foregroundWindow is not null)
+        {
             Current = rules.Match(foregroundWindow);
+            _matchedWindow = Current.IsMatched ? foregroundWindow : null;
+        }
         // The previous result was for other rules (e.g. a keyword was removed while this app was
-        // in focus), so it can't be kept
-        else if (!ReferenceEquals(rules, _rules))
+        // in focus), or the window it was for has been closed or minimized since, so it can't
+        // be kept
+        else if (
+            !ReferenceEquals(rules, _rules)
+            || (_matchedWindow is not null && !_matchedWindow.IsStillShown())
+        )
+        {
             Current = WhitelistMatch.None;
+            _matchedWindow = null;
+        }
 
         _rules = rules;
         return Current;
@@ -164,6 +180,7 @@ public sealed class ForegroundWhitelist
     public WhitelistMatch Reset()
     {
         _rules = null;
+        _matchedWindow = null;
         return Current = WhitelistMatch.None;
     }
 }

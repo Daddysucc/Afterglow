@@ -106,14 +106,14 @@ public partial class LocalizationManager
             [nameof(TrayDisableUntilSunriseMenuItem)] = "Схід сонця",
             [nameof(TrayExitMenuItem)] = "Вийти",
             [nameof(TrayTooltipDisabled)] = "Вимкнено",
-            [nameof(CloseButton)] = "ЗАКРИТИ",
+            [nameof(CloseButton)] = "Закрити",
             [nameof(UnstableBuildTitle)] = "Попередження про нестабільну збірку",
             [nameof(UnstableBuildMessage)] = """
                 Ви використовуєте збірку розробника {0}. Ці збірки не пройшли ретельного тестування і можуть містити помилки.
 
                 Якщо ви хочете перейти на стабільний реліз, завантажте його зі сторінки релізів.
                 """,
-            [nameof(SeeReleasesButton)] = "РЕЛІЗИ",
+            [nameof(SeeReleasesButton)] = "Релізи",
             [nameof(LimitedGammaRangeTitle)] = "Обмежений діапазон гами",
             [nameof(LimitedGammaRangeMessage)] = """
                 {0} виявив, що розширені засоби керування діапазоном гами не увімкнені в цій системі.
@@ -121,7 +121,7 @@ public partial class LocalizationManager
 
                 Натисніть ВИПРАВИТИ для розблокування діапазону гами. Можуть знадобитися права адміністратора.
                 """,
-            [nameof(FixButton)] = "ВИПРАВИТИ",
+            [nameof(FixButton)] = "Виправити",
             [nameof(WelcomeTitle)] = "Ласкаво просимо!",
             [nameof(WelcomeMessage)] = """
                 Дякуємо за встановлення {0}!
@@ -226,7 +226,7 @@ public partial class LocalizationManager
             [nameof(ControlsTabName)] = "Програма і керування",
             [nameof(DayCardSubtitle)] = "Від сходу до заходу сонця",
             [nameof(EveningCardSubtitle)] = "Від заходу сонця до часу сну",
-            [nameof(NightCardSubtitle)] = "Від часу сну до сходу сонця",
+            [nameof(NightCardSubtitle)] = "Від {0} до сходу сонця",
             [nameof(TemperatureLabel)] = "Температура",
             [nameof(BrightnessLabel)] = "Яскравість",
             [nameof(BedtimeNightStartLabel)] = "Час сну (початок ночі)",
@@ -501,7 +501,7 @@ public partial class LocalizationManager
             [nameof(EffectiveNowText)] = "Зараз діє: {0} K · {1}",
             [nameof(ExcludedNeutralText)] = "Виключено · Нейтральні 6600 K",
             [nameof(DisconnectedDisplaysLabel)] = "Збережені відключені дисплеї ({0})",
-            [nameof(ForgetButton)] = "ЗАБУТИ",
+            [nameof(ForgetButton)] = "Забути",
             [nameof(ForgetDisplayTooltip)] = "Видалити збережені налаштування цього дисплея",
             // Controls & app
             [nameof(HotkeysCardTitle)] = "Глобальні гарячі клавіші",
@@ -552,5 +552,68 @@ public partial class LocalizationManager
                 "Продовжувати застосовувати колірну температуру поверх відтінків сірого для теплого бурштинового монохромного вигляду. Якщо вимкнено, використовується нейтральна точка білого, а яскравість і далі застосовується.",
             [nameof(GrayscaleScheduleOnOption)] = "Увімк.",
             [nameof(TrayResumeGrayscaleMenuItem)] = "Відновити відтінки сірого",
+            [nameof(ActiveStateLabel)] = "Увімкнено",
+            [nameof(DashboardLightsFollowingText)] = "Світильників стежать · {0}",
+            [nameof(DashboardTurnOnLightsText)] = "Увімкнути {0}",
+            [nameof(AllLightsOnText)] = "Усі ввімкнені",
+            [nameof(CycleChartTitle)] = "Цикл на 24 години",
+            [nameof(PreviewDayButton)] = "Переглянути 24 год",
+            [nameof(ResetPageButton)] = "Скинути сторінку",
+            [nameof(MinimizeTooltip)] = "Згорнути",
+            [nameof(CloseSettingsTooltip)] = "Закрити налаштування (зміни збережено)",
+            [nameof(WallpaperTabName)] = "Шпалери з небом",
+            [nameof(LiveLabel)] = "Наживо",
+            [nameof(AccentNowText)] = "Зараз ({0}): {1}",
+            [nameof(SkyWeatherHint)] =
+                "Хмари, дощ, сніг, туман і серпанок відповідають поточній погоді у вашій місцевості.",
+            [nameof(MultipleMonitorsCardTitle)] = "Кілька моніторів",
+            [nameof(WallpaperSeparateLabel)] = "Окреме небо на кожному моніторі",
+            [nameof(WallpaperSeparateHint)] = "Кожен дисплей має власне небо",
+            [nameof(WallpaperSpanHint)] = "Один суцільний горизонт",
+            [nameof(WindowsCardTitle)] = "Windows",
+            [nameof(LockScreenMatchedHint)] = "Використовує небо основного дисплея",
+            [nameof(AccentColorMatchedHint)] =
+                "Панель завдань, «Пуск» і акценти вікон набувають кольору неба",
+            [nameof(AccentThroughDayHint)] = "Протягом дня, як це виглядає на тонованому екрані",
+            [nameof(NightCardSubtitleWithoutEvening)] = "Від заходу до сходу сонця",
+            [nameof(StageLabel)] = "Етап",
+            [nameof(GrayscaleTemperatureShiftHint)] =
+                "Теплий бурштиновий монохром; вимкнено — нейтральний білий",
+            [nameof(IdentifyLabel)] = "Визначити",
+            [nameof(EveningUntilLabel)] = "Від заходу до",
+            [nameof(EveningSkippedText)] =
+                "Час сну ({0}) сьогодні надто близько до заходу сонця: перехід заходу триває до {1}, тож цикл переходить одразу від дня до ночі.",
+            [nameof(GrayscaleSummaryOffText)] =
+                "Лише коли ввімкнено з панелі, трею чи гарячою клавішею",
+            [nameof(GrayscaleSummaryRangeText)] = "З {0} до {1}",
+            [nameof(GrayscaleSummaryAlwaysText)] = "Постійно",
+            [nameof(AllDaySunDoesntSetText)] = "Сьогодні цілий день: сонце не заходить",
+            [nameof(NotTodaySunDoesntSetText)] = "Сьогодні ні: сонце не заходить",
+            [nameof(AllDaySunDoesntRiseText)] = "Сьогодні цілий день: сонце не сходить",
+            [nameof(NotTodaySunDoesntRiseText)] = "Сьогодні ні: сонце не сходить",
+            [nameof(BedtimeEveningOffNote)] =
+                "Вечір вимкнено, тож ніч починається із заходом сонця",
+            [nameof(BedtimeNote)] = "Початок ночі · як у «Цикл і кольори»",
+            [nameof(SetByYouNote)] = "Задано вами",
+            [nameof(FromYourLocationNote)] = "За вашим розташуванням",
+            [nameof(SearchButton)] = "Шукати",
+            [nameof(DetectButton)] = "Визначити",
+            [nameof(AddLabel)] = "Додати",
+            [nameof(RemovePortTooltip)] = "Видалити цей порт",
+            [nameof(StreamingPortPlaceholder)] = "Додайте порт, напр. 27036",
+            [nameof(StreamingPortInvalidText)] = "Не порт: {0} (порти від 1 до 65535)",
+            [nameof(HueLightOnOffOnlyText)] = "Лише вмик./вимик.",
+            [nameof(HueLightNotRespondingShortText)] = "Не відповідає",
+            [nameof(HueLightChangedElsewhereText)] = "Змінено деінде",
+            [nameof(HueLightNothingToFollowText)] = "Нічого стежити",
+            [nameof(HueNeedsAttentionText)] = "Потребують уваги",
+            [nameof(HueNeedsAttentionCountText)] = "Потребують уваги ({0})",
+            [nameof(HueAllLightsFilter)] = "Усі",
+            [nameof(HueNoLightsNeedAttentionText)] = "Усі світильники стежать як слід.",
+            [nameof(HueLightsLabel)] = "Світильники",
+            [nameof(HueLightsHint)] = "Зніміть позначку, щоб виключити світильник.",
+            [nameof(LocationInUseNamedText)] = "Використовується {0} ({1}, {2})",
+            [nameof(FollowLocationTooltip)] =
+                "Стежити за розташуванням: визначати його за інтернет-з'єднанням зараз, під час запуску та щоразу після пробудження ПК (якщо ви подорожуєте чи переїжджаєте). Натисніть ще раз, щоб припинити, зберігши знайдене розташування.",
         };
 }

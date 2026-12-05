@@ -4,230 +4,233 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:Afterglow.Views.Controls"
     xmlns:converters="clr-namespace:Afterglow.Converters"
-    xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:settings="clr-namespace:Afterglow.ViewModels.Components.Settings"
     x:DataType="settings:ControlsSettingsTabViewModel"
 >
     <UserControl.Styles>
         <Style Selector="controls|HotKeyTextBox">
-            <Setter Property="Width" Value="140" />
+            <Setter Property="Width" Value="160" />
             <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Grid.hotkeys > Border.row TextBlock.setting-label">
+            <Setter Property="FontWeight" Value="Normal" />
         </Style>
     </UserControl.Styles>
 
-    <StackPanel Orientation="Vertical" Spacing="12">
-        <!--  App  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="12">
-                <TextBlock Classes="card-title" Text="{Binding LocalizationManager.AppCardTitle}" />
-
-                <!--  Language  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.LanguageTooltip}"
-                >
+    <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <!--  App  -->
+            <Border Grid.Column="0" Classes="card">
+                <StackPanel>
                     <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.LanguageLabel}"
+                        Margin="0,0,0,4"
+                        Classes="card-title"
+                        Text="{Binding LocalizationManager.AppCardTitle}"
                     />
-                    <ComboBox
-                        Grid.Column="1"
-                        MinWidth="140"
-                        ItemsSource="{Binding AvailableLanguages}"
-                        SelectedItem="{Binding Language}"
-                    >
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Converter={x:Static converters:LanguageToStringConverter.Instance}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </Grid>
 
-                <!--  Start with Windows  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.StartWithWindowsTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.StartWithWindowsLabel}"
-                    />
-                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsAutoStartEnabled}" />
-                </Grid>
+                    <Border Classes="row first">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.LanguageLabel}"
+                            />
+                            <ComboBox
+                                Grid.Column="1"
+                                MinWidth="150"
+                                ItemsSource="{Binding AvailableLanguages}"
+                                SelectedItem="{Binding Language}"
+                                AutomationProperties.Name="{Binding LocalizationManager.LanguageLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.LanguageTooltip}"
+                            >
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={x:Static converters:LanguageToStringConverter.Instance}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+                    </Border>
 
-                <!--  Start minimized  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.StartMinimizedTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.StartMinimizedLabel}"
-                    />
-                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsStartMinimizedEnabled}" />
-                </Grid>
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.StartWithWindowsLabel}"
+                            />
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsAutoStartEnabled}"
+                                AutomationProperties.Name="{Binding LocalizationManager.StartWithWindowsLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.StartWithWindowsTooltip}"
+                            />
+                        </Grid>
+                    </Border>
 
-                <!--  Check for updates  -->
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <Grid
-                        ColumnDefinitions="*,Auto,Auto"
-                        ColumnSpacing="8"
-                        ToolTip.Tip="{Binding LocalizationManager.CheckForUpdatesTooltip}"
-                    >
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            Classes="setting-label"
-                            Text="{Binding LocalizationManager.CheckForUpdatesLabel}"
-                        />
-
-                        <!--  Check now (also works while checking now and then is turned off)  -->
-                        <Button
-                            AutomationProperties.Name="{Binding LocalizationManager.CheckForUpdatesNowTooltip}"
-                            Grid.Column="1"
-                            Padding="10,4"
-                            VerticalAlignment="Center"
-                            Command="{Binding CheckForUpdatesCommand}"
-                            Foreground="{DynamicResource AccentTextBrush}"
-                            Theme="{DynamicResource MaterialFlatButton}"
-                            ToolTip.Tip="{Binding LocalizationManager.CheckForUpdatesNowTooltip}"
-                        >
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <materialIcons:MaterialIcon Width="16" Height="16" Kind="Refresh" />
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel VerticalAlignment="Center">
                                 <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontSize="12"
-                                    Text="{Binding LocalizationManager.CheckNowButton}"
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.StartMinimizedLabel}"
+                                />
+                                <TextBlock
+                                    Classes="setting-hint"
+                                    Text="{Binding LocalizationManager.StartMinimizedTooltip}"
                                 />
                             </StackPanel>
-                        </Button>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsStartMinimizedEnabled}"
+                                AutomationProperties.Name="{Binding LocalizationManager.StartMinimizedLabel}"
+                            />
+                        </Grid>
+                    </Border>
 
-                        <!--  How often to check by itself (or never)  -->
-                        <controls:TextComboBox
-                            Grid.Column="2"
-                            MinWidth="150"
-                            VerticalAlignment="Center"
-                            SelectedIndex="{Binding UpdateCheckFrequencyIndex}"
-                        >
-                            <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckNeverOption}" />
-                            <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckDailyOption}" />
-                            <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckWeeklyOption}" />
-                            <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckEveryTwoWeeksOption}" />
-                        </controls:TextComboBox>
-                    </Grid>
-
-                    <!--  The version that's running, and when updates were last checked for  -->
-                    <TextBlock Classes="setting-hint" Text="{Binding VersionText}" />
-
-                    <!--  Result of the last check (a link that installs the update, if there is one)  -->
-                    <TextBlock Classes="setting-hint" Text="{Binding UpdateStatusText}">
-                        <TextBlock.IsVisible>
-                            <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                <Binding
-                                    Converter="{x:Static ObjectConverters.IsNotNull}"
-                                    Path="UpdateStatusText"
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.CheckForUpdatesLabel}"
                                 />
-                                <Binding
-                                    Converter="{x:Static BoolConverters.Not}"
-                                    Path="IsUpdateStatusLink"
-                                />
-                            </MultiBinding>
-                        </TextBlock.IsVisible>
-                    </TextBlock>
-                    <Button
-                        AutomationProperties.Name="{Binding UpdateStatusText}"
-                        Padding="0,2"
-                        HorizontalAlignment="Left"
-                        Command="{Binding InstallUpdateCommand}"
-                        Cursor="Hand"
-                        Foreground="{DynamicResource AccentTextBrush}"
-                        IsVisible="{Binding IsUpdateStatusLink}"
-                        Theme="{DynamicResource MaterialFlatButton}"
-                    >
-                        <TextBlock FontSize="11.5" Text="{Binding UpdateStatusText}" />
-                    </Button>
+                                <TextBlock Classes="setting-hint" Text="{Binding VersionText}" />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button
+                                        Command="{Binding CheckForUpdatesCommand}"
+                                        Content="{Binding LocalizationManager.CheckNowButton}"
+                                        Theme="{StaticResource LinkButton}"
+                                        ToolTip.Tip="{Binding LocalizationManager.CheckForUpdatesNowTooltip}"
+                                    />
+                                    <!--  Result of the last check (a link that installs the update, if there is one)  -->
+                                    <TextBlock
+                                        Classes="setting-hint"
+                                        Text="{Binding UpdateStatusText}"
+                                    >
+                                        <TextBlock.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding
+                                                    Converter="{x:Static ObjectConverters.IsNotNull}"
+                                                    Path="UpdateStatusText"
+                                                />
+                                                <Binding
+                                                    Converter="{x:Static BoolConverters.Not}"
+                                                    Path="IsUpdateStatusLink"
+                                                />
+                                            </MultiBinding>
+                                        </TextBlock.IsVisible>
+                                    </TextBlock>
+                                    <Button
+                                        Command="{Binding InstallUpdateCommand}"
+                                        Content="{Binding UpdateStatusText}"
+                                        IsVisible="{Binding IsUpdateStatusLink}"
+                                        Theme="{StaticResource LinkButton}"
+                                        AutomationProperties.Name="{Binding UpdateStatusText}"
+                                    />
+                                </StackPanel>
+                            </StackPanel>
+                            <controls:TextComboBox
+                                Grid.Column="1"
+                                MinWidth="140"
+                                VerticalAlignment="Top"
+                                SelectedIndex="{Binding UpdateCheckFrequencyIndex}"
+                                AutomationProperties.Name="{Binding LocalizationManager.CheckForUpdatesLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.CheckForUpdatesTooltip}"
+                            >
+                                <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckNeverOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckDailyOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckWeeklyOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.UpdateCheckEveryTwoWeeksOption}" />
+                            </controls:TextComboBox>
+                        </Grid>
+                    </Border>
                 </StackPanel>
-            </StackPanel>
-        </Border>
+            </Border>
 
-        <!--  Advanced  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="12">
-                <TextBlock
-                    Classes="card-title"
-                    Text="{Binding LocalizationManager.AdvancedCardTitle}"
-                />
-
-                <!--  Extended gamma range  -->
-                <Grid ColumnDefinitions="*,Auto">
-                    <ToolTip.Tip>
-                        <TextBlock
-                            MaxWidth="350"
-                            Text="{Binding LocalizationManager.ExtendedGammaRangeTooltip}"
-                            TextWrapping="Wrap"
-                        />
-                    </ToolTip.Tip>
+            <!--  Advanced  -->
+            <Border Grid.Column="1" Classes="card">
+                <StackPanel>
                     <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.ExtendedGammaRangeLabel}"
+                        Margin="0,0,0,4"
+                        Classes="card-title"
+                        Text="{Binding LocalizationManager.AdvancedCardTitle}"
                     />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        IsChecked="{Binding IsExtendedGammaRangeUnlocked}"
-                    />
-                </Grid>
 
-                <!--  Gamma polling  -->
-                <StackPanel Orientation="Vertical" Spacing="6">
-                    <Grid
-                        ColumnDefinitions="*,Auto"
-                        ToolTip.Tip="{Binding LocalizationManager.GammaPollingTooltip}"
-                    >
-                        <TextBlock
-                            Classes="setting-label"
-                            Text="{Binding LocalizationManager.GammaPollingLabel}"
-                        />
-                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsGammaPollingEnabled}" />
-                    </Grid>
-                    <Grid
-                        ColumnDefinitions="Auto,*,Auto"
-                        ColumnSpacing="12"
-                        IsEnabled="{Binding IsGammaPollingEnabled}"
-                        ToolTip.Tip="{Binding LocalizationManager.GammaPollingIntervalTooltip}"
-                    >
-                        <TextBlock
-                            Grid.Column="0"
-                            Classes="setting-hint"
-                            VerticalAlignment="Center"
-                            Text="{Binding LocalizationManager.GammaPollingIntervalLabel}"
-                        />
-                        <Slider
-                            Grid.Column="1"
-                            IsSnapToTickEnabled="True"
-                            LargeChange="1"
-                            Maximum="10"
-                            Minimum="0.5"
-                            SmallChange="0.5"
-                            TickFrequency="0.5"
-                            Value="{Binding GammaPollingIntervalSeconds}"
-                        />
-                        <controls:ValueTextBox
-                            Grid.Column="2"
-                            MinWidth="40"
-                            Classes="value"
-                            Text="{Binding GammaPollingIntervalText, UpdateSourceTrigger=LostFocus}"
-                            TextAlignment="Right"
-                            Theme="{DynamicResource CompactTextBox}"
-                        />
-                    </Grid>
+                    <Border Classes="row first">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.ExtendedGammaRangeLabel}"
+                                />
+                                <TextBlock
+                                    Classes="setting-hint"
+                                    Text="{Binding LocalizationManager.ExtendedGammaRangeTooltip}"
+                                />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsExtendedGammaRangeUnlocked}"
+                                AutomationProperties.Name="{Binding LocalizationManager.ExtendedGammaRangeLabel}"
+                            />
+                        </Grid>
+                    </Border>
+
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.GammaPollingLabel}"
+                                />
+                                <TextBlock
+                                    Classes="setting-hint"
+                                    Text="{Binding LocalizationManager.GammaPollingTooltip}"
+                                />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsGammaPollingEnabled}"
+                                AutomationProperties.Name="{Binding LocalizationManager.GammaPollingLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Panel IsVisible="{Binding IsGammaPollingEnabled}">
+                        <Border Classes="sub-row-line" />
+                        <Border Classes="sub-row">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <TextBlock
+                                    Classes="setting-label sub"
+                                    Text="{Binding LocalizationManager.GammaPollingIntervalLabel}"
+                                />
+                                <Slider
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="0.5"
+                                    Grid.Column="1"
+                                    LargeChange="1"
+                                    Maximum="10"
+                                    Minimum="0.5"
+                                    SmallChange="0.5"
+                                    Value="{Binding GammaPollingIntervalSeconds}"
+                                    ToolTip.Tip="{Binding LocalizationManager.GammaPollingIntervalTooltip}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.GammaPollingIntervalLabel}"
+                                />
+                                <controls:ValueTextBox
+                                    Grid.Column="2"
+                                    Text="{Binding GammaPollingIntervalText, UpdateSourceTrigger=LostFocus}"
+                                    Theme="{StaticResource ValueTextBox}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.GammaPollingIntervalLabel}"
+                                />
+                            </Grid>
+                        </Border>
+                    </Panel>
                 </StackPanel>
-            </StackPanel>
-        </Border>
+            </Border>
+        </Grid>
 
-        <!--  Global hotkeys  -->
+        <!--  Global hotkeys, in pairs (e.g. up and down)  -->
         <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
+            <StackPanel>
+                <StackPanel Margin="0,0,0,4">
                     <TextBlock
                         Classes="card-title"
                         Text="{Binding LocalizationManager.HotkeysCardTitle}"
@@ -238,147 +241,183 @@
                     />
                 </StackPanel>
 
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.ToggleAfterglowHotkeyTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.ToggleAfterglowHotkeyLabel}"
-                    />
-                    <controls:HotKeyTextBox Grid.Column="1" HotKey="{Binding ToggleHotKey}" />
-                </Grid>
+                <Grid Classes="hotkeys" ColumnDefinitions="*,*" ColumnSpacing="28">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.ToggleWindowHotkeyTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.ToggleWindowLabel}"
-                    />
-                    <controls:HotKeyTextBox Grid.Column="1" HotKey="{Binding ToggleWindowHotKey}" />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.IncreaseTemperatureOffsetTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.IncreaseTemperatureOffsetLabel}"
-                    />
-                    <controls:HotKeyTextBox
+                    <Border
+                        Grid.Row="0"
+                        Grid.Column="0"
+                        Classes="row first"
+                        ToolTip.Tip="{Binding LocalizationManager.ToggleAfterglowHotkeyTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.ToggleAfterglowHotkeyLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding ToggleHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.ToggleAfterglowHotkeyLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border
+                        Grid.Row="0"
                         Grid.Column="1"
-                        HotKey="{Binding IncreaseTemperatureOffsetHotKey}"
-                    />
-                </Grid>
+                        Classes="row first"
+                        ToolTip.Tip="{Binding LocalizationManager.ToggleWindowHotkeyTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.ToggleWindowLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding ToggleWindowHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.ToggleWindowLabel}"
+                            />
+                        </Grid>
+                    </Border>
 
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.DecreaseTemperatureOffsetTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.DecreaseTemperatureOffsetLabel}"
-                    />
-                    <controls:HotKeyTextBox
+                    <Border
+                        Grid.Row="1"
+                        Grid.Column="0"
+                        Classes="row"
+                        ToolTip.Tip="{Binding LocalizationManager.IncreaseTemperatureOffsetTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.IncreaseTemperatureOffsetLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding IncreaseTemperatureOffsetHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.IncreaseTemperatureOffsetLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border
+                        Grid.Row="1"
                         Grid.Column="1"
-                        HotKey="{Binding DecreaseTemperatureOffsetHotKey}"
-                    />
-                </Grid>
+                        Classes="row"
+                        ToolTip.Tip="{Binding LocalizationManager.DecreaseTemperatureOffsetTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.DecreaseTemperatureOffsetLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding DecreaseTemperatureOffsetHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.DecreaseTemperatureOffsetLabel}"
+                            />
+                        </Grid>
+                    </Border>
 
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.IncreaseBrightnessOffsetTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.IncreaseBrightnessOffsetLabel}"
-                    />
-                    <controls:HotKeyTextBox
+                    <Border
+                        Grid.Row="2"
+                        Grid.Column="0"
+                        Classes="row"
+                        ToolTip.Tip="{Binding LocalizationManager.IncreaseBrightnessOffsetTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.IncreaseBrightnessOffsetLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding IncreaseBrightnessOffsetHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.IncreaseBrightnessOffsetLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border
+                        Grid.Row="2"
                         Grid.Column="1"
-                        HotKey="{Binding IncreaseBrightnessOffsetHotKey}"
-                    />
-                </Grid>
+                        Classes="row"
+                        ToolTip.Tip="{Binding LocalizationManager.DecreaseBrightnessOffsetTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.DecreaseBrightnessOffsetLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding DecreaseBrightnessOffsetHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.DecreaseBrightnessOffsetLabel}"
+                            />
+                        </Grid>
+                    </Border>
 
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.DecreaseBrightnessOffsetTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.DecreaseBrightnessOffsetLabel}"
-                    />
-                    <controls:HotKeyTextBox
+                    <Border
+                        Grid.Row="3"
+                        Grid.Column="0"
+                        Classes="row"
+                        ToolTip.Tip="{Binding LocalizationManager.ResetOffsetHotkeyTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.ResetOffsetLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding ResetConfigurationOffsetHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.ResetOffsetLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border
+                        Grid.Row="3"
                         Grid.Column="1"
-                        HotKey="{Binding DecreaseBrightnessOffsetHotKey}"
-                    />
-                </Grid>
+                        Classes="row"
+                        ToolTip.Tip="{Binding LocalizationManager.ToggleGrayscaleHotkeyTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.ToggleGrayscaleHotkeyLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding ToggleGrayscaleHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.ToggleGrayscaleHotkeyLabel}"
+                            />
+                        </Grid>
+                    </Border>
 
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.ResetOffsetHotkeyTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.ResetOffsetLabel}"
-                    />
-                    <controls:HotKeyTextBox
-                        Grid.Column="1"
-                        HotKey="{Binding ResetConfigurationOffsetHotKey}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.ToggleGrayscaleHotkeyTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.ToggleGrayscaleHotkeyLabel}"
-                    />
-                    <controls:HotKeyTextBox
-                        Grid.Column="1"
-                        HotKey="{Binding ToggleGrayscaleHotKey}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.ToggleLightsPauseHotkeyTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.ToggleLightsPauseHotkeyLabel}"
-                    />
-                    <controls:HotKeyTextBox
-                        Grid.Column="1"
-                        HotKey="{Binding ToggleLightsPauseHotKey}"
-                    />
+                    <Border
+                        Grid.Row="4"
+                        Grid.Column="0"
+                        Classes="row"
+                        ToolTip.Tip="{Binding LocalizationManager.ToggleLightsPauseHotkeyTooltip}"
+                    >
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.ToggleLightsPauseHotkeyLabel}"
+                            />
+                            <controls:HotKeyTextBox
+                                Grid.Column="1"
+                                HotKey="{Binding ToggleLightsPauseHotKey}"
+                                AutomationProperties.Name="{Binding LocalizationManager.ToggleLightsPauseHotkeyLabel}"
+                            />
+                        </Grid>
+                    </Border>
                 </Grid>
             </StackPanel>
         </Border>
-
-        <!--  Reset this tab's settings (at the very end, so that it isn't clicked by accident)  -->
-        <Button
-            AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
-            Margin="0,4,0,0"
-            Padding="10,6"
-            HorizontalAlignment="Left"
-            Command="{Binding ResetTabCommand}"
-            Foreground="{DynamicResource TextMutedBrush}"
-            Theme="{DynamicResource MaterialFlatButton}"
-            ToolTip.Tip="{Binding LocalizationManager.ResetTooltip}"
-        >
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <materialIcons:MaterialIcon Width="16" Height="16" Kind="Restore" />
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    Text="{Binding ResetTabButtonText}"
-                />
-            </StackPanel>
-        </Button>
     </StackPanel>
 </UserControl>

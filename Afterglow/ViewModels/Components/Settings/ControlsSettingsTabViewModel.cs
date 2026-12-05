@@ -25,7 +25,7 @@ public partial class ControlsSettingsTabViewModel : SettingsTabViewModelBase
         LocalizationManager localizationManager,
         UpdateService updateService
     )
-        : base(settingsService, localizationManager, 3)
+        : base(settingsService, localizationManager, 5)
     {
         _updateService = updateService;
         _updateSubscription = updateService.WatchProperties(
@@ -43,7 +43,9 @@ public partial class ControlsSettingsTabViewModel : SettingsTabViewModelBase
 
     protected override void ResetTabSettings(SettingsService defaults)
     {
-        SettingsService.IsAutoStartEnabled = defaults.IsAutoStartEnabled;
+        // (the default is what a first start sets up: starting with Windows, unless the app runs
+        // from a temporary location, which the stored default doesn't account for)
+        SettingsService.IsAutoStartEnabled = !StartOptions.Current.IsRunningFromTemporaryLocation;
         SettingsService.IsStartMinimizedEnabled = defaults.IsStartMinimizedEnabled;
         SettingsService.IsUpdateCheckEnabled = defaults.IsUpdateCheckEnabled;
         SettingsService.UpdateCheckFrequency = defaults.UpdateCheckFrequency;

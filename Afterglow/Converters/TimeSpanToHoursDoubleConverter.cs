@@ -16,5 +16,10 @@ public class TimeSpanToHoursDoubleConverter : IValueConverter
         Type targetType,
         object? parameter,
         CultureInfo culture
-    ) => value is double doubleValue ? TimeSpan.FromHours(doubleValue) : default;
+    ) =>
+        // (to the minute, so that a slider's steps of a fraction of an hour, e.g. 5 minutes,
+        // which can't be represented exactly, don't leave a duration a hair short of the step)
+        value is double doubleValue
+            ? TimeSpan.FromMinutes(Math.Round(doubleValue * 60))
+            : default;
 }

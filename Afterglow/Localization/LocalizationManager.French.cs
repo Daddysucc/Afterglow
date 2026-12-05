@@ -108,14 +108,14 @@ public partial class LocalizationManager
         [nameof(TrayDisableUntilSunriseMenuItem)] = "Lever du soleil",
         [nameof(TrayExitMenuItem)] = "Quitter",
         [nameof(TrayTooltipDisabled)] = "Désactivé",
-        [nameof(CloseButton)] = "FERMER",
+        [nameof(CloseButton)] = "Fermer",
         [nameof(UnstableBuildTitle)] = "Avertissement de build instable",
         [nameof(UnstableBuildMessage)] = """
             Vous utilisez un build de développement de {0}. Ces builds n'ont pas été soigneusement testés et peuvent contenir des bogues.
 
             Si vous souhaitez passer à une version stable, vous pouvez la télécharger depuis la page des versions.
             """,
-        [nameof(SeeReleasesButton)] = "VERSIONS",
+        [nameof(SeeReleasesButton)] = "Versions",
         [nameof(LimitedGammaRangeTitle)] = "Plage gamma limitée",
         [nameof(LimitedGammaRangeMessage)] = """
             {0} a détecté que les contrôles de plage gamma étendue ne sont pas activés sur ce système.
@@ -123,7 +123,7 @@ public partial class LocalizationManager
 
             Appuyez sur CORRIGER pour déverrouiller la plage gamma. Des droits d'administrateur peuvent être requis.
             """,
-        [nameof(FixButton)] = "CORRIGER",
+        [nameof(FixButton)] = "Corriger",
         [nameof(WelcomeTitle)] = "Bienvenue !",
         [nameof(WelcomeMessage)] = """
             Merci d'avoir installé {0} !
@@ -227,7 +227,7 @@ public partial class LocalizationManager
         [nameof(ControlsTabName)] = "Appli et commandes",
         [nameof(DayCardSubtitle)] = "Du lever au coucher du soleil",
         [nameof(EveningCardSubtitle)] = "Du coucher du soleil à l'heure du coucher",
-        [nameof(NightCardSubtitle)] = "De l'heure du coucher au lever du soleil",
+        [nameof(NightCardSubtitle)] = "De {0} au lever du soleil",
         [nameof(TemperatureLabel)] = "Température",
         [nameof(BrightnessLabel)] = "Luminosité",
         [nameof(BedtimeNightStartLabel)] = "Heure du coucher (début de la nuit)",
@@ -504,7 +504,7 @@ public partial class LocalizationManager
         [nameof(EffectiveNowText)] = "Actuellement : {0} K · {1}",
         [nameof(ExcludedNeutralText)] = "Exclu · Neutre 6600 K",
         [nameof(DisconnectedDisplaysLabel)] = "Écrans déconnectés enregistrés ({0})",
-        [nameof(ForgetButton)] = "OUBLIER",
+        [nameof(ForgetButton)] = "Oublier",
         [nameof(ForgetDisplayTooltip)] = "Supprimer les préférences enregistrées pour cet écran",
         // Controls & app
         [nameof(HotkeysCardTitle)] = "Raccourcis globaux",
@@ -556,5 +556,70 @@ public partial class LocalizationManager
             "Continuer d'appliquer la température de couleur par-dessus les niveaux de gris, pour un rendu monochrome ambré et chaud. Si désactivé, les niveaux de gris utilisent un point blanc neutre, et la luminosité reste appliquée.",
         [nameof(GrayscaleScheduleOnOption)] = "Activé",
         [nameof(TrayResumeGrayscaleMenuItem)] = "Reprendre les niveaux de gris",
+        [nameof(ActiveStateLabel)] = "Actif",
+        [nameof(DashboardLightsFollowingText)] = "Lampes qui suivent · {0}",
+        [nameof(DashboardTurnOnLightsText)] = "Allumer {0}",
+        [nameof(AllLightsOnText)] = "Toutes allumées",
+        [nameof(CycleChartTitle)] = "Cycle de 24 heures",
+        [nameof(PreviewDayButton)] = "Aperçu 24 h",
+        [nameof(ResetPageButton)] = "Réinitialiser la page",
+        [nameof(MinimizeTooltip)] = "Réduire",
+        [nameof(CloseSettingsTooltip)] =
+            "Fermer les paramètres (les modifications sont enregistrées)",
+        [nameof(WallpaperTabName)] = "Fond d'écran ciel",
+        [nameof(LiveLabel)] = "En direct",
+        [nameof(AccentNowText)] = "Maintenant ({0}) : {1}",
+        [nameof(SkyWeatherHint)] =
+            "Les nuages, la pluie, la neige, le brouillard et la brume suivent la météo en direct là où vous êtes.",
+        [nameof(MultipleMonitorsCardTitle)] = "Plusieurs écrans",
+        [nameof(WallpaperSeparateLabel)] = "Un ciel sur chaque écran",
+        [nameof(WallpaperSeparateHint)] = "Chaque écran a son propre ciel",
+        [nameof(WallpaperSpanHint)] = "Un seul horizon continu",
+        [nameof(WindowsCardTitle)] = "Windows",
+        [nameof(LockScreenMatchedHint)] = "Utilise le ciel de l'écran principal",
+        [nameof(AccentColorMatchedHint)] =
+            "La barre des tâches, Démarrer et les accents des fenêtres prennent la couleur du ciel",
+        [nameof(AccentThroughDayHint)] =
+            "Au fil de la journée, tel qu'il apparaît sur votre écran teinté",
+        [nameof(NightCardSubtitleWithoutEvening)] = "Du coucher au lever du soleil",
+        [nameof(StageLabel)] = "Phase",
+        [nameof(GrayscaleTemperatureShiftHint)] =
+            "Monochrome ambré chaud ; désactivé, blanc neutre",
+        [nameof(IdentifyLabel)] = "Identifier",
+        [nameof(EveningUntilLabel)] = "Du coucher à",
+        [nameof(EveningSkippedText)] =
+            "L'heure du coucher ({0}) est trop proche du coucher du soleil aujourd'hui : la transition dure jusqu'à {1}, donc le cycle passe directement du jour à la nuit.",
+        [nameof(GrayscaleSummaryOffText)] =
+            "Seulement si activé depuis le tableau de bord, la zone de notification ou un raccourci",
+        [nameof(GrayscaleSummaryRangeText)] = "De {0} à {1}",
+        [nameof(GrayscaleSummaryAlwaysText)] = "En permanence",
+        [nameof(AllDaySunDoesntSetText)] = "Toute la journée : le soleil ne se couche pas",
+        [nameof(NotTodaySunDoesntSetText)] = "Pas aujourd'hui : le soleil ne se couche pas",
+        [nameof(AllDaySunDoesntRiseText)] = "Toute la journée : le soleil ne se lève pas",
+        [nameof(NotTodaySunDoesntRiseText)] = "Pas aujourd'hui : le soleil ne se lève pas",
+        [nameof(BedtimeEveningOffNote)] =
+            "La soirée est désactivée, la nuit commence donc au coucher du soleil",
+        [nameof(BedtimeNote)] = "Début de la nuit · comme dans Cycle et couleurs",
+        [nameof(SetByYouNote)] = "Défini par vous",
+        [nameof(FromYourLocationNote)] = "Selon votre position",
+        [nameof(SearchButton)] = "Rechercher",
+        [nameof(DetectButton)] = "Détecter",
+        [nameof(AddLabel)] = "Ajouter",
+        [nameof(RemovePortTooltip)] = "Retirer ce port",
+        [nameof(StreamingPortPlaceholder)] = "Ajouter un port, ex. 27036",
+        [nameof(StreamingPortInvalidText)] = "Pas un port : {0} (les ports vont de 1 à 65535)",
+        [nameof(HueLightOnOffOnlyText)] = "Marche/arrêt seul.",
+        [nameof(HueLightNotRespondingShortText)] = "Ne répond pas",
+        [nameof(HueLightChangedElsewhereText)] = "Modifiée ailleurs",
+        [nameof(HueLightNothingToFollowText)] = "Rien à suivre",
+        [nameof(HueNeedsAttentionText)] = "À vérifier",
+        [nameof(HueNeedsAttentionCountText)] = "À vérifier ({0})",
+        [nameof(HueAllLightsFilter)] = "Toutes",
+        [nameof(HueNoLightsNeedAttentionText)] = "Toutes les lampes suivent normalement.",
+        [nameof(HueLightsLabel)] = "Lampes",
+        [nameof(HueLightsHint)] = "Décochez une lampe pour l'exclure.",
+        [nameof(LocationInUseNamedText)] = "Utilise {0} ({1}, {2})",
+        [nameof(FollowLocationTooltip)] =
+            "Suivre votre position : la déterminer via votre connexion Internet maintenant, au démarrage et à chaque réveil du PC (en voyage ou après un déménagement). Cliquez à nouveau pour arrêter, en gardant la position trouvée.",
     };
 }

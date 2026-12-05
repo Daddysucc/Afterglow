@@ -1250,7 +1250,6 @@ public class HueServiceSpecs : IDisposable
         // Assert
         settings.LightWarmth.Should().Be(HueLightController.DefaultWarmth);
         settings.IsHueTurnedOnAtStart.Should().BeFalse();
-        settings.IsWallpaperSpanningMonitors.Should().BeFalse();
         settings.IsHueEnabled.Should().BeFalse();
         settings.HueRoomIds.Should().BeNull();
 
@@ -1259,7 +1258,32 @@ public class HueServiceSpecs : IDisposable
         settings.HueCertificateHash.Should().Be(Certificate);
         SecretProtection.TryUnprotect(settings.HueProtectedAppKey).Should().Be("app-key");
         settings.DayConfiguration.Should().Be(new ColorConfiguration(5000, 0.9));
+        settings.IsWallpaperSpanningMonitors.Should().BeTrue();
         tab.ResetTabButtonText.Should().Contain(tab.DisplayName);
+    }
+
+    [Fact]
+    public void I_can_reset_only_the_sky_wallpaper_settings_without_touching_my_smart_lights()
+    {
+        // Arrange
+        var settings = CreateSettings();
+        settings.LightWarmth = 3;
+        settings.IsWallpaperSpanningMonitors = true;
+        settings.IsAccentColorMatched = !settings.IsAccentColorMatched;
+        var defaults = settings.CreateDefaults();
+        using var localization = new Afterglow.Localization.LocalizationManager(settings);
+        using var tab = new Afterglow.ViewModels.Components.Settings.WallpaperSettingsTabViewModel(
+            settings,
+            localization
+        );
+
+        // Act
+        tab.ResetTabCommand.Execute(null);
+
+        // Assert
+        settings.IsWallpaperSpanningMonitors.Should().Be(defaults.IsWallpaperSpanningMonitors);
+        settings.IsAccentColorMatched.Should().Be(defaults.IsAccentColorMatched);
+        settings.LightWarmth.Should().Be(3);
     }
 
     [Fact]

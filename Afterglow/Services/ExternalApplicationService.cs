@@ -11,6 +11,9 @@ public class ExternalApplicationService
 {
     private readonly System.Threading.Lock _foregroundCacheLock = new();
     private nint _cachedForegroundHandle;
+
+    // The fullscreen window the last fullscreen state came from, if any
+    private nint? _fullScreenWindowHandle;
     private int _cachedForegroundPid;
     private string? _cachedForegroundExecutablePath;
     private bool _cachedForegroundIsIgnored;
@@ -103,6 +106,8 @@ public class ExternalApplicationService
                 : null;
 
         public string? TryGetMonitor() => window.TryGetNearestMonitorDeviceName();
+
+        public bool IsStillShown() => window.IsShown();
     }
 
     /// <summary>
@@ -141,18 +146,35 @@ public class ExternalApplicationService
         fullScreenMonitor = null;
 
         using var window = Window.TryGetForeground();
-        if (window is null || window.IsSystemWindow())
-            return false;
+        if (window is null || window.IsSystemWindow() || IsIgnoredForegroundWindow(window))
+        {
+            // The previous state is kept only while the fullscreen window it came from is still
+            // there: quitting a game (or minimizing it) and landing on the desktop or in File
+            // Explorer otherwise leaves it in place until some other application gets focus
+            if (_fullScreenWindowHandle is { } handle)
+            {
+                var previous = new Window(handle);
+                if (previous.IsShown() && previous.IsFullScreen())
+                    return false;
 
-        if (IsIgnoredForegroundWindow(window))
+                _fullScreenWindowHandle = null;
+                return true;
+            }
+
             return false;
+        }
 
         // Hidden, minimized, and cloaked windows (e.g. suspended UWP apps, or windows on other
         // virtual desktops) may still report fullscreen bounds, but aren't actually on screen
         if (!window.IsVisible() || window.IsMinimized() || window.IsCloaked())
+        {
+            _fullScreenWindowHandle = null;
             return true;
+        }
 
-        fullScreenMonitor = window.IsFullScreen() ? window.TryGetMonitorDeviceName() : null;
+        var isFullScreen = window.IsFullScreen();
+        _fullScreenWindowHandle = isFullScreen ? window.Handle : null;
+        fullScreenMonitor = isFullScreen ? window.TryGetMonitorDeviceName() : null;
         return true;
     }
 

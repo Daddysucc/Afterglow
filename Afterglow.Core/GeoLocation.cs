@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -116,7 +117,14 @@ public partial record struct GeoLocation
             : null;
     }
 
-    public static async Task<GeoLocation> GetCurrentAsync()
+    public static async Task<GeoLocation> GetCurrentAsync() =>
+        (await GetCurrentWithNameAsync()).Location;
+
+    /// <summary>
+    /// Finds roughly where this computer is from its IP address, along with the name of the town
+    /// or city there (if the service knows it).
+    /// </summary>
+    public static async Task<(GeoLocation Location, string? Name)> GetCurrentWithNameAsync()
     {
         try
         {
@@ -127,7 +135,7 @@ public partial record struct GeoLocation
             var lon = httpsJson.GetProperty("longitude").GetDoubleCoerced();
             var candidate = new GeoLocation(lat, lon);
             if (candidate.IsValid)
-                return candidate;
+                return (candidate, GetString(httpsJson, "city"));
         }
         catch (Exception) { }
 
@@ -143,16 +151,47 @@ public partial record struct GeoLocation
         if (!fallback.IsValid)
             throw new InvalidOperationException("Location could not be determined.");
 
-        return fallback;
+        return (fallback, GetString(json, "city"));
     }
 
-    public static async Task<GeoLocation> SearchAsync(string query)
+    public static async Task<GeoLocation> SearchAsync(string query) =>
+        (await SearchWithNameAsync(query)).Location;
+
+    /// <summary>
+    /// Finds a place by its name or address, along with a short name for it (e.g. "Seattle" for
+    /// "Seattle, WA").
+    /// </summary>
+    /// <param name="query">The place's name or address.</param>
+    /// <param name="language">
+    /// The language to name the place in (an IETF tag, e.g. "fr"), or null for the user's own.
+    /// Without one, places are named in their local language (e.g. "東京都" for Tokyo).
+    /// </param>
+    public static async Task<(GeoLocation Location, string? Name)> SearchWithNameAsync(
+        string query,
+        string? language = null
+    )
     {
         var queryEncoded = Uri.EscapeDataString(query);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
-        var url = $"https://nominatim.openstreetmap.org/search?q={queryEncoded}&format=json";
-        var json = await Http.Client.GetJsonAsync(url, cts.Token);
+        var url =
+            $"https://nominatim.openstreetmap.org/search?q={queryEncoded}&format=json&addressdetails=1&limit=1";
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        language ??= CultureInfo.CurrentUICulture.Name;
+        if (!string.IsNullOrWhiteSpace(language))
+            request.Headers.AcceptLanguage.TryParseAdd(language);
+        // (English for places without a name in that language, rather than the local one)
+        request.Headers.AcceptLanguage.TryParseAdd("en;q=0.5");
+
+        using var response = await Http.Client.SendAsync(request, cts.Token);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
+        using var document = await System.Text.Json.JsonDocument.ParseAsync(
+            stream,
+            cancellationToken: cts.Token
+        );
+        var json = document.RootElement;
 
         var firstLocationJson = json.EnumerateArray().FirstOrDefault();
         if (firstLocationJson.ValueKind != System.Text.Json.JsonValueKind.Object)
@@ -165,6 +204,67 @@ public partial record struct GeoLocation
         if (!result.IsValid)
             throw new InvalidOperationException("Location not found.");
 
-        return result;
+        return (result, GetPlaceName(firstLocationJson));
     }
+
+    // The most specific of these that a place's address has is what it's called
+    private static readonly string[] PlaceNameFields =
+    [
+        "city",
+        "town",
+        "village",
+        "hamlet",
+        "suburb",
+        "municipality",
+    ];
+
+    // ...or, for a place that isn't in a town (e.g. Tokyo, which is a prefecture, or a whole
+    // region), its own name, or failing that the widest of these that it's in
+    private static readonly string[] RegionNameFields = ["county", "state", "province", "country"];
+
+    /// <summary>
+    /// A short name for a place found by searching (its town or city, rather than the whole
+    /// address), or null if it has none.
+    /// </summary>
+    public static string? GetPlaceName(System.Text.Json.JsonElement place)
+    {
+        if (
+            place.TryGetProperty("address", out var address)
+            && address.ValueKind == System.Text.Json.JsonValueKind.Object
+        )
+        {
+            foreach (var field in PlaceNameFields)
+            {
+                if (GetString(address, field) is { } name)
+                    return name;
+            }
+        }
+
+        if (GetString(place, "name") is { } placeName)
+            return placeName;
+
+        if (
+            place.TryGetProperty("address", out var regionAddress)
+            && regionAddress.ValueKind == System.Text.Json.JsonValueKind.Object
+        )
+        {
+            foreach (var field in RegionNameFields)
+            {
+                if (GetString(regionAddress, field) is { } name)
+                    return name;
+            }
+        }
+
+        // (e.g. "Seattle, King County, Washington, United States")
+        return GetString(place, "display_name")?.Split(',')[0].Trim() is { Length: > 0 } first
+            ? first
+            : null;
+    }
+
+    private static string? GetString(System.Text.Json.JsonElement json, string property) =>
+        json.TryGetProperty(property, out var value)
+        && value.ValueKind == System.Text.Json.JsonValueKind.String
+        && value.GetString()?.Trim() is { Length: > 0 } text
+            ? text
+            : null;
 }

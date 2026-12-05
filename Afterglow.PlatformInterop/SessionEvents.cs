@@ -111,6 +111,21 @@ public static partial class SessionEvents
     private static partial bool WTSUnRegisterSessionNotification(nint window);
 
     /// <summary>
+    /// The computer was woken up by someone (rather than only by a timer, e.g. for Windows Update
+    /// or maintenance): sent along with the wake-up, or later, once someone uses the keyboard or
+    /// mouse after a wake-up that happened by itself.
+    /// </summary>
+    public static IDisposable RegisterUserPresentResume(Action callback) =>
+        WndProcSponge.Default.Listen(
+            PowerBroadcast,
+            m =>
+            {
+                if (m.WParam == PowerResumeSuspend)
+                    callback();
+            }
+        );
+
+    /// <summary>
     /// The computer is going to sleep (suspending is true), or has woken up (suspending is false).
     /// </summary>
     public static IDisposable RegisterSleep(Action<bool> callback) =>

@@ -115,6 +115,50 @@ public partial class MonitorItemViewModel(
             )
         : "";
 
+    // What the display would be at without its own offset (the middle of its offset tracks)
+    private double BaseTemperature =>
+        (_effectiveConfiguration?.Temperature ?? 6600) - (IsEnabled ? TemperatureOffset : 0);
+
+    // The temperature the tracks are colored for: where the display is without its offset, and
+    // with it (to 25 K, as smaller steps can't be seen, so that the tracks aren't rebuilt on
+    // every step of a transition)
+    private (double Base, double Shown) TrackKey =>
+        (
+            Math.Round(BaseTemperature / 25) * 25,
+            Math.Round((BaseTemperature + TemperatureOffset) / 25) * 25
+        );
+
+    private (
+        (double Base, double Shown) Key,
+        Avalonia.Media.IBrush Temperature,
+        Avalonia.Media.IBrush Brightness
+    )? _trackBrushes;
+
+    private (Avalonia.Media.IBrush Temperature, Avalonia.Media.IBrush Brightness) GetTrackBrushes()
+    {
+        var key = TrackKey;
+        if (_trackBrushes is { } cached && cached.Key == key)
+            return (cached.Temperature, cached.Brightness);
+
+        var temperature = Utils.TemperatureColors.CreateOffsetTrackBrush(
+            key.Base,
+            MaxTemperatureOffset
+        );
+        var brightness = Utils.TemperatureColors.CreateBrightnessTrackBrush(
+            Utils.TemperatureColors.GetTrackColor(key.Shown),
+            0.25
+        );
+        _trackBrushes = (key, temperature, brightness);
+
+        return (temperature, brightness);
+    }
+
+    // The temperature offset's track: the colors either side of where the display is now
+    public Avalonia.Media.IBrush TemperatureOffsetTrackBrush => GetTrackBrushes().Temperature;
+
+    // The brightness offset's track: from dim to bright, in the display's color
+    public Avalonia.Media.IBrush BrightnessOffsetTrackBrush => GetTrackBrushes().Brightness;
+
     [RelayCommand]
     private void ResetOffsets() =>
         UpdateProfile(p => p with { TemperatureOffset = 0, BrightnessOffset = 0 });
@@ -128,8 +172,16 @@ public partial class MonitorItemViewModel(
         if (_effectiveConfiguration == configuration)
             return;
 
+        var trackKey = TrackKey;
         _effectiveConfiguration = configuration;
         OnPropertyChanged(nameof(EffectiveText));
+
+        // (only when the tracks' colors change)
+        if (TrackKey != trackKey)
+        {
+            OnPropertyChanged(nameof(TemperatureOffsetTrackBrush));
+            OnPropertyChanged(nameof(BrightnessOffsetTrackBrush));
+        }
     }
 }
 

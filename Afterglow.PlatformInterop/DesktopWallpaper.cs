@@ -143,6 +143,49 @@ public sealed partial class DesktopWallpaper : IDisposable
     public void SetWallpaper(string monitorId, string filePath) =>
         _wallpaper.SetWallpaper(monitorId, filePath);
 
+    /// <summary>
+    /// How long a slideshow shows each picture (whether or not one is on), or null if it can't be
+    /// told. Setting it keeps the slideshow's other options (e.g. shuffling).
+    /// </summary>
+    public TimeSpan? SlideshowInterval
+    {
+        get
+        {
+            try
+            {
+                _wallpaper.GetSlideshowOptions(out _, out var tick);
+                return TimeSpan.FromMilliseconds(tick);
+            }
+            catch (COMException)
+            {
+                return null;
+            }
+        }
+        set
+        {
+            if (value is not { } interval)
+                return;
+
+            _wallpaper.GetSlideshowOptions(out var options, out _);
+            _wallpaper.SetSlideshowOptions(
+                options,
+                (uint)
+                    Math.Clamp(
+                        interval.TotalMilliseconds,
+                        1,
+                        LongestSlideshowInterval.TotalMilliseconds
+                    )
+            );
+        }
+    }
+
+    /// <summary>
+    /// The longest a slideshow can show each picture for (the longest a window's timer can run,
+    /// about 24.8 days).
+    /// </summary>
+    public static TimeSpan LongestSlideshowInterval { get; } =
+        TimeSpan.FromMilliseconds(int.MaxValue);
+
     // How images are fitted to the displays (for all of them at once)
     public int Position
     {
@@ -187,5 +230,14 @@ public sealed partial class DesktopWallpaper : IDisposable
         void SetPosition(int position);
 
         int GetPosition();
+
+        // (IShellItemArray, not used)
+        void SetSlideshow(nint items);
+
+        nint GetSlideshow();
+
+        void SetSlideshowOptions(int options, uint slideshowTick);
+
+        void GetSlideshowOptions(out int options, out uint slideshowTick);
     }
 }

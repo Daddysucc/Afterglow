@@ -1278,7 +1278,8 @@ public sealed class WeatherForecast
 
         foreach (var time in times)
         {
-            var nearCurrent = currentTime is { } ct && Math.Abs(time - ct) <= 900;
+            // (the live reading goes to the 15-minute slot nearest to it only)
+            var nearCurrent = currentTime is { } ct && Math.Abs(time - ct) <= 450;
 
             var temperature =
                 (nearCurrent ? GetCurDouble("temperature_2m") : null)

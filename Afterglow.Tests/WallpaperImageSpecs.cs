@@ -31,12 +31,12 @@ public class WallpaperImageSpecs : IDisposable
 
     [Theory]
     [InlineData(1280, 720, 1280, 720)]
-    [InlineData(1920, 1080, 1280, 720)]
-    [InlineData(2560, 1440, 1280, 720)]
-    [InlineData(3840, 2160, 1280, 720)]
-    [InlineData(7680, 2160, 1280, 360)]
-    [InlineData(1080, 1920, 720, 1280)]
-    [InlineData(2160, 3840, 720, 1280)]
+    [InlineData(1920, 1080, 1920, 1080)]
+    [InlineData(2560, 1440, 2560, 1440)]
+    [InlineData(3840, 2160, 2560, 1440)]
+    [InlineData(7680, 2160, 2560, 720)]
+    [InlineData(1080, 1920, 1080, 1920)]
+    [InlineData(2160, 3840, 1440, 2560)]
     public void I_cap_the_swap_chain_size_proportionally_for_low_VRAM_usage(
         int virtualWidth,
         int virtualHeight,
@@ -192,6 +192,41 @@ public class WallpaperImageSpecs : IDisposable
     }
 
     [Fact]
+    public void I_size_the_swap_chain_so_display_edges_fall_between_its_pixels()
+    {
+        // Arrange: 1080p at negative X, lower half, beside a primary 4K (5760x2160 in all)
+        Rect[] monitors = [new(-1920, 1080, 0, 2160), new(0, 0, 3840, 2160)];
+        var virtualBounds = D3D11SkyRenderer.ResolveVirtualBounds(monitors, (0, 0, 1, 1));
+
+        // Act
+        var (bw, bh) = D3D11SkyRenderer.ComputeAlignedBackBufferSize(
+            virtualBounds.Width,
+            virtualBounds.Height,
+            monitors
+        );
+
+        // Assert: within the cap, and each edge (x = 1920 of 5760, y = 1080 of 2160) lands on a
+        // whole pixel
+        bw.Should().BeLessThanOrEqualTo(D3D11SkyRenderer.DefaultMaxBackBufferDimension);
+        bw.Should().BeGreaterThan(2500);
+        (bw * 1920 % 5760).Should().Be(0);
+        (bh * 1080 % 2160).Should().Be(0);
+
+        var viewports = D3D11SkyRenderer.ComputeMonitorViewports(monitors, virtualBounds, bw, bh);
+        foreach (var vp in viewports)
+        {
+            vp.X.Should().Be(MathF.Round(vp.X));
+            vp.Width.Should().BeApproximately(MathF.Round(vp.Width), 1e-3f);
+        }
+
+        // A single display (nothing to align) keeps the plain capped size
+        D3D11SkyRenderer
+            .ComputeAlignedBackBufferSize(3840, 2160, [new Rect(0, 0, 3840, 2160)])
+            .Should()
+            .Be((2560, 1440));
+    }
+
+    [Fact]
     public void I_map_asymmetric_1080p_left_and_4K_right_with_exact_touching_seam()
     {
         // Arrange: 1080p at negative X beside primary 4K at origin
@@ -330,13 +365,13 @@ public class WallpaperImageSpecs : IDisposable
         vpFourK.Should().HaveCount(1);
         vpFourK[0].Width.Should().Be(bw4K);
 
-        // 3) Switch to 1080p-only (Second screen only) — same capped 1280x720, different physical size
+        // 3) Switch to 1080p-only (Second screen only): drawn at its own size, under the cap
         Rect[] hdOnly = [new(0, 0, 1920, 1080)];
         var vHd = D3D11SkyRenderer.ResolveVirtualBounds(hdOnly, vFourK);
         var (bwHd, bhHd) = D3D11SkyRenderer.ComputeBackBufferSize(vHd.Width, vHd.Height);
         var vpHd = D3D11SkyRenderer.ComputeMonitorViewports(hdOnly, vHd, bwHd, bhHd);
-        bwHd.Should().Be(bw4K);
-        bhHd.Should().Be(bh4K);
+        bwHd.Should().Be(1920);
+        bhHd.Should().Be(1080);
         vpHd.Should().HaveCount(1);
         vpHd[0].PhysicalWidth.Should().Be(1920f);
         vpHd[0].PhysicalHeight.Should().Be(1080f);

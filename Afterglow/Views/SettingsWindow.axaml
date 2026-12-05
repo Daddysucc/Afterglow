@@ -1,0 +1,100 @@
+<Window
+    x:Class="Afterglow.Views.SettingsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:afterglow="clr-namespace:Afterglow"
+    xmlns:dialogs="clr-namespace:Afterglow.ViewModels.Dialogs"
+    xmlns:services="clr-namespace:Afterglow.Services"
+    MinWidth="{x:Static services:SettingsService.MinimumSettingsWindowWidth}"
+    MinHeight="{x:Static services:SettingsService.MinimumSettingsWindowHeight}"
+    x:DataType="dialogs:SettingsViewModel"
+    Background="{DynamicResource WindowBrush}"
+    Icon="/favicon.ico"
+    RenderOptions.BitmapInterpolationMode="HighQuality"
+    ExtendClientAreaToDecorationsHint="True"
+    ExtendClientAreaTitleBarHeightHint="0"
+    WindowDecorations="BorderOnly"
+    WindowStartupLocation="CenterScreen"
+>
+    <Window.Title>
+        <MultiBinding StringFormat="{}{0} · {1}">
+            <Binding Source="{x:Static afterglow:Program.DisplayName}" />
+            <Binding Path="LocalizationManager.TraySettingsMenuItem" />
+        </MultiBinding>
+    </Window.Title>
+
+    <DockPanel>
+        <!--  Title bar: the app, whether it's on or paused, and the window's buttons  -->
+        <Border
+            Height="32"
+            Padding="12,0,0,0"
+            Background="{DynamicResource TitleBarBrush}"
+            BorderBrush="{DynamicResource TitleBorderBrush}"
+            BorderThickness="0,0,0,1"
+            DockPanel.Dock="Top"
+            DoubleTapped="HeaderBorder_OnDoubleTapped"
+            PointerPressed="HeaderBorder_OnPointerPressed"
+        >
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+                <Image
+                    Grid.Column="0"
+                    Width="18"
+                    Height="18"
+                    VerticalAlignment="Center"
+                    Source="/favicon.png"
+                />
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="8,0,10,0"
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Text="{x:Static afterglow:Program.DisplayName}"
+                />
+                <Border Grid.Column="2" Width="1" Height="14" Background="#2E3540" />
+                <TextBlock
+                    Grid.Column="3"
+                    Margin="10,0,0,0"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Foreground="{DynamicResource TextMutedBrush}"
+                    Text="{Binding Dashboard.StateText}"
+                />
+
+                <Button
+                    Grid.Column="5"
+                    Click="MinimizeButton_OnClick"
+                    Theme="{StaticResource CaptionButton}"
+                    AutomationProperties.Name="{Binding LocalizationManager.MinimizeTooltip}"
+                    ToolTip.Tip="{Binding LocalizationManager.MinimizeTooltip}"
+                >
+                    <Path
+                        Width="10"
+                        Height="1"
+                        Data="M 0 0 L 10 0"
+                        Stroke="{Binding $parent[Button].Foreground}"
+                        StrokeThickness="1"
+                    />
+                </Button>
+                <Button
+                    Grid.Column="6"
+                    Classes="close"
+                    Command="{Binding BackCommand}"
+                    Theme="{StaticResource CaptionButton}"
+                    AutomationProperties.Name="{Binding LocalizationManager.CloseSettingsTooltip}"
+                    ToolTip.Tip="{Binding LocalizationManager.CloseSettingsTooltip}"
+                >
+                    <Path
+                        Width="10"
+                        Height="10"
+                        Data="M 0 0 L 10 10 M 10 0 L 0 10"
+                        Stroke="{Binding $parent[Button].Foreground}"
+                        StrokeThickness="1"
+                    />
+                </Button>
+            </Grid>
+        </Border>
+
+        <ContentControl Content="{Binding}" />
+    </DockPanel>
+</Window>

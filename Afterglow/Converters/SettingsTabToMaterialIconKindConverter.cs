@@ -13,11 +13,12 @@ public class SettingsTabToMaterialIconKindConverter : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value switch
         {
-            CycleSettingsTabViewModel => MaterialIconKind.Palette,
+            CycleSettingsTabViewModel => MaterialIconKind.WhiteBalanceSunny,
             ScheduleSettingsTabViewModel => MaterialIconKind.MapMarkerOutline,
             RulesSettingsTabViewModel => MaterialIconKind.PauseCircleOutline,
-            ControlsSettingsTabViewModel => MaterialIconKind.Tune,
-            SmartLightsSettingsTabViewModel => MaterialIconKind.LightbulbGroupOutline,
+            WallpaperSettingsTabViewModel => MaterialIconKind.WeatherPartlyCloudy,
+            SmartLightsSettingsTabViewModel => MaterialIconKind.LightbulbOutline,
+            ControlsSettingsTabViewModel => MaterialIconKind.KeyboardOutline,
             // Shouldn't happen
             _ => MaterialIconKind.QuestionMark,
         };

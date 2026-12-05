@@ -3,836 +3,792 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:Afterglow.Views.Controls"
-    xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:converters="clr-namespace:Afterglow.Converters"
+    xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:settings="clr-namespace:Afterglow.ViewModels.Components.Settings"
     x:DataType="settings:CycleSettingsTabViewModel"
 >
-    <StackPanel Orientation="Vertical" Spacing="12">
-        <!--  Day  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Ellipse Width="9" Height="9" VerticalAlignment="Center" Fill="#5B9BD5" />
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.DayStateLabel}"
-                    />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.DayCardSubtitle}"
-                    />
-                </StackPanel>
+    <UserControl.Styles>
+        <!--  A cell of the stages table  -->
+        <Style Selector="Border.cell">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,11" />
+            <Setter Property="MinHeight" Value="60" />
+        </Style>
+        <Style Selector="Border.cell.last">
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="TextBlock.column-header">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+        <Style Selector="TextBlock.stage-name">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.stage-subtitle">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
 
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
-                    <!--  Temperature  -->
-                    <StackPanel
+    <StackPanel Spacing="12">
+        <!--  Stages: their temperature and brightness, side by side  -->
+        <Border Classes="card">
+            <StackPanel>
+                <Grid ColumnDefinitions="228,*,*" ColumnSpacing="20">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!--  Headers  -->
+                    <Border
+                        Grid.Row="0"
                         Grid.Column="0"
-                        Orientation="Vertical"
-                        Spacing="6"
-                        ToolTip.Tip="{Binding LocalizationManager.DayTemperatureTooltip}"
+                        Padding="0,0,0,6"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,0,0,1"
                     >
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                Classes="setting-label"
-                                Text="{Binding LocalizationManager.TemperatureLabel}"
-                            />
-                            <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
-                                Text="{Binding DayTemperature, Converter={x:Static converters:DoubleToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
-                            />
-                        </Grid>
-                        <Slider
-                            IsSnapToTickEnabled="True"
-                            LargeChange="500"
-                            Maximum="{Binding RecommendedMaximumDayTemperature}"
-                            Minimum="{Binding RecommendedMinimumDayTemperature}"
-                            SmallChange="100"
-                            TickFrequency="20"
-                            Value="{Binding DayTemperature}"
+                        <TextBlock
+                            Classes="column-header"
+                            Text="{Binding LocalizationManager.StageLabel}"
                         />
-                    </StackPanel>
-
-                    <!--  Brightness  -->
-                    <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="6">
-                        <ToolTip.Tip>
-                            <TextBlock
-                                MaxWidth="350"
-                                Text="{Binding LocalizationManager.DayBrightnessTooltip}"
-                                TextWrapping="Wrap"
-                            />
-                        </ToolTip.Tip>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                Classes="setting-label"
-                                Text="{Binding LocalizationManager.BrightnessLabel}"
-                            />
-                            <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
-                                Text="{Binding DayBrightness, Converter={x:Static converters:FractionToPercentageStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
-                            />
-                        </Grid>
-                        <Slider
-                            IsSnapToTickEnabled="True"
-                            LargeChange="0.1"
-                            Maximum="1"
-                            Minimum="0.1"
-                            SmallChange="0.01"
-                            TickFrequency="0.01"
-                            Value="{Binding DayBrightness}"
-                        />
-                    </StackPanel>
-                </Grid>
-
-                <!--  Day colors while off or paused  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="12"
-                    ToolTip.Tip="{Binding LocalizationManager.DefaultToDayConfigTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.DefaultToDayConfigLabel}"
-                    />
-                    <ToggleSwitch
+                    </Border>
+                    <Border
+                        Grid.Row="0"
                         Grid.Column="1"
-                        IsChecked="{Binding IsDefaultToDayConfigurationEnabled}"
-                    />
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!--  Evening  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Ellipse Width="9" Height="9" VerticalAlignment="Center" Fill="#F4B942" />
+                        Padding="0,0,0,6"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,0,0,1"
+                    >
                         <TextBlock
-                            Classes="card-title"
-                            Text="{Binding LocalizationManager.EveningStateLabel}"
+                            Classes="column-header"
+                            Text="{Binding LocalizationManager.TemperatureLabel}"
                         />
+                    </Border>
+                    <Border
+                        Grid.Row="0"
+                        Grid.Column="2"
+                        Padding="0,0,0,6"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,0,0,1"
+                    >
                         <TextBlock
+                            Classes="column-header"
+                            Text="{Binding LocalizationManager.BrightnessLabel}"
+                        />
+                    </Border>
+
+                    <!--  Day  -->
+                    <Border Grid.Row="1" Grid.Column="0" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="9">
+                            <Ellipse
+                                Width="7"
+                                Height="7"
+                                VerticalAlignment="Center"
+                                Fill="{DynamicResource DayStageBrush}"
+                            />
+                            <StackPanel>
+                                <TextBlock
+                                    Classes="stage-name"
+                                    Text="{Binding LocalizationManager.DayStateLabel}"
+                                />
+                                <TextBlock Classes="stage-subtitle" Text="{Binding DaySubtitle}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Classes="cell">
+                        <Grid
                             VerticalAlignment="Center"
-                            Classes="card-subtitle"
-                            Text="{Binding LocalizationManager.EveningCardSubtitle}"
-                        />
-                    </StackPanel>
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsEveningConfigurationEnabled}"
-                    >
-                        <ToolTip.Tip>
-                            <TextBlock
-                                MaxWidth="350"
-                                Text="{Binding LocalizationManager.EveningStageTooltip}"
-                                TextWrapping="Wrap"
-                            />
-                        </ToolTip.Tip>
-                    </ToggleSwitch>
-                </Grid>
-
-                <StackPanel
-                    IsEnabled="{Binding IsEveningConfigurationEnabled}"
-                    Orientation="Vertical"
-                    Spacing="12"
-                >
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
-                        <!--  Temperature  -->
-                        <StackPanel
-                            Grid.Column="0"
-                            Orientation="Vertical"
-                            Spacing="6"
-                            ToolTip.Tip="{Binding LocalizationManager.EveningTemperatureTooltip}"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="10"
                         >
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock
-                                    Classes="setting-label"
-                                    Text="{Binding LocalizationManager.TemperatureLabel}"
-                                />
-                                <controls:ValueTextBox
-                                    Grid.Column="1"
-                                    MinWidth="44"
-                                    Classes="value"
-                                    Text="{Binding EveningTemperature, Converter={x:Static converters:DoubleToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                    Theme="{DynamicResource CompactTextBox}"
-                                />
-                            </Grid>
                             <Slider
                                 IsSnapToTickEnabled="True"
+                                TickFrequency="50"
+                                Classes="temperature"
                                 LargeChange="500"
-                                Maximum="{Binding RecommendedMaximumEveningTemperature}"
-                                Minimum="{Binding RecommendedMinimumEveningTemperature}"
-                                SmallChange="100"
-                                TickFrequency="20"
-                                Value="{Binding EveningTemperature}"
+                                Maximum="6600"
+                                Minimum="2500"
+                                SmallChange="50"
+                                Value="{Binding DaySliderTemperature}"
+                                AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
                             />
-                        </StackPanel>
-
-                        <!--  Brightness  -->
-                        <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="6">
-                            <ToolTip.Tip>
-                                <TextBlock
-                                    MaxWidth="350"
-                                    Text="{Binding LocalizationManager.EveningBrightnessTooltip}"
-                                    TextWrapping="Wrap"
-                                />
-                            </ToolTip.Tip>
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock
-                                    Classes="setting-label"
-                                    Text="{Binding LocalizationManager.BrightnessLabel}"
-                                />
-                                <controls:ValueTextBox
-                                    Grid.Column="1"
-                                    MinWidth="44"
-                                    Classes="value"
-                                    Text="{Binding EveningBrightness, Converter={x:Static converters:FractionToPercentageStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                    Theme="{DynamicResource CompactTextBox}"
-                                />
-                            </Grid>
+                            <controls:ValueTextBox
+                                Grid.Column="1"
+                                Text="{Binding DayTemperature, Converter={x:Static converters:DoubleToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                InnerRightContent="K"
+                                AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="2" Classes="cell">
+                        <Grid
+                            VerticalAlignment="Center"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="10"
+                        >
                             <Slider
                                 IsSnapToTickEnabled="True"
-                                LargeChange="0.1"
-                                Maximum="1"
-                                Minimum="0.1"
-                                SmallChange="0.01"
                                 TickFrequency="0.01"
+                                Background="{Binding DayTemperature, Converter={x:Static converters:TemperatureToBrightnessTrackConverter.Instance}}"
+                                Classes="brightness"
+                                LargeChange="0.1"
+                                SmallChange="0.01"
+                                Value="{Binding DayBrightness}"
+                                AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="1"
+                                Text="{Binding DayBrightness, Converter={x:Static converters:FractionToPercentageStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                            />
+                        </Grid>
+                    </Border>
+
+                    <!--  Evening (its switch stays clear while it's off, as it's what turns it back on)  -->
+                    <Border Grid.Row="2" Grid.Column="0" Classes="cell">
+                        <Grid
+                            VerticalAlignment="Center"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="8"
+                        >
+                            <StackPanel
+                                Grid.Column="0"
+                                Classes.dimmed="{Binding !IsEveningConfigurationEnabled}"
+                                Orientation="Horizontal"
+                                Spacing="9"
+                            >
+                                <Ellipse
+                                    Width="7"
+                                    Height="7"
+                                    VerticalAlignment="Center"
+                                    Fill="{DynamicResource EveningStageBrush}"
+                                />
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        Classes="stage-name"
+                                        Text="{Binding LocalizationManager.EveningStateLabel}"
+                                    />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock
+                                            Classes="stage-subtitle"
+                                            Text="{Binding EveningSubtitlePrefix}"
+                                        />
+                                        <controls:ValueTextBox
+                                            MinWidth="66"
+                                            MinHeight="24"
+                                            Padding="4,1"
+                                            IsEnabled="{Binding IsEveningConfigurationEnabled}"
+                                            Text="{Binding NightStartTime, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                            Theme="{StaticResource ValueTextBox}"
+                                            AutomationProperties.Name="{Binding LocalizationManager.BedtimeNightStartLabel}"
+                                            ToolTip.Tip="{Binding LocalizationManager.BedtimeNightStartLabel}"
+                                        />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsEveningConfigurationEnabled}"
+                                AutomationProperties.Name="{Binding LocalizationManager.EveningStateLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.EveningStageTooltip}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Classes="cell"
+                        Classes.dimmed="{Binding !IsEveningConfigurationEnabled}"
+                        IsEnabled="{Binding IsEveningConfigurationEnabled}"
+                    >
+                        <Grid
+                            VerticalAlignment="Center"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="10"
+                        >
+                            <Slider
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="50"
+                                Classes="temperature"
+                                LargeChange="500"
+                                Maximum="6600"
+                                Minimum="2500"
+                                SmallChange="50"
+                                Value="{Binding EveningSliderTemperature}"
+                                AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="1"
+                                Text="{Binding EveningTemperature, Converter={x:Static converters:DoubleToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                InnerRightContent="K"
+                                AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border
+                        Grid.Row="2"
+                        Grid.Column="2"
+                        Classes="cell"
+                        Classes.dimmed="{Binding !IsEveningConfigurationEnabled}"
+                        IsEnabled="{Binding IsEveningConfigurationEnabled}"
+                    >
+                        <Grid
+                            VerticalAlignment="Center"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="10"
+                        >
+                            <Slider
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="0.01"
+                                Background="{Binding EveningTemperature, Converter={x:Static converters:TemperatureToBrightnessTrackConverter.Instance}}"
+                                Classes="brightness"
+                                LargeChange="0.1"
+                                SmallChange="0.01"
                                 Value="{Binding EveningBrightness}"
+                                AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="1"
+                                Text="{Binding EveningBrightness, Converter={x:Static converters:FractionToPercentageStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                            />
+                        </Grid>
+                    </Border>
+
+                    <!--  Night  -->
+                    <Border Grid.Row="3" Grid.Column="0" Classes="cell last">
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="9">
+                            <Ellipse
+                                Width="7"
+                                Height="7"
+                                VerticalAlignment="Center"
+                                Fill="{DynamicResource NightStageBrush}"
+                            />
+                            <StackPanel>
+                                <TextBlock
+                                    Classes="stage-name"
+                                    Text="{Binding LocalizationManager.NightStateLabel}"
+                                />
+                                <TextBlock
+                                    Classes="stage-subtitle"
+                                    Text="{Binding NightSubtitle}"
+                                />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="3" Grid.Column="1" Classes="cell last">
+                        <Grid
+                            VerticalAlignment="Center"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="10"
+                        >
+                            <Slider
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="50"
+                                Classes="temperature"
+                                LargeChange="500"
+                                Maximum="6600"
+                                Minimum="2500"
+                                SmallChange="50"
+                                Value="{Binding NightSliderTemperature}"
+                                AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="1"
+                                Text="{Binding NightTemperature, Converter={x:Static converters:DoubleToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                InnerRightContent="K"
+                                AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="3" Grid.Column="2" Classes="cell last">
+                        <Grid
+                            VerticalAlignment="Center"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="10"
+                        >
+                            <Slider
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="0.01"
+                                Background="{Binding NightTemperature, Converter={x:Static converters:TemperatureToBrightnessTrackConverter.Instance}}"
+                                Classes="brightness"
+                                LargeChange="0.1"
+                                SmallChange="0.01"
+                                Value="{Binding NightBrightness}"
+                                AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="1"
+                                Text="{Binding NightBrightness, Converter={x:Static converters:FractionToPercentageStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!--  The evening is on, but left out today: why  -->
+                <Border Margin="0,4,0,8" Classes="hint-box" IsVisible="{Binding IsEveningSkipped}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <materialIcons:MaterialIcon
+                            Width="15"
+                            Height="15"
+                            VerticalAlignment="Top"
+                            Foreground="{DynamicResource StatusWarnBrush}"
+                            Kind="InformationOutline"
+                        />
+                        <TextBlock Text="{Binding EveningSkippedText}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="row">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.DefaultToDayConfigLabel}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                Text="{Binding LocalizationManager.DefaultToDayConfigTooltip}"
                             />
                         </StackPanel>
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            IsChecked="{Binding IsDefaultToDayConfigurationEnabled}"
+                            AutomationProperties.Name="{Binding LocalizationManager.DefaultToDayConfigLabel}"
+                        />
                     </Grid>
-
-                    <!--  Bedtime (night start)  -->
-                    <StackPanel Orientation="Vertical" Spacing="6">
-                        <ToolTip.Tip>
-                            <TextBlock
-                                MaxWidth="350"
-                                Text="{Binding LocalizationManager.NightStartTimeTooltip}"
-                                TextWrapping="Wrap"
-                            />
-                        </ToolTip.Tip>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                Classes="setting-label"
-                                Text="{Binding LocalizationManager.BedtimeNightStartLabel}"
-                            />
-                            <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
-                                Text="{Binding NightStartTime, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
-                            />
-                        </Grid>
-                        <Slider
-                            LargeChange="0.5"
-                            Maximum="23.99999"
-                            Minimum="0"
-                            SmallChange="0.25"
-                            Value="{Binding NightStartTime, Converter={x:Static converters:TimeOnlyToHoursDoubleConverter.Instance}}"
-                        />
-                    </StackPanel>
-                </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
 
-        <!--  Night  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Ellipse Width="9" Height="9" VerticalAlignment="Center" Fill="#E85D3F" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <!--  Transitions  -->
+            <Border Grid.Column="0" Classes="card">
+                <StackPanel>
                     <TextBlock
+                        Margin="0,0,0,4"
                         Classes="card-title"
-                        Text="{Binding LocalizationManager.NightStateLabel}"
+                        Text="{Binding LocalizationManager.TransitionsCardTitle}"
                     />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.NightCardSubtitle}"
-                    />
-                </StackPanel>
 
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
-                    <!--  Temperature  -->
-                    <StackPanel
-                        Grid.Column="0"
-                        Orientation="Vertical"
-                        Spacing="6"
-                        ToolTip.Tip="{Binding LocalizationManager.NightTemperatureTooltip}"
-                    >
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                Classes="setting-label"
-                                Text="{Binding LocalizationManager.TemperatureLabel}"
-                            />
-                            <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
-                                Text="{Binding NightTemperature, Converter={x:Static converters:DoubleToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
-                            />
-                        </Grid>
-                        <Slider
-                            IsSnapToTickEnabled="True"
-                            LargeChange="500"
-                            Maximum="{Binding RecommendedMaximumNightTemperature}"
-                            Minimum="{Binding RecommendedMinimumNightTemperature}"
-                            SmallChange="100"
-                            TickFrequency="20"
-                            Value="{Binding NightTemperature}"
-                        />
-                    </StackPanel>
-
-                    <!--  Brightness  -->
-                    <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="6">
-                        <ToolTip.Tip>
-                            <TextBlock
-                                MaxWidth="350"
-                                Text="{Binding LocalizationManager.NightBrightnessTooltip}"
-                                TextWrapping="Wrap"
-                            />
-                        </ToolTip.Tip>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                Classes="setting-label"
-                                Text="{Binding LocalizationManager.BrightnessLabel}"
-                            />
-                            <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
-                                Text="{Binding NightBrightness, Converter={x:Static converters:FractionToPercentageStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
-                            />
-                        </Grid>
-                        <Slider
-                            IsSnapToTickEnabled="True"
-                            LargeChange="0.1"
-                            Maximum="1"
-                            Minimum="0.1"
-                            SmallChange="0.01"
-                            TickFrequency="0.01"
-                            Value="{Binding NightBrightness}"
-                        />
-                    </StackPanel>
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!--  Transitions  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <TextBlock
-                    Classes="card-title"
-                    Text="{Binding LocalizationManager.TransitionsCardTitle}"
-                />
-
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
-                    <!--  Duration  -->
-                    <StackPanel
-                        Grid.Column="0"
-                        Orientation="Vertical"
-                        Spacing="6"
-                        ToolTip.Tip="{Binding LocalizationManager.TransitionDurationTooltip}"
-                    >
-                        <Grid ColumnDefinitions="*,Auto">
+                    <Border Classes="row first">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                             <TextBlock
                                 Classes="setting-label"
                                 Text="{Binding LocalizationManager.DurationLabel}"
                             />
-                            <controls:ValueTextBox
+                            <!--  (in steps of 5 minutes)  -->
+                            <Slider
                                 Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="0.0833333333333333"
+                                LargeChange="0.25"
+                                Maximum="3"
+                                Minimum="0"
+                                SmallChange="0.0833333333333333"
+                                Value="{Binding ConfigurationTransitionDuration, Converter={x:Static converters:TimeSpanToHoursDoubleConverter.Instance}}"
+                                ToolTip.Tip="{Binding LocalizationManager.TransitionDurationTooltip}"
+                                AutomationProperties.Name="{Binding LocalizationManager.DurationLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="2"
+                                MinWidth="78"
                                 Text="{Binding ConfigurationTransitionDuration, Converter={x:Static converters:TimeSpanToDurationStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
+                                Theme="{StaticResource ValueTextBox}"
+                                AutomationProperties.Name="{Binding LocalizationManager.DurationLabel}"
                             />
                         </Grid>
-                        <Slider
-                            LargeChange="0.5"
-                            Maximum="3"
-                            Minimum="0"
-                            SmallChange="0.08"
-                            Value="{Binding ConfigurationTransitionDuration, Converter={x:Static converters:TimeSpanToHoursDoubleConverter.Instance}}"
-                        />
-                    </StackPanel>
+                    </Border>
 
-                    <!--  Offset  -->
-                    <StackPanel
-                        Grid.Column="1"
-                        Orientation="Vertical"
-                        Spacing="6"
-                        ToolTip.Tip="{Binding LocalizationManager.TransitionOffsetTooltip}"
-                    >
-                        <Grid ColumnDefinitions="*,Auto">
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                             <TextBlock
                                 Classes="setting-label"
                                 Text="{Binding LocalizationManager.TransitionOffsetShortLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.TransitionOffsetTooltip}"
+                            />
+                            <Slider
+                                Grid.Column="1"
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="0.01"
+                                LargeChange="0.1"
+                                Maximum="1"
+                                Minimum="0"
+                                SmallChange="0.05"
+                                Value="{Binding ConfigurationTransitionOffset}"
+                                ToolTip.Tip="{Binding LocalizationManager.TransitionOffsetTooltip}"
+                                AutomationProperties.Name="{Binding LocalizationManager.TransitionOffsetShortLabel}"
                             />
                             <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
+                                Grid.Column="2"
+                                MinWidth="78"
                                 Text="{Binding ConfigurationTransitionOffset, Converter={x:Static converters:FractionToPercentageStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
+                                Theme="{StaticResource ValueTextBox}"
+                                AutomationProperties.Name="{Binding LocalizationManager.TransitionOffsetShortLabel}"
                             />
                         </Grid>
-                        <Slider
-                            LargeChange="0.05"
-                            Maximum="1"
-                            Minimum="0"
-                            SmallChange="0.01"
-                            Value="{Binding ConfigurationTransitionOffset}"
+                    </Border>
+
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.GammaSmoothingLabel}"
+                                />
+                                <TextBlock
+                                    Classes="setting-hint"
+                                    Text="{Binding LocalizationManager.GammaSmoothingTooltip}"
+                                />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsConfigurationSmoothingEnabled}"
+                                AutomationProperties.Name="{Binding LocalizationManager.GammaSmoothingLabel}"
+                            />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!--  Grayscale  -->
+            <Border Grid.Column="1" Classes="card">
+                <StackPanel>
+                    <StackPanel Margin="0,0,0,4">
+                        <TextBlock
+                            Classes="card-title"
+                            Text="{Binding LocalizationManager.GrayscaleCardTitle}"
+                        />
+                        <TextBlock
+                            Classes="card-subtitle"
+                            Text="{Binding LocalizationManager.GrayscaleCardSubtitle}"
                         />
                     </StackPanel>
-                </Grid>
 
-                <!--  Gamma smoothing  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.GammaSmoothingTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.GammaSmoothingLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        IsChecked="{Binding IsConfigurationSmoothingEnabled}"
-                    />
-                </Grid>
-            </StackPanel>
-        </Border>
+                    <Border Classes="row first">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.GrayscaleScheduleLabel}"
+                                />
+                                <TextBlock
+                                    Classes="setting-hint"
+                                    Text="{Binding GrayscaleScheduleSummary}"
+                                />
+                            </StackPanel>
+                            <controls:TextComboBox
+                                Grid.Column="1"
+                                MinWidth="140"
+                                SelectedIndex="{Binding GrayscaleScheduleIndex}"
+                                AutomationProperties.Name="{Binding LocalizationManager.GrayscaleScheduleLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.GrayscaleScheduleTooltip}"
+                            >
+                                <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleOffOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleNightOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleEveningAndNightOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleOnOption}" />
+                            </controls:TextComboBox>
+                        </Grid>
+                    </Border>
 
-        <!--  Grayscale  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="12">
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.GrayscaleCardTitle}"
-                    />
-                    <TextBlock
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.GrayscaleCardSubtitle}"
-                    />
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.GrayscaleTemperatureShiftLabel}"
+                                />
+                                <TextBlock
+                                    Classes="setting-hint"
+                                    Text="{Binding LocalizationManager.GrayscaleTemperatureShiftHint}"
+                                />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsGrayscaleTemperatureShiftEnabled}"
+                                AutomationProperties.Name="{Binding LocalizationManager.GrayscaleTemperatureShiftLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.GrayscaleTemperatureShiftTooltip}"
+                            />
+                        </Grid>
+                    </Border>
                 </StackPanel>
-
-                <!--  Automatic schedule  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="12"
-                    ToolTip.Tip="{Binding LocalizationManager.GrayscaleScheduleTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.GrayscaleScheduleLabel}"
-                    />
-                    <controls:TextComboBox
-                        Grid.Column="1"
-                        MinWidth="170"
-                        SelectedIndex="{Binding GrayscaleScheduleIndex}"
-                    >
-                        <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleOffOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleNightOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleEveningAndNightOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.GrayscaleScheduleOnOption}" />
-                    </controls:TextComboBox>
-                </Grid>
-
-                <!--  Color temperature in grayscale  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="12"
-                    ToolTip.Tip="{Binding LocalizationManager.GrayscaleTemperatureShiftTooltip}"
-                >
-                    <TextBlock
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.GrayscaleTemperatureShiftLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        IsChecked="{Binding IsGrayscaleTemperatureShiftEnabled}"
-                    />
-                </Grid>
-            </StackPanel>
-        </Border>
+            </Border>
+        </Grid>
 
         <!--  Connected displays  -->
         <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <!--  The subtitle spans the full width below, so that the controls don't squeeze it  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="8"
-                    RowDefinitions="Auto,Auto"
-                    RowSpacing="2"
-                >
-                    <TextBlock
-                        Grid.Row="0"
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.DisplaysCardTitle}"
-                    />
-                    <TextBlock
-                        Grid.Row="1"
-                        Grid.Column="0"
-                        Grid.ColumnSpan="2"
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.DisplaysCardSubtitle}"
-                    />
-
+            <StackPanel>
+                <Grid Margin="0,0,0,6" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                    <StackPanel>
+                        <TextBlock
+                            Classes="card-title"
+                            Text="{Binding LocalizationManager.DisplaysCardTitle}"
+                        />
+                        <TextBlock
+                            Classes="card-subtitle"
+                            Text="{Binding LocalizationManager.DisplaysCardSubtitle}"
+                        />
+                    </StackPanel>
                     <StackPanel
-                        Grid.Row="0"
                         Grid.Column="1"
-                        VerticalAlignment="Center"
+                        VerticalAlignment="Top"
                         Orientation="Horizontal"
                         Spacing="8"
                     >
-                        <!--  Offset scaling  -->
                         <TextBlock
-                            VerticalAlignment="Center"
-                            Classes="setting-hint"
+                            Classes="control-label"
                             Text="{Binding LocalizationManager.OffsetScalingLabel}"
                         />
                         <controls:TextComboBox
-                            MinWidth="170"
-                            VerticalAlignment="Center"
+                            MinWidth="160"
                             SelectedIndex="{Binding MonitorOffsetScalingIndex}"
-                            ToolTip.Tip="{Binding LocalizationManager.OffsetScalingTooltip}"
+                            AutomationProperties.Name="{Binding LocalizationManager.OffsetScalingLabel}"
+                            ToolTip.Tip="{Binding MonitorOffsetScalingDescription}"
                         >
                             <ComboBoxItem Content="{Binding LocalizationManager.PerceptualOffsetScalingOption}" />
                             <ComboBoxItem Content="{Binding LocalizationManager.FixedOffsetScalingOption}" />
                         </controls:TextComboBox>
-
-                        <!--  Identify  -->
                         <Button
-                            AutomationProperties.Name="{Binding LocalizationManager.IdentifyTooltip}"
-                            Padding="10,4"
-                            VerticalAlignment="Center"
                             Click="IdentifyButton_OnClick"
-                            Foreground="{DynamicResource AccentTextBrush}"
                             IsEnabled="{Binding HasMonitors}"
-                            Theme="{DynamicResource MaterialFlatButton}"
+                            Theme="{StaticResource SecondaryButton}"
                             ToolTip.Tip="{Binding LocalizationManager.IdentifyTooltip}"
                         >
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <materialIcons:MaterialIcon
-                                    Width="16"
-                                    Height="16"
+                                    Width="15"
+                                    Height="15"
                                     Kind="MonitorEye"
                                 />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontSize="12"
-                                    Text="{Binding LocalizationManager.IdentifyButton}"
-                                />
+                                <TextBlock Text="{Binding LocalizationManager.IdentifyLabel}" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
                 </Grid>
 
-                <!--  How offsets are applied, depending on the selected scaling  -->
                 <TextBlock
-                    Classes="setting-hint"
-                    Text="{Binding MonitorOffsetScalingDescription}"
-                    TextWrapping="Wrap"
-                />
-
-                <TextBlock
+                    Margin="0,8"
                     Classes="setting-hint"
                     IsVisible="{Binding !HasMonitors}"
                     Text="{Binding LocalizationManager.NoDisplaysText}"
                 />
 
                 <ItemsControl ItemsSource="{Binding Monitors}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Vertical" Spacing="8" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="settings:MonitorItemViewModel">
-                            <Border
-                                Padding="12,10"
-                                Background="{DynamicResource AppBackgroundBrush}"
-                                BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                            >
-                                <StackPanel Orientation="Vertical" Spacing="8">
-                                    <!--  Name, badges and toggle  -->
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                        <Border
-                                            Grid.Column="0"
-                                            Width="22"
-                                            Height="22"
-                                            VerticalAlignment="Center"
-                                            Background="{DynamicResource AccentSoftBrush}"
-                                            CornerRadius="11"
-                                        >
-                                            <TextBlock
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center"
-                                                FontSize="12"
-                                                FontWeight="Bold"
-                                                Foreground="{DynamicResource AccentTextBrush}"
-                                                Text="{Binding Number}"
-                                            />
-                                        </Border>
-                                        <StackPanel
-                                            Grid.Column="1"
-                                            VerticalAlignment="Center"
-                                            Orientation="Vertical"
-                                            Spacing="1"
-                                        >
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <TextBlock
-                                                    Classes="setting-label"
-                                                    FontWeight="SemiBold"
-                                                    Text="{Binding DisplayName}"
-                                                    ToolTip.Tip="{Binding Monitor.DevicePath}"
-                                                />
-                                                <Border
-                                                    Padding="6,1"
-                                                    VerticalAlignment="Center"
-                                                    Background="{DynamicResource AmberBrush}"
-                                                    CornerRadius="8"
-                                                    IsVisible="{Binding IsPrimary}"
-                                                >
-                                                    <TextBlock
-                                                        FontSize="9.5"
-                                                        FontWeight="Bold"
-                                                        Foreground="#22262A"
-                                                        Text="{Binding LocalizationManager.PrimaryBadge}"
-                                                    />
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock
-                                                Classes="setting-hint"
-                                                Text="{Binding EffectiveText}"
-                                            />
-                                        </StackPanel>
-                                        <ToggleSwitch
-                                            Grid.Column="2"
-                                            VerticalAlignment="Center"
-                                            IsChecked="{Binding IsEnabled}"
-                                            ToolTip.Tip="{Binding LocalizationManager.DisplayEnabledTooltip}"
-                                        />
-                                    </Grid>
-
-                                    <!--  The primary display is the reference that the others are matched to  -->
-                                    <StackPanel
-                                        IsVisible="{Binding IsPrimary}"
-                                        Orientation="Horizontal"
-                                        Spacing="6"
+                            <Border Classes="row">
+                                <Grid
+                                    ColumnDefinitions="26,*,Auto"
+                                    ColumnSpacing="12"
+                                    RowDefinitions="Auto,Auto"
+                                >
+                                    <Border
+                                        Grid.Column="0"
+                                        Width="24"
+                                        Height="24"
+                                        VerticalAlignment="Top"
+                                        Background="#2B3240"
+                                        CornerRadius="12"
                                     >
-                                        <materialIcons:MaterialIcon
-                                            Width="14"
-                                            Height="14"
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
-                                            Foreground="{DynamicResource TextMutedBrush}"
-                                            Kind="Pin"
+                                            FontSize="12"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource TextTertiaryBrush}"
+                                            Text="{Binding Number}"
+                                        />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock
+                                                FontSize="13.5"
+                                                FontWeight="SemiBold"
+                                                Text="{Binding DisplayName}"
+                                            />
+                                            <Border
+                                                Padding="6,1"
+                                                VerticalAlignment="Center"
+                                                Background="{DynamicResource BadgeBrush}"
+                                                BorderBrush="{DynamicResource BadgeBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                IsVisible="{Binding IsPrimary}"
+                                            >
+                                                <TextBlock
+                                                    FontSize="10.5"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource BadgeTextBrush}"
+                                                    LetterSpacing="0.3"
+                                                    Text="{Binding LocalizationManager.PrimaryBadge}"
+                                                />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock
+                                            Classes="setting-hint"
+                                            Text="{Binding EffectiveText}"
                                         />
                                         <TextBlock
                                             Classes="setting-hint"
-                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding IsPrimary}"
                                             Text="{Binding LocalizationManager.ReferenceDisplayNote}"
                                         />
                                     </StackPanel>
+                                    <ToggleSwitch
+                                        Grid.Column="2"
+                                        VerticalAlignment="Top"
+                                        IsChecked="{Binding IsEnabled}"
+                                        AutomationProperties.Name="{Binding DisplayName}"
+                                    />
 
-                                    <!--  Offsets (only for other displays; dimmed and disabled when the display is excluded)  -->
+                                    <!--  Offsets (the main display is what the others are matched to)  -->
                                     <Grid
+                                        Grid.Row="1"
+                                        Grid.Column="1"
+                                        Grid.ColumnSpan="2"
+                                        Margin="0,8,0,0"
+                                        Classes.dimmed="{Binding !IsEnabled}"
                                         ColumnDefinitions="*,*,Auto"
-                                        ColumnSpacing="20"
+                                        ColumnSpacing="18"
                                         IsEnabled="{Binding IsEnabled}"
                                         IsVisible="{Binding !IsPrimary}"
                                     >
-                                        <Grid.Styles>
-                                            <Style Selector="Grid:disabled">
-                                                <Setter Property="Opacity" Value="0.4" />
-                                            </Style>
-                                            <!--  Hidden rather than collapsed, so that the sliders don't resize mid-drag  -->
-                                            <Style Selector="Button.hidden">
-                                                <Setter Property="Opacity" Value="0" />
-                                                <Setter Property="IsHitTestVisible" Value="False" />
-                                                <Setter Property="Focusable" Value="False" />
-                                            </Style>
-                                        </Grid.Styles>
-
-                                        <StackPanel
+                                        <Grid
                                             Grid.Column="0"
-                                            Orientation="Vertical"
-                                            Spacing="4"
-                                            ToolTip.Tip="{Binding LocalizationManager.MonitorTemperatureOffsetTooltip}"
+                                            ColumnDefinitions="Auto,*,Auto"
+                                            ColumnSpacing="9"
                                         >
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock
-                                                    Classes="setting-hint"
-                                                    VerticalAlignment="Center"
-                                                    Text="{Binding LocalizationManager.MonitorTemperatureOffsetLabel}"
-                                                />
-                                                <controls:ValueTextBox
-                                                    Grid.Column="1"
-                                                    Classes="value"
-                                                    FontSize="12"
-                                                    Text="{Binding TemperatureOffsetText, UpdateSourceTrigger=LostFocus}"
-                                                    Theme="{DynamicResource CompactTextBox}"
-                                                />
-                                            </Grid>
+                                            <TextBlock
+                                                Classes="control-label"
+                                                Text="{Binding LocalizationManager.MonitorTemperatureOffsetLabel}"
+                                            />
                                             <Slider
                                                 IsSnapToTickEnabled="True"
+                                                TickFrequency="{Binding TemperatureOffsetStep}"
+                                                Grid.Column="1"
+                                                Background="{Binding TemperatureOffsetTrackBrush}"
+                                                Classes="gradient"
                                                 LargeChange="250"
                                                 Maximum="{Binding MaxTemperatureOffset}"
                                                 Minimum="{Binding MinTemperatureOffset}"
                                                 SmallChange="{Binding TemperatureOffsetStep}"
-                                                TickFrequency="{Binding TemperatureOffsetStep}"
                                                 Value="{Binding TemperatureOffset}"
+                                                AutomationProperties.Name="{Binding LocalizationManager.MonitorTemperatureOffsetLabel}"
                                             />
-                                        </StackPanel>
-
-                                        <StackPanel
+                                            <controls:ValueTextBox
+                                                Grid.Column="2"
+                                                MinWidth="72"
+                                                Text="{Binding TemperatureOffsetText, UpdateSourceTrigger=LostFocus}"
+                                                Theme="{StaticResource ValueTextBox}"
+                                                AutomationProperties.Name="{Binding LocalizationManager.MonitorTemperatureOffsetLabel}"
+                                            />
+                                        </Grid>
+                                        <Grid
                                             Grid.Column="1"
-                                            Orientation="Vertical"
-                                            Spacing="4"
-                                            ToolTip.Tip="{Binding LocalizationManager.MonitorBrightnessOffsetTooltip}"
+                                            ColumnDefinitions="Auto,*,Auto"
+                                            ColumnSpacing="9"
                                         >
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock
-                                                    Classes="setting-hint"
-                                                    VerticalAlignment="Center"
-                                                    Text="{Binding LocalizationManager.MonitorBrightnessOffsetLabel}"
-                                                />
-                                                <controls:ValueTextBox
-                                                    Grid.Column="1"
-                                                    Classes="value"
-                                                    FontSize="12"
-                                                    Text="{Binding BrightnessOffsetText, UpdateSourceTrigger=LostFocus}"
-                                                    Theme="{DynamicResource CompactTextBox}"
-                                                />
-                                            </Grid>
+                                            <TextBlock
+                                                Classes="control-label"
+                                                Text="{Binding LocalizationManager.MonitorBrightnessOffsetLabel}"
+                                            />
                                             <Slider
                                                 IsSnapToTickEnabled="True"
+                                                TickFrequency="0.01"
+                                                Grid.Column="1"
+                                                Background="{Binding BrightnessOffsetTrackBrush}"
+                                                Classes="gradient"
                                                 LargeChange="0.05"
                                                 Maximum="{Binding MaxBrightnessOffset}"
                                                 Minimum="{Binding MinBrightnessOffset}"
                                                 SmallChange="0.01"
-                                                TickFrequency="0.01"
                                                 Value="{Binding BrightnessOffset}"
+                                                AutomationProperties.Name="{Binding LocalizationManager.MonitorBrightnessOffsetLabel}"
                                             />
-                                        </StackPanel>
-
-                                        <!--  Reset offsets (only shown when there's something to reset)  -->
+                                            <controls:ValueTextBox
+                                                Grid.Column="2"
+                                                Text="{Binding BrightnessOffsetText, UpdateSourceTrigger=LostFocus}"
+                                                Theme="{StaticResource ValueTextBox}"
+                                                AutomationProperties.Name="{Binding LocalizationManager.MonitorBrightnessOffsetLabel}"
+                                            />
+                                        </Grid>
                                         <Button
-                                            AutomationProperties.Name="{Binding LocalizationManager.ResetOffsetsTooltip}"
                                             Grid.Column="2"
-                                            Width="28"
-                                            Height="28"
-                                            Padding="0"
-                                            VerticalAlignment="Center"
                                             Command="{Binding ResetOffsetsCommand}"
-                                            Foreground="{DynamicResource TextMutedBrush}"
-                                            Classes.hidden="{Binding !HasOffsets}"
-                                            Theme="{DynamicResource MaterialFlatButton}"
-                                            ToolTip.Tip="{Binding LocalizationManager.ResetOffsetsTooltip}"
+                                            IsEnabled="{Binding HasOffsets}"
+                                            Theme="{StaticResource IconButton}"
+                                            AutomationProperties.Name="{Binding LocalizationManager.ResetOffsetLabel}"
+                                            ToolTip.Tip="{Binding LocalizationManager.ResetOffsetLabel}"
                                         >
                                             <materialIcons:MaterialIcon
-                                                Width="16"
-                                                Height="16"
+                                                Width="15"
+                                                Height="15"
                                                 Kind="Restore"
                                             />
                                         </Button>
                                     </Grid>
-                                </StackPanel>
+                                </Grid>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!--  Displays that have saved preferences but aren't connected  -->
-                <Expander
-                    HorizontalAlignment="Stretch"
-                    IsVisible="{Binding HasDisconnectedMonitors}"
-                >
+                <!--  Displays that aren't connected, whose preferences are kept  -->
+                <Expander Margin="0,6,0,0" IsVisible="{Binding HasDisconnectedMonitors}">
                     <Expander.Header>
                         <TextBlock
-                            Classes="setting-label"
+                            FontSize="12.5"
+                            FontWeight="Medium"
+                            Foreground="{DynamicResource TextTertiaryBrush}"
                             Text="{Binding DisconnectedMonitorsHeader}"
                         />
                     </Expander.Header>
-                    <ItemsControl ItemsSource="{Binding DisconnectedMonitors}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="settings:DisconnectedMonitorItemViewModel">
-                                <Grid
-                                    Margin="0,2"
-                                    ColumnDefinitions="Auto,*,Auto"
-                                    ColumnSpacing="10"
-                                >
-                                    <materialIcons:MaterialIcon
-                                        Grid.Column="0"
-                                        Width="16"
-                                        Height="16"
-                                        Foreground="{DynamicResource TextMutedBrush}"
-                                        Kind="MonitorOff"
-                                    />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        Classes="setting-label"
-                                        Text="{Binding Name}"
-                                        ToolTip.Tip="{Binding DevicePath}"
-                                    />
-                                    <Button
-                                        AutomationProperties.Name="{Binding $parent[UserControl].((settings:CycleSettingsTabViewModel)DataContext).LocalizationManager.ForgetDisplayTooltip}"
-                                        Grid.Column="2"
-                                        Padding="10,3"
-                                        Command="{Binding ForgetCommand}"
-                                        Foreground="{DynamicResource TextMutedBrush}"
-                                        Theme="{DynamicResource MaterialFlatButton}"
-                                        ToolTip.Tip="{Binding $parent[UserControl].((settings:CycleSettingsTabViewModel)DataContext).LocalizationManager.ForgetDisplayTooltip}"
+                    <Border Margin="0,6,0,0" Classes="list">
+                        <ItemsControl ItemsSource="{Binding DisconnectedMonitors}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="settings:DisconnectedMonitorItemViewModel">
+                                    <Border
+                                        Padding="11,5"
+                                        BorderBrush="{DynamicResource InsetDividerBrush}"
+                                        BorderThickness="0,0,0,1"
                                     >
-                                        <TextBlock
-                                            FontSize="12"
-                                            Text="{Binding $parent[UserControl].((settings:CycleSettingsTabViewModel)DataContext).LocalizationManager.ForgetButton}"
-                                        />
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="13"
+                                                Text="{Binding Name}"
+                                            />
+                                            <Button
+                                                Grid.Column="1"
+                                                Classes="danger"
+                                                Command="{Binding ForgetCommand}"
+                                                Content="{Binding $parent[UserControl].((settings:CycleSettingsTabViewModel)DataContext).LocalizationManager.ForgetButton}"
+                                                Theme="{StaticResource GhostButton}"
+                                            />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
                 </Expander>
             </StackPanel>
         </Border>
-
-        <!--  Reset this tab's settings (at the very end, so that it isn't clicked by accident)  -->
-        <Button
-            AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
-            Margin="0,4,0,0"
-            Padding="10,6"
-            HorizontalAlignment="Left"
-            Command="{Binding ResetTabCommand}"
-            Foreground="{DynamicResource TextMutedBrush}"
-            Theme="{DynamicResource MaterialFlatButton}"
-            ToolTip.Tip="{Binding LocalizationManager.ResetTooltip}"
-        >
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <materialIcons:MaterialIcon Width="16" Height="16" Kind="Restore" />
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    Text="{Binding ResetTabButtonText}"
-                />
-            </StackPanel>
-        </Button>
     </StackPanel>
 </UserControl>

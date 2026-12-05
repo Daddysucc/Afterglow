@@ -59,9 +59,14 @@ public class WeatherService : IDisposable
     private DateTimeOffset? _waitUntil;
 
     private WeatherForecast? _forecast;
+
+    // Whether the forecast has the weather itself, rather than only the air quality (when the
+    // weather couldn't be fetched): that still helps the sky, but says nothing about clouds
+    private bool _isForecastWeatherKnown;
     private HorizonProfile? _horizonProfile;
     private MetarObservation? _latestMetar;
     private double _geomagneticKp;
+    private DateTimeOffset? _geomagneticKpTime;
     private string? _forecastUrl;
     private double _altitude;
 
@@ -87,12 +92,20 @@ public class WeatherService : IDisposable
         );
     }
 
+    // The weather is known wherever there's a location (the dashboard and the tray say what it
+    // is), whether or not the sky is drawn; only what the sky needs besides is fetched just for it
     private string? Url =>
-        _isStarted
-        && _settingsService
-            is { IsDynamicWallpaperEnabled: true, Location: { IsValid: true } location }
+        _isStarted && _settingsService is { Location: { IsValid: true } location }
             ? WeatherForecast.GetUrl(location)
             : null;
+
+    // Whether the sky is drawn, which needs more than the weather itself (air quality, the clouds
+    // around the horizon, the terrain, and auroras), fetched only then
+    private bool IsSkyDrawn => _settingsService.IsDynamicWallpaperEnabled;
+
+    // Whether the last weather fetched came with what the sky needs (so that turning the sky on
+    // fetches it right away, rather than at the next hourly refresh)
+    private bool _isFetchedForSky;
 
     private IReadOnlyList<string> WeatherUrls =>
         _settingsService.Location is { IsValid: true } location
@@ -133,7 +146,7 @@ public class WeatherService : IDisposable
                         ?? conditions.HorizonSunClearness
                     : conditions.HorizonSunClearness,
                 HorizonRidgeAngleDeg = ridgeDeg,
-                GeomagneticKp = _geomagneticKp,
+                GeomagneticKp = CurrentGeomagneticKp,
             };
 
             if (
@@ -147,13 +160,14 @@ public class WeatherService : IDisposable
             return resolved;
         }
 
-        if (_altitude > 0 || ridgeDeg > 0 || _geomagneticKp > 0)
+        var kp = CurrentGeomagneticKp;
+        if (_altitude > 0 || ridgeDeg > 0 || kp > 0)
         {
             return SkyConditions.Clear with
             {
                 Altitude = _altitude,
                 HorizonRidgeAngleDeg = ridgeDeg,
-                GeomagneticKp = _geomagneticKp,
+                GeomagneticKp = kp,
             };
         }
 
@@ -161,7 +175,7 @@ public class WeatherService : IDisposable
     }
 
     public (SkyConditions Conditions, double? Temperature)? GetForecastAt(DateTimeOffset instant) =>
-        Url is not null && _forecast?.GetAt(instant) is { } conditions
+        Url is not null && _isForecastWeatherKnown && _forecast?.GetAt(instant) is { } conditions
             ? (conditions, _forecast.GetTemperatureAt(instant))
             : null;
 
@@ -187,10 +201,15 @@ public class WeatherService : IDisposable
 
     private void OnWokenUp()
     {
-        if (Url is not null && DateTimeOffset.Now - _fetchedAt >= FreshTime)
+        if (Url is not null && !IsRecent(_fetchedAt, FreshTime))
         {
             _nextFetch = DateTimeOffset.MinValue;
-            _waitUntil = DateTimeOffset.Now + WaitTime;
+
+            // With a forecast at hand (even an old one), the sky goes straight to the time of day
+            // it is now, and moves on to the fresh weather once it's in. Only without any is it
+            // held for a moment, rather than showing a clear sky that may turn out wrong.
+            if (_forecast is null)
+                _waitUntil = DateTimeOffset.Now + WaitTime;
         }
 
         Check();
@@ -206,7 +225,7 @@ public class WeatherService : IDisposable
             if (
                 Url is null
                 || (_failureCount == 0 && _forecast is not null && !IsWaiting)
-                || (!IsWaiting && DateTimeOffset.Now - _lastFetch < MinRetryInterval)
+                || (!IsWaiting && IsRecent(_lastFetch, MinRetryInterval))
             )
                 return;
 
@@ -227,6 +246,8 @@ public class WeatherService : IDisposable
                 _isShowRequested = true;
 
             _forecast = null;
+            _isForecastWeatherKnown = false;
+            _isFetchedForSky = false;
             _latestMetar = null;
             _altitude = 0;
             _forecastUrl = null;
@@ -248,6 +269,10 @@ public class WeatherService : IDisposable
         }
 
         _isEvaluated = true;
+
+        // (the sky was turned on since the weather was fetched without what it needs)
+        if (url is not null && IsSkyDrawn && !_isFetchedForSky && _forecast is not null)
+            _nextFetch = DateTimeOffset.MinValue;
 
         SetNetworkListened(url is not null);
 
@@ -287,6 +312,12 @@ public class WeatherService : IDisposable
             return;
 
         var now = DateTimeOffset.Now;
+
+        // (a next fetch further away than it can ever be means the clock was turned back since,
+        // e.g. corrected after starting hours ahead: it's due now)
+        if (_nextFetch - now > RefreshInterval + TimeSpan.FromMinutes(1))
+            _nextFetch = DateTimeOffset.MinValue;
+
         if (now < _nextFetch)
         {
             Schedule(_nextFetch - now);
@@ -315,6 +346,14 @@ public class WeatherService : IDisposable
         }
 
         _ = FetchAsync(url);
+    }
+
+    // Whether the given time is within the given span before now (one in the future isn't: the
+    // clock must have been turned back since)
+    private static bool IsRecent(DateTimeOffset time, TimeSpan span)
+    {
+        var age = DateTimeOffset.Now - time;
+        return age >= TimeSpan.Zero && age < span;
     }
 
     private void Schedule(TimeSpan delay)
@@ -378,38 +417,85 @@ public class WeatherService : IDisposable
         return null;
     }
 
-    private static async Task<double?> TryFetchNoaaKpAsync()
+    // How long a geomagnetic reading counts: Kp is given every 3 hours, so an older one is out of
+    // date (and an aurora it called for is long gone)
+    private static readonly TimeSpan GeomagneticKpLifetime = TimeSpan.FromHours(6);
+
+    private static async Task<(double Kp, DateTimeOffset Time)?> TryFetchNoaaKpAsync()
     {
         var (json, _) = await TryGetJsonAsync(NoaaKpUrl);
-        if (json is not { ValueKind: JsonValueKind.Array } arr || arr.GetArrayLength() < 2)
+        if (json is not { ValueKind: JsonValueKind.Array } arr || arr.GetArrayLength() < 1)
             return null;
 
+        // The latest reading is the last row: either [time_tag, Kp, ...] (after a header row) or
+        // { "time_tag": ..., "Kp": ... }
         var lastRow = arr[arr.GetArrayLength() - 1];
-        if (lastRow.ValueKind != JsonValueKind.Array || lastRow.GetArrayLength() < 2)
-            return null;
-
-        var cell = lastRow[1];
-        if (
-            cell.ValueKind == JsonValueKind.Number
-            && cell.TryGetDouble(out var num)
-            && double.IsFinite(num)
+        JsonElement kpCell;
+        JsonElement? timeCell = null;
+        if (lastRow.ValueKind == JsonValueKind.Array && lastRow.GetArrayLength() >= 2)
+        {
+            timeCell = lastRow[0];
+            kpCell = lastRow[1];
+        }
+        else if (
+            lastRow.ValueKind == JsonValueKind.Object
+            && (
+                lastRow.TryGetProperty("Kp", out kpCell)
+                || lastRow.TryGetProperty("kp", out kpCell)
+                || lastRow.TryGetProperty("kp_index", out kpCell)
+            )
         )
-            return Math.Clamp(num, 0.0, 9.0);
+        {
+            if (lastRow.TryGetProperty("time_tag", out var t))
+                timeCell = t;
+        }
+        else
+        {
+            return null;
+        }
 
-        if (
-            cell.ValueKind == JsonValueKind.String
+        double? kp =
+            kpCell.ValueKind == JsonValueKind.Number
+            && kpCell.TryGetDouble(out var num)
+            && double.IsFinite(num)
+                ? num
+            : kpCell.ValueKind == JsonValueKind.String
             && double.TryParse(
-                cell.GetString(),
+                kpCell.GetString(),
                 NumberStyles.Float,
                 CultureInfo.InvariantCulture,
                 out var parsed
             )
             && double.IsFinite(parsed)
-        )
-            return Math.Clamp(parsed, 0.0, 9.0);
+                ? parsed
+            : null;
 
-        return null;
+        if (kp is not { } kpValue)
+            return null;
+
+        // (the time is in UTC; if it can't be read, the reading counts from when it was fetched)
+        var time =
+            timeCell is { ValueKind: JsonValueKind.String } tc
+            && DateTimeOffset.TryParse(
+                tc.GetString(),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var tagged
+            )
+                ? tagged
+                : DateTimeOffset.UtcNow;
+
+        return (Math.Clamp(kpValue, 0.0, 9.0), time);
     }
+
+    // The geomagnetic activity right now, or 0 (none) if the last reading is out of date
+    private double CurrentGeomagneticKp =>
+        _geomagneticKpTime is { } time
+        && DateTimeOffset.UtcNow - time is var age
+        && age >= -TimeSpan.FromHours(1)
+        && age <= GeomagneticKpLifetime
+            ? _geomagneticKp
+            : 0.0;
 
     private async Task<HorizonProfile?> TryFetchHorizonProfileAsync(GeoLocation location)
     {
@@ -442,8 +528,11 @@ public class WeatherService : IDisposable
         try
         {
             var location = _settingsService.Location;
+            var isForSky = IsSkyDrawn;
             var weatherTask = TryGetJsonFromLadderAsync(WeatherUrls);
-            var airTask = TryGetJsonFromLadderAsync(AirQualityUrls);
+            var airTask = isForSky
+                ? TryGetJsonFromLadderAsync(AirQualityUrls)
+                : Task.FromResult<JsonElement?>(null);
 
             var weather = await weatherTask;
             var air = await airTask;
@@ -453,24 +542,28 @@ public class WeatherService : IDisposable
                 && (w.TryGetProperty("minutely_15", out _) || w.TryGetProperty("hourly", out _));
 
             JsonElement? ringJson = null;
-            double? kp = null;
+            (double Kp, DateTimeOffset Time)? kp = null;
             HorizonProfile? profile = null;
             MetarObservation? metar = null;
 
             // Only fan out to optional enrichment endpoints when primary weather succeeded
             if (isWeatherKnown)
             {
-                var ringTask = location is { IsValid: true } locRing
-                    ? TryGetJsonAsync(WeatherForecast.GetHorizonRingUrl(locRing))
-                    : Task.FromResult<(JsonElement? Json, bool IsRejected)>((null, false));
+                // (the latest observation is always fetched, as it names the weather now)
+                var ringTask =
+                    isForSky && location is { IsValid: true } locRing
+                        ? TryGetJsonAsync(WeatherForecast.GetHorizonRingUrl(locRing))
+                        : Task.FromResult<(JsonElement? Json, bool IsRejected)>((null, false));
                 var kpTask =
-                    location is { IsValid: true } locKp
+                    isForSky
+                    && location is { IsValid: true } locKp
                     && Math.Abs(Astronomy.ComputeGeomagneticLatitude(locKp)) >= 42.0
                         ? TryFetchNoaaKpAsync()
-                        : Task.FromResult<double?>(null);
-                var profileTask = location is { IsValid: true } locProf
-                    ? TryFetchHorizonProfileAsync(locProf)
-                    : Task.FromResult<HorizonProfile?>(null);
+                        : Task.FromResult<(double Kp, DateTimeOffset Time)?>(null);
+                var profileTask =
+                    isForSky && location is { IsValid: true } locProf
+                        ? TryFetchHorizonProfileAsync(locProf)
+                        : Task.FromResult<HorizonProfile?>(null);
                 var metarTask = location is { IsValid: true } locMetar
                     ? TryFetchMetarAsync(locMetar)
                     : Task.FromResult<MetarObservation?>(null);
@@ -494,16 +587,27 @@ public class WeatherService : IDisposable
                     _horizonProfile = profile;
                 _latestMetar = metar;
                 if (kp is { } kpVal)
-                    _geomagneticKp = kpVal;
+                {
+                    _geomagneticKp = kpVal.Kp;
+                    _geomagneticKpTime = kpVal.Time;
+                }
                 if (forecast.Altitude > 0 || isWeatherKnown)
                     _altitude = forecast.Altitude;
                 else if (profile is { ObserverElevationM: > 0 })
                     _altitude = SkyConditions.GetAltitude(profile.ObserverElevationM);
 
                 _forecastUrl = url;
-                _fetchedAt = DateTimeOffset.Now;
+                _isForecastWeatherKnown = isWeatherKnown;
+                _isFetchedForSky = isForSky && isWeatherKnown;
                 isUpdated = true;
-                Save(forecast, url);
+
+                // (only real weather counts as fetched and is kept: air quality alone is used
+                // for now, and the weather is tried again soon)
+                if (isWeatherKnown)
+                {
+                    _fetchedAt = DateTimeOffset.Now;
+                    Save(forecast, url);
+                }
             }
 
             _failureCount = isWeatherKnown ? 0 : _failureCount + 1;
@@ -572,11 +676,16 @@ public class WeatherService : IDisposable
                 return;
 
             _forecast = forecast;
+
+            // (a saved forecast is taken to have what the sky needs: the hourly refresh brings in
+            // anything it may lack, rather than fetching again at every start)
+            _isFetchedForSky = true;
             _forecastUrl = url;
+            _isForecastWeatherKnown = true;
             _altitude = forecast.Altitude;
             _fetchedAt = fetchedAt;
 
-            var isFresh = DateTimeOffset.Now - fetchedAt < FreshTime;
+            var isFresh = IsRecent(fetchedAt, FreshTime);
             _nextFetch = isFresh ? fetchedAt + GetRefreshInterval() : DateTimeOffset.MinValue;
             if (!isFresh)
                 _waitUntil = DateTimeOffset.Now + WaitTime;

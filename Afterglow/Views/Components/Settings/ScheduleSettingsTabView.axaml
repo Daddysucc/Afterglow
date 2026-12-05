@@ -8,11 +8,35 @@
     xmlns:settings="clr-namespace:Afterglow.ViewModels.Components.Settings"
     x:DataType="settings:ScheduleSettingsTabViewModel"
 >
-    <StackPanel Orientation="Vertical" Spacing="12">
-        <!--  Location & coordinates  -->
+    <UserControl.Styles>
+        <!--  A time of day in a tile  -->
+        <Style Selector="Border.tile">
+            <Setter Property="Padding" Value="13,11" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.tile-time">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="-0.2" />
+        </Style>
+        <Style Selector="TextBox.tile-time">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="MinWidth" Value="104" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="TextAlignment" Value="Left" />
+            <Setter Property="Background" Value="#20252D" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="12">
+        <!--  Location  -->
         <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
+            <StackPanel>
+                <StackPanel Margin="0,0,0,10">
                     <TextBlock
                         Classes="card-title"
                         Text="{Binding LocalizationManager.LocationCardTitle}"
@@ -23,236 +47,275 @@
                     />
                 </StackPanel>
 
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                    <!--  Auto-detect  -->
-                    <Button
-                        AutomationProperties.Name="{Binding LocalizationManager.AutoDetectLocationTooltip}"
-                        Grid.Column="0"
-                        Padding="4"
-                        VerticalAlignment="Center"
-                        Command="{Binding AutoResolveLocationCommand}"
-                        Foreground="{DynamicResource AccentTextBrush}"
-                        Theme="{DynamicResource MaterialFlatButton}"
-                        ToolTip.Tip="{Binding LocalizationManager.AutoDetectLocationTooltip}"
-                    >
-                        <materialIcons:MaterialIcon Width="22" Height="22" Kind="CrosshairsGps" />
-                    </Button>
-
-                    <!--  Search query or coordinates  -->
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                     <TextBox
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
+                        Grid.Column="0"
+                        MinHeight="32"
                         IsEnabled="{Binding !IsBusy}"
                         Text="{Binding LocationQuery}"
-                        Theme="{DynamicResource CompactTextBox}"
-                        PlaceholderText="{Binding LocalizationManager.YourLocationLabel}"
+                        ToolTip.Tip="{Binding LocalizationManager.LocationQueryTooltip}"
                     >
-                        <ToolTip.Tip>
-                            <TextBlock
-                                MaxWidth="350"
-                                Inlines="{Binding LocalizationManager.LocationQueryTooltip, Converter={x:Static converters:MarkdownToInlinesConverter.Instance}}"
-                                TextWrapping="Wrap"
+                        <TextBox.InnerLeftContent>
+                            <materialIcons:MaterialIcon
+                                Width="15"
+                                Height="15"
+                                Margin="0,0,8,0"
+                                Foreground="{DynamicResource TextDimBrush}"
+                                Kind="Magnify"
                             />
-                        </ToolTip.Tip>
+                        </TextBox.InnerLeftContent>
+                        <TextBox.KeyBindings>
+                            <KeyBinding
+                                Command="{Binding ResolveLocationCommand}"
+                                Gesture="Enter"
+                            />
+                        </TextBox.KeyBindings>
                     </TextBox>
-
-                    <!--  Apply  -->
+                    <!--  Search: lit up once there's a new place to look up, and with a spinner
+                         in place of its text while it looks it up (so it keeps its size)  -->
                     <Button
-                        AutomationProperties.Name="{Binding LocalizationManager.SetLocationTooltip}"
-                        Grid.Column="2"
-                        Padding="4"
-                        VerticalAlignment="Center"
+                        Grid.Column="1"
+                        MinHeight="32"
+                        Classes.accent="{Binding $self.IsEffectivelyEnabled}"
                         Command="{Binding ResolveLocationCommand}"
-                        Foreground="{DynamicResource AccentTextBrush}"
-                        IsDefault="True"
-                        Theme="{DynamicResource MaterialFlatButton}"
+                        Theme="{StaticResource SecondaryButton}"
+                        AutomationProperties.Name="{Binding LocalizationManager.SearchButton}"
                         ToolTip.Tip="{Binding LocalizationManager.SetLocationTooltip}"
                     >
-                        <materialIcons:MaterialIcon Width="22" Height="22" Kind="Magnify" />
+                        <Panel>
+                            <TextBlock
+                                Classes.invisible="{Binding IsBusy}"
+                                Text="{Binding LocalizationManager.SearchButton}"
+                            />
+                            <Viewbox
+                                Width="14"
+                                Height="14"
+                                Classes="spinning"
+                                IsVisible="{Binding IsBusy}"
+                            >
+                                <Path
+                                    Data="M 12 3 A 9 9 0 1 1 3 12"
+                                    Stroke="{DynamicResource TextSecondaryBrush}"
+                                    StrokeLineCap="Round"
+                                    StrokeThickness="2.5"
+                                />
+                            </Viewbox>
+                        </Panel>
+                    </Button>
+
+                    <!--  Detect: follows the location while it's lit up (clicking it again stops,
+                         keeping the location found), its reticle turning while it's finding it  -->
+                    <Button
+                        Grid.Column="2"
+                        MinHeight="32"
+                        Classes.accent="{Binding IsLocationFollowed}"
+                        Command="{Binding ToggleLocationFollowingCommand}"
+                        Theme="{StaticResource SecondaryButton}"
+                        AutomationProperties.Name="{Binding LocalizationManager.DetectButton}"
+                        ToolTip.Tip="{Binding LocalizationManager.FollowLocationTooltip}"
+                    >
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <!--  A reticle, with a dot in its middle while the location is followed  -->
+                            <Viewbox
+                                Width="15"
+                                Height="15"
+                                VerticalAlignment="Center"
+                                Classes.spinning="{Binding IsDetecting}"
+                            >
+                                <Canvas Width="24" Height="24">
+                                    <Path
+                                        Data="M 12 2 L 12 6 M 12 18 L 12 22 M 2 12 L 6 12 M 18 12 L 22 12 M 19 12 A 7 7 0 1 1 5 12 A 7 7 0 1 1 19 12 Z"
+                                        Stroke="{Binding $parent[Button].Foreground}"
+                                        StrokeLineCap="Round"
+                                        StrokeThickness="2"
+                                    />
+                                    <Ellipse
+                                        Canvas.Left="10"
+                                        Canvas.Top="10"
+                                        Width="4"
+                                        Height="4"
+                                        Fill="{Binding $parent[Button].Foreground}"
+                                        IsVisible="{Binding IsLocationFollowed}"
+                                    />
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{Binding LocalizationManager.DetectButton}" />
+                        </StackPanel>
                     </Button>
                 </Grid>
 
-                <!--  Status  -->
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                    <materialIcons:MaterialIcon
-                        Grid.Column="0"
-                        Width="14"
-                        Height="14"
-                        Foreground="{DynamicResource TextMutedBrush}"
-                        Kind="MapMarkerOutline"
-                    />
-                    <TextBlock
-                        Grid.Column="1"
-                        Classes="setting-hint"
-                        IsVisible="{Binding !IsLocationError}"
-                        Text="{Binding LocationStatusText}"
-                    />
-                    <TextBlock
-                        Grid.Column="1"
-                        Classes="setting-hint"
-                        Foreground="#E85D3F"
-                        IsVisible="{Binding IsLocationError}"
-                        Text="{Binding LocalizationManager.LocationErrorText}"
-                    />
-                </Grid>
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
-            </StackPanel>
-        </Border>
-
-        <!--  Solar schedule  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.SolarScheduleCardTitle}"
-                    />
-                    <TextBlock
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.SolarScheduleCardSubtitle}"
-                    />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="24">
-                    <RadioButton
-                        Content="{Binding LocalizationManager.LocationBasedLabel}"
-                        IsChecked="{Binding !IsManualSunriseSunsetEnabled}"
-                        ToolTip.Tip="{Binding LocalizationManager.LocationBasedTooltip}"
-                    />
-                    <RadioButton
-                        Content="{Binding LocalizationManager.ManualLabel}"
-                        IsChecked="{Binding IsManualSunriseSunsetEnabled}"
-                        ToolTip.Tip="{Binding LocalizationManager.ManualTooltip}"
-                    />
-                </StackPanel>
-
-                <!--  Manual times  -->
-                <Grid
-                    ColumnDefinitions="*,*"
-                    ColumnSpacing="24"
-                    IsVisible="{Binding IsManualSunriseSunsetEnabled}"
+                <StackPanel
+                    Margin="0,9,0,0"
+                    IsVisible="{Binding !IsLocationError}"
+                    Orientation="Horizontal"
+                    Spacing="7"
                 >
-                    <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                Classes="setting-label"
-                                Text="{Binding LocalizationManager.SunriseLabel}"
-                            />
-                            <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
-                                Text="{Binding ManualSunrise, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
-                            />
-                        </Grid>
-                        <Slider
-                            LargeChange="0.5"
-                            Maximum="23.99999"
-                            Minimum="0"
-                            SmallChange="0.25"
-                            Value="{Binding ManualSunrise, Converter={x:Static converters:TimeOnlyToHoursDoubleConverter.Instance}}"
-                        />
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock
-                                Classes="setting-label"
-                                Text="{Binding LocalizationManager.SunsetLabel}"
-                            />
-                            <controls:ValueTextBox
-                                Grid.Column="1"
-                                MinWidth="44"
-                                Classes="value"
-                                Text="{Binding ManualSunset, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
-                                Theme="{DynamicResource CompactTextBox}"
-                            />
-                        </Grid>
-                        <Slider
-                            LargeChange="0.5"
-                            Maximum="23.99999"
-                            Minimum="0"
-                            SmallChange="0.25"
-                            Value="{Binding ManualSunset, Converter={x:Static converters:TimeOnlyToHoursDoubleConverter.Instance}}"
-                        />
-                    </StackPanel>
-                </Grid>
-
-                <!--  Live summary of the times in effect  -->
-                <Border
-                    Padding="12,8"
-                    Background="{DynamicResource AppBackgroundBrush}"
-                    BorderBrush="{DynamicResource CardBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                >
-                    <Grid ColumnDefinitions="*,*,*">
-                        <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="2">
-                            <TextBlock
-                                Classes="setting-hint"
-                                Text="{Binding LocalizationManager.SunriseLabel}"
-                            />
-                            <TextBlock
-                                FontSize="16"
-                                FontWeight="SemiBold"
-                                Foreground="#5B9BD5"
-                                Text="{Binding SunriseSummaryText}"
-                            />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="2">
-                            <TextBlock
-                                Classes="setting-hint"
-                                Text="{Binding LocalizationManager.SunsetLabel}"
-                            />
-                            <TextBlock
-                                FontSize="16"
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource AmberBrush}"
-                                Text="{Binding SunsetSummaryText}"
-                            />
-                        </StackPanel>
-                        <StackPanel
-                            Grid.Column="2"
-                            Orientation="Vertical"
-                            Spacing="2"
-                            ToolTip.Tip="{Binding LocalizationManager.BedtimeSummaryTooltip}"
-                        >
-                            <TextBlock
-                                Classes="setting-hint"
-                                Text="{Binding LocalizationManager.BedtimeLabel}"
-                            />
-                            <TextBlock
-                                FontSize="16"
-                                FontWeight="SemiBold"
-                                Foreground="#E85D3F"
-                                Text="{Binding NightStartSummaryText}"
-                            />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </StackPanel>
-        </Border>
-
-        <!--  Reset this tab's settings (at the very end, so that it isn't clicked by accident)  -->
-        <Button
-            AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
-            Margin="0,4,0,0"
-            Padding="10,6"
-            HorizontalAlignment="Left"
-            Command="{Binding ResetTabCommand}"
-            Foreground="{DynamicResource TextMutedBrush}"
-            Theme="{DynamicResource MaterialFlatButton}"
-            ToolTip.Tip="{Binding LocalizationManager.ResetTooltip}"
-        >
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <materialIcons:MaterialIcon Width="16" Height="16" Kind="Restore" />
+                    <Ellipse
+                        Width="7"
+                        Height="7"
+                        VerticalAlignment="Center"
+                        Fill="{DynamicResource AccentBrush}"
+                    />
+                    <TextBlock Classes="setting-hint" Text="{Binding LocationStatusText}" />
+                </StackPanel>
                 <TextBlock
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    Text="{Binding ResetTabButtonText}"
+                    Margin="0,9,0,0"
+                    Classes="setting-hint"
+                    Foreground="{DynamicResource StatusBadBrush}"
+                    IsVisible="{Binding IsLocationError}"
+                    Text="{Binding LocalizationManager.LocationErrorText}"
                 />
             </StackPanel>
-        </Button>
+        </Border>
+
+        <!--  Sunrise, sunset and bedtime  -->
+        <Border Classes="card">
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                    <StackPanel>
+                        <TextBlock
+                            Classes="card-title"
+                            Text="{Binding LocalizationManager.SolarScheduleCardTitle}"
+                        />
+                        <TextBlock
+                            Classes="card-subtitle"
+                            Text="{Binding LocalizationManager.SolarScheduleCardSubtitle}"
+                        />
+                    </StackPanel>
+                    <Border Grid.Column="1" VerticalAlignment="Top" Classes="segmented">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button
+                                Classes.on="{Binding !IsManualSunriseSunsetEnabled}"
+                                Command="{Binding UseLocationBasedTimesCommand}"
+                                Content="{Binding LocalizationManager.LocationBasedLabel}"
+                                Theme="{StaticResource SegmentButton}"
+                                ToolTip.Tip="{Binding LocalizationManager.LocationBasedTooltip}"
+                            />
+                            <Button
+                                Classes.on="{Binding IsManualSunriseSunsetEnabled}"
+                                Command="{Binding UseManualTimesCommand}"
+                                Content="{Binding LocalizationManager.ManualLabel}"
+                                Theme="{StaticResource SegmentButton}"
+                                ToolTip.Tip="{Binding LocalizationManager.ManualTooltip}"
+                            />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                    <!--  Sunrise  -->
+                    <Border Grid.Column="0" Classes="tile">
+                        <StackPanel Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock
+                                    Classes="control-label"
+                                    Text="{Binding LocalizationManager.SunriseLabel}"
+                                />
+                                <Ellipse
+                                    Grid.Column="1"
+                                    Width="7"
+                                    Height="7"
+                                    Fill="{DynamicResource DayStageBrush}"
+                                />
+                            </Grid>
+                            <TextBlock
+                                Classes="tile-time"
+                                Foreground="#8CB0F0"
+                                IsVisible="{Binding !IsManualSunriseSunsetEnabled}"
+                                Text="{Binding SunriseSummaryText}"
+                            />
+                            <controls:ValueTextBox
+                                Classes="tile-time"
+                                Foreground="#8CB0F0"
+                                IsVisible="{Binding IsManualSunriseSunsetEnabled}"
+                                Text="{Binding ManualSunrise, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                AutomationProperties.Name="{Binding LocalizationManager.SunriseLabel}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                Text="{Binding SolarTimesSourceText}"
+                            />
+                        </StackPanel>
+                    </Border>
+
+                    <!--  Sunset  -->
+                    <Border Grid.Column="1" Classes="tile">
+                        <StackPanel Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock
+                                    Classes="control-label"
+                                    Text="{Binding LocalizationManager.SunsetLabel}"
+                                />
+                                <Ellipse
+                                    Grid.Column="1"
+                                    Width="7"
+                                    Height="7"
+                                    Fill="{DynamicResource EveningStageBrush}"
+                                />
+                            </Grid>
+                            <TextBlock
+                                Classes="tile-time"
+                                Foreground="#F0B46C"
+                                IsVisible="{Binding !IsManualSunriseSunsetEnabled}"
+                                Text="{Binding SunsetSummaryText}"
+                            />
+                            <controls:ValueTextBox
+                                Classes="tile-time"
+                                Foreground="#F0B46C"
+                                IsVisible="{Binding IsManualSunriseSunsetEnabled}"
+                                Text="{Binding ManualSunset, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                AutomationProperties.Name="{Binding LocalizationManager.SunsetLabel}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                Text="{Binding SolarTimesSourceText}"
+                            />
+                        </StackPanel>
+                    </Border>
+
+                    <!--  Bedtime (the same as on Cycle & colors; always yours to set)  -->
+                    <Border Grid.Column="2" Classes="tile">
+                        <StackPanel Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock
+                                    Classes="control-label"
+                                    Text="{Binding LocalizationManager.BedtimeLabel}"
+                                />
+                                <Ellipse
+                                    Grid.Column="1"
+                                    Width="7"
+                                    Height="7"
+                                    Fill="{DynamicResource NightStageBrush}"
+                                />
+                            </Grid>
+                            <controls:ValueTextBox
+                                Classes="tile-time"
+                                Classes.dimmed="{Binding !IsEveningConfigurationEnabled}"
+                                Foreground="#F09060"
+                                IsEnabled="{Binding IsEveningConfigurationEnabled}"
+                                Text="{Binding NightStartTime, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
+                                AutomationProperties.Name="{Binding LocalizationManager.BedtimeLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.BedtimeSummaryTooltip}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                Foreground="{DynamicResource TextMutedBrush}"
+                                Classes.skipped="{Binding IsEveningSkipped}"
+                                Text="{Binding BedtimeNoteText}"
+                            >
+                                <TextBlock.Styles>
+                                    <Style Selector="TextBlock.skipped">
+                                        <Setter
+                                            Property="Foreground"
+                                            Value="{DynamicResource StatusWarnBrush}"
+                                        />
+                                    </Style>
+                                </TextBlock.Styles>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>

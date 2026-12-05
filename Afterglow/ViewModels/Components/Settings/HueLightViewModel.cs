@@ -30,6 +30,21 @@ public partial class HueLightViewModel(
 
     public bool HasStateText => !string.IsNullOrEmpty(StateText);
 
+    // e.g. "Not responding" (the state text in full is shown when pointed at)
+    public string? ShortStateText { get; init; }
+
+    public HueLightStateKind StateKind { get; init; }
+
+    public bool IsFollowing => StateKind == HueLightStateKind.Following;
+
+    public bool IsWaiting => StateKind == HueLightStateKind.Attention;
+
+    public bool IsFailing => StateKind == HueLightStateKind.Problem;
+
+    // Changed elsewhere, or not responding
+    public bool NeedsAttention =>
+        StateKind is HueLightStateKind.Attention or HueLightStateKind.Problem;
+
     // Left alone, as it seemed to be changed by something else, but can follow again
     public bool CanFollowAgain => followAgain is not null;
 
@@ -59,4 +74,22 @@ public class HueLightGroupViewModel(string name, IReadOnlyList<HueLightViewModel
     public string Name { get; } = name;
 
     public IReadOnlyList<HueLightViewModel> Lights { get; } = lights;
+}
+
+/// <summary>
+/// How a light is doing, as its state is colored in the list.
+/// </summary>
+public enum HueLightStateKind
+{
+    // Off, left out, or can't follow (nothing to do about it)
+    Inactive,
+
+    // Following the cycle
+    Following,
+
+    // Changed elsewhere, or not following yet
+    Attention,
+
+    // Not responding
+    Problem,
 }

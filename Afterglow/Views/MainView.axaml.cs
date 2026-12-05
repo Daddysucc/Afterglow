@@ -11,6 +11,13 @@ public partial class MainView : Window<MainViewModel>
 {
     public MainView() => InitializeComponent();
 
+    // (Windows 11 doesn't round the corners of a window without a title bar by itself)
+    protected override void OnOpened(System.EventArgs args)
+    {
+        base.OnOpened(args);
+        Afterglow.PlatformInterop.WindowCorners.Round(TryGetPlatformHandle()?.Handle ?? 0);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

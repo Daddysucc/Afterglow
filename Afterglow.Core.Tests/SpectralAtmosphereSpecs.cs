@@ -271,6 +271,19 @@ public class SpectralAtmosphereSpecs
     }
 
     [Fact]
+    public void I_only_send_the_aviation_weather_my_location_to_about_10_km()
+    {
+        // Act (two places a couple of kilometers apart, in the same 0.1° cell)
+        var url = MetarObservation.BuildBboxUrl(Seattle);
+        var nearbyUrl = MetarObservation.BuildBboxUrl(new GeoLocation(47.6249, -122.3488));
+
+        // Assert
+        nearbyUrl.Should().Be(url);
+        url.Should().NotContain("47.61").And.NotContain("122.33");
+        url.Should().Contain("bbox=47.10,").And.Contain(",48.10,");
+    }
+
+    [Fact]
     public void I_parse_nearest_metar_and_blend_it_conservatively_into_live_conditions()
     {
         var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
@@ -308,6 +321,166 @@ public class SpectralAtmosphereSpecs
         blended.LowClouds.Should().BeGreaterThan(0.4);
         blended.Rain.Should().BeGreaterThan(0.25);
         blended.VisibilityKm.Should().BeLessThan(5.0);
+    }
+
+    [Theory]
+    // An automated station's "clear" only covers what it can see (below about 12,000 ft)
+    [InlineData("""[ { "cover": "CLR" } ]""", 0.0, null, null)]
+    [InlineData("""[ { "cover": "NCD" } ]""", 0.0, null, null)]
+    [InlineData("""[ { "cover": "CAVOK" } ]""", 0.0, null, null)]
+    // An observer's "sky clear" covers the whole sky
+    [InlineData("""[ { "cover": "SKC" } ]""", 0.0, 0.0, 0.0)]
+    // Layers above the highest one reported are unknown (hidden or out of range)
+    [InlineData("""[ { "cover": "FEW", "base": 3000 } ]""", 0.18, null, null)]
+    [InlineData("""[ { "cover": "OVC", "base": 1200 } ]""", 1.0, null, null)]
+    // Layers below one that was seen are known to be clear
+    [InlineData("""[ { "cover": "BKN", "base": 9000 } ]""", 0.0, 0.78, null)]
+    [InlineData("""[ { "cover": "SCT", "base": 25000 } ]""", 0.0, 0.0, 0.45)]
+    [InlineData(
+        """[ { "cover": "FEW", "base": 3000 }, { "cover": "SCT", "base": 25000 } ]""",
+        0.18,
+        0.0,
+        0.45
+    )]
+    public void I_only_take_the_cloud_layers_a_metar_station_actually_reports(
+        string clouds,
+        double? low,
+        double? mid,
+        double? high
+    )
+    {
+        var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
+        var payload = Json(
+            $$"""
+            [
+              {
+                "icaoId": "KSEA",
+                "lat": 47.450,
+                "lon": -122.309,
+                "obsTime": {{now.AddMinutes(-12).ToUnixTimeSeconds()}},
+                "clouds": {{clouds}}
+              }
+            ]
+            """
+        );
+
+        var metar = MetarObservation.ParseNearest(Seattle, now, payload);
+
+        metar.Should().NotBeNull();
+        metar!.LowClouds.Should().Be(low);
+        metar.MidClouds.Should().Be(mid);
+        metar.HighClouds.Should().Be(high);
+    }
+
+    [Theory]
+    // A thunderstorm in the vicinity isn't one overhead, and brings no rain here
+    [InlineData("VCTS", 0.0, 0.25, null)]
+    // Shallow fog or fog in patches leaves most of the sky clear
+    [InlineData("MIFG", 0.0, null, 0.30)]
+    [InlineData("BCFG", 0.0, null, 0.30)]
+    // Mist alone means nothing is falling
+    [InlineData("BR", 0.0, null, 0.42)]
+    // A thunderstorm with heavy rain, as before
+    [InlineData("+TSRA", 0.90, 0.95, null)]
+    public void I_decode_metar_weather_groups_with_their_qualifiers(
+        string wx,
+        double rain,
+        double? storm,
+        double? fog
+    )
+    {
+        var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
+        var payload = Json(
+            $$"""
+            [
+              {
+                "icaoId": "KSEA",
+                "lat": 47.450,
+                "lon": -122.309,
+                "obsTime": {{now.AddMinutes(-5).ToUnixTimeSeconds()}},
+                "wxString": "{{wx}}"
+              }
+            ]
+            """
+        );
+
+        var metar = MetarObservation.ParseNearest(Seattle, now, payload)!;
+
+        metar.Rain.Should().BeApproximately(rain, 1e-9);
+        metar.Storm.Should().Be(storm);
+        if (fog is { } expectedFog)
+            metar.Fog.Should().BeApproximately(expectedFog, 1e-9);
+        else
+            metar.Fog.Should().BeNull();
+    }
+
+    [Fact]
+    public void I_take_a_visibility_of_at_least_six_miles_as_a_lower_bound_and_infer_no_haze_from_it()
+    {
+        var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
+        var payload = Json(
+            $$"""
+            [
+              {
+                "icaoId": "KSEA",
+                "lat": 47.450,
+                "lon": -122.309,
+                "obsTime": {{now.AddMinutes(-5).ToUnixTimeSeconds()}},
+                "visib": "6+"
+              }
+            ]
+            """
+        );
+
+        var metar = MetarObservation.ParseNearest(Seattle, now, payload)!;
+
+        metar.IsVisibilityLowerBound.Should().BeTrue();
+        metar.Haze.Should().BeNull();
+
+        // It can raise how far the forecast says one can see, but never lower it
+        metar
+            .BlendInto(SkyConditions.Clear with { VisibilityKm = 30 }, now)
+            .VisibilityKm.Should()
+            .Be(30);
+        metar
+            .BlendInto(SkyConditions.Clear with { VisibilityKm = 4 }, now)
+            .VisibilityKm.Should()
+            .BeGreaterThan(4);
+    }
+
+    [Fact]
+    public void I_keep_forecast_high_clouds_when_a_nearby_automated_station_reports_clear()
+    {
+        var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
+        var payload = Json(
+            $$"""
+            [
+              {
+                "icaoId": "KSEA",
+                "lat": 47.450,
+                "lon": -122.309,
+                "obsTime": {{now.AddMinutes(-5).ToUnixTimeSeconds()}},
+                "altim": 1030.0,
+                "clouds": [ { "cover": "CLR" } ]
+              }
+            ]
+            """
+        );
+        var forecast = SkyConditions.Clear with
+        {
+            LowClouds = 0.3,
+            HighClouds = 0.6,
+            PressureHpa = 840.0,
+        };
+
+        var blended = MetarObservation
+            .ParseNearest(Seattle, now, payload)!
+            .BlendInto(forecast, now);
+
+        blended.HighClouds.Should().Be(0.6);
+        blended.LowClouds.Should().BeLessThan(0.3);
+        // (the station's pressure is reduced to sea level, so it's not the pressure at the ground)
+        blended.PressureHpa.Should().Be(840.0);
     }
 
     [Fact]

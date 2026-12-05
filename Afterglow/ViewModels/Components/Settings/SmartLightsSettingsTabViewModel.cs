@@ -25,14 +25,11 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
     public SmartLightsSettingsTabViewModel(
         SettingsService settingsService,
         LocalizationManager localizationManager,
-        HueService hueService,
-        // (left out in tests that don't need it)
-        DashboardViewModel? dashboard = null
+        HueService hueService
     )
         : base(settingsService, localizationManager, 4)
     {
         _hueService = hueService;
-        Dashboard = dashboard;
 
         _hueSubscription = PowerKit.Disposable.Merge(
             hueService.WatchProperties(
@@ -51,6 +48,7 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
                     OnPropertyChanged(nameof(HueConnectButtonIcon));
                     OnPropertyChanged(nameof(IsHuePaired));
                     OnPropertyChanged(nameof(IsHueControlShown));
+                    OnPropertyChanged(nameof(IsHueConnectNeeded));
                 }
             ),
             hueService.WatchProperty(
@@ -69,7 +67,10 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
                     UpdateHueLights();
                 }
             ),
-            hueService.WatchProperties([o => o.Lights, o => o.IsFollowingLights], UpdateHueLights),
+            hueService.WatchProperties(
+                [o => o.Lights, o => o.IsFollowingLights, o => o.Status],
+                UpdateHueLights
+            ),
             // The rooms and lights are made with the text of the language at the time
             localizationManager.WatchProperty(
                 o => o.Language,
@@ -90,9 +91,14 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
                 }
             )
         );
+
+        // The rooms and lights the bridge is already known to have (the watches above only see
+        // them change, so rooms loaded before the settings were opened would otherwise be missing)
+        UpdateHueRooms();
+        UpdateHueLights();
     }
 
-    public override string DisplayName => LocalizationManager.SmartLightsTabName;
+    public override string DisplayName => LocalizationManager.HueCardTitle;
 
     protected override void ResetTabSettings(SettingsService defaults)
     {
@@ -114,41 +120,7 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
         SettingsService.HueShutdownTemperature = defaults.HueShutdownTemperature;
         SettingsService.HueShutdownBrightness = defaults.HueShutdownBrightness;
         SettingsService.IsHueTurnedOnAtStart = defaults.IsHueTurnedOnAtStart;
-        SettingsService.IsDynamicWallpaperEnabled = defaults.IsDynamicWallpaperEnabled;
-        SettingsService.IsWallpaperSpanningMonitors = defaults.IsWallpaperSpanningMonitors;
-        SettingsService.IsAccentColorMatched = defaults.IsAccentColorMatched;
-        SettingsService.IsLockScreenMatched = defaults.IsLockScreenMatched;
     }
-
-    // For stepping through the day (trying out the dynamic wallpaper)
-    public DashboardViewModel? Dashboard { get; }
-
-    public bool IsDynamicWallpaperEnabled
-    {
-        get => SettingsService.IsDynamicWallpaperEnabled;
-        set => SettingsService.IsDynamicWallpaperEnabled = value;
-    }
-
-    public bool IsWallpaperSpanningMonitors
-    {
-        get => SettingsService.IsWallpaperSpanningMonitors;
-        set => SettingsService.IsWallpaperSpanningMonitors = value;
-    }
-
-    public bool IsAccentColorMatched
-    {
-        get => SettingsService.IsAccentColorMatched;
-        set => SettingsService.IsAccentColorMatched = value;
-    }
-
-    public bool IsLockScreenMatched
-    {
-        get => SettingsService.IsLockScreenMatched;
-        set => SettingsService.IsLockScreenMatched = value;
-    }
-
-    // The weather needs to know where the user is (set on the Schedule tab)
-    public bool IsLocationMissing => SettingsService.Location is not { IsValid: true };
 
     public bool IsHueEnabled
     {
@@ -489,6 +461,10 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
     // The settings for how lights follow (once Hue control is turned on, and connected)
     public bool IsHueControlShown => IsHueEnabled && _hueService.IsPaired;
 
+    // Whether connecting is the thing to do (Hue control is on, but no bridge is paired), which
+    // lights Connect up
+    public bool IsHueConnectNeeded => IsHueEnabled && !_hueService.IsPaired;
+
     public string? HueStatusText => GetHueStatusText(_hueService, LocalizationManager);
 
     // What lights are doing, in a sentence (also shown by the tray, while they aren't following)
@@ -633,6 +609,7 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
                     .Select(l =>
                     {
                         var isIncluded = !excludedIds.Contains(l.Id);
+                        var (shortStateText, stateKind) = GetHueLightShortState(l, isIncluded);
                         return new HueLightViewModel(
                             l.Id,
                             string.IsNullOrWhiteSpace(l.Name)
@@ -649,7 +626,11 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
                                 : null,
                             LocalizationManager.HueFollowAgainButton,
                             LocalizationManager.HueFollowAgainTooltip
-                        );
+                        )
+                        {
+                            ShortStateText = shortStateText,
+                            StateKind = stateKind,
+                        };
                     })
                     .ToArray()
             ))
@@ -657,7 +638,102 @@ public partial class SmartLightsSettingsTabViewModel : SettingsTabViewModelBase
             .ToArray();
 
         HueLightGroups = groups;
+        UpdateShownHueLights();
     }
+
+    // Whether only the lights that need attention are listed (not responding, or changed elsewhere)
+    [ObservableProperty]
+    public partial bool IsShowingLightsNeedingAttention { get; set; }
+
+    partial void OnIsShowingLightsNeedingAttentionChanged(bool value) => UpdateShownHueLights();
+
+    [RelayCommand]
+    private void ShowAllLights() => IsShowingLightsNeedingAttention = false;
+
+    [RelayCommand]
+    private void ShowLightsNeedingAttention() => IsShowingLightsNeedingAttention = true;
+
+    // The lights listed, by room
+    [ObservableProperty]
+    public partial IReadOnlyList<HueLightGroupViewModel> ShownHueLightGroups { get; private set; } =
+    [];
+
+    // How many lights need attention (shown on the filter)
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LightsNeedingAttentionText))]
+    [NotifyPropertyChangedFor(nameof(HasLightsNeedingAttention))]
+    public partial int LightsNeedingAttentionCount { get; private set; }
+
+    public bool HasLightsNeedingAttention => LightsNeedingAttentionCount > 0;
+
+    // e.g. "Needs attention (2)"
+    public string LightsNeedingAttentionText =>
+        LightsNeedingAttentionCount > 0
+            ? string.Format(
+                CultureInfo.CurrentCulture,
+                LocalizationManager.HueNeedsAttentionCountText,
+                LightsNeedingAttentionCount
+            )
+            : LocalizationManager.HueNeedsAttentionText;
+
+    // e.g. "No light needs attention." while the filter shows none
+    public bool IsShownHueLightListEmpty => ShownHueLightGroups.Count == 0 && HasHueLights;
+
+    private void UpdateShownHueLights()
+    {
+        LightsNeedingAttentionCount = HueLightGroups.Sum(g =>
+            g.Lights.Count(l => l.NeedsAttention)
+        );
+
+        ShownHueLightGroups = IsShowingLightsNeedingAttention
+            ? HueLightGroups
+                .Select(g => new HueLightGroupViewModel(
+                    g.Name,
+                    g.Lights.Where(l => l.NeedsAttention).ToArray()
+                ))
+                .Where(g => g.Lights.Count > 0)
+                .ToArray()
+            : HueLightGroups;
+
+        OnPropertyChanged(nameof(IsShownHueLightListEmpty));
+    }
+
+    // A word or two for the list, and how the state is colored
+    private (string? Text, HueLightStateKind Kind) GetHueLightShortState(
+        HueLightInfo light,
+        bool isIncluded
+    ) =>
+        !isIncluded ? (LocalizationManager.HueLightExcludedText, HueLightStateKind.Inactive)
+        : !light.IsOn ? (LocalizationManager.HueLightOffText, HueLightStateKind.Inactive)
+        : !light.IsAdjustable
+            ? (LocalizationManager.HueLightOnOffOnlyText, HueLightStateKind.Inactive)
+        : !light.CanFollow
+            ? (LocalizationManager.HueLightNothingToFollowText, HueLightStateKind.Inactive)
+        // (paused on purpose, by the user or with the screen, isn't anything to see to; kept from
+        // following by a problem, e.g. the bridge being unreachable, is)
+        : !_hueService.IsFollowingLights
+            ? (
+                LocalizationManager.HueLightPausedText,
+                _hueService.NeedsAttention
+                    ? HueLightStateKind.Attention
+                    : HueLightStateKind.Inactive
+            )
+        : light.State switch
+        {
+            HueLightState.Following => (
+                LocalizationManager.HueLightFollowingText,
+                HueLightStateKind.Following
+            ),
+            HueLightState.NotResponding => (
+                LocalizationManager.HueLightNotRespondingShortText,
+                HueLightStateKind.Problem
+            ),
+            HueLightState.LeftAlone => (
+                LocalizationManager.HueLightChangedElsewhereText,
+                HueLightStateKind.Attention
+            ),
+            _ => (LocalizationManager.HueLightWaitingText, HueLightStateKind.Attention),
+        };
 
     private string GetHueLightStateText(HueLightInfo light, bool isIncluded) =>
         !isIncluded ? LocalizationManager.HueLightExcludedText

@@ -152,42 +152,57 @@ public partial class MainViewModel(
     private async Task ShowSettingsTabAsync<TTab>()
         where TTab : SettingsTabViewModelBase
     {
-        // Settings can be requested from several places (e.g. the tray menu) while already open
-        if (_isSettingsOpen)
+        // Settings can be requested from several places (e.g. the tray menu) while already open:
+        // their window is brought to the front, on the page asked for
+        if (_openSettings is { } openSettings)
+        {
+            openSettings.ActivateTab<TTab>();
+            App.ShowSettingsWindow(openSettings);
             return;
+        }
 
         // Persist any pending changes made on the dashboard first, so that they're not
-        // overwritten or lost while the settings page is open
+        // overwritten or lost while the settings are open
         Dashboard.FlushPendingSave();
 
         // Disposed once closed, so that the settings stop listening to the app's services
         using var settings = viewModelManager.CreateSettingsViewModel();
-        var settingsDialog = settings.Value;
-        settingsDialog.ActivateTab<TTab>();
+        var settingsViewModel = settings.Value;
+        settingsViewModel.ActivateTab<TTab>();
 
-        _isSettingsOpen = true;
-        _openSettings = settingsDialog;
+        _openSettings = settingsViewModel;
         try
         {
-            await dialogManager.ShowDialogAsync(settingsDialog);
+            App.ShowSettingsWindow(settingsViewModel);
+            await settingsViewModel.WaitForCloseAsync();
         }
         finally
         {
-            _isSettingsOpen = false;
             _openSettings = null;
+            App.CloseSettingsWindow();
         }
     }
 
-    private bool _isSettingsOpen;
     private Dialogs.SettingsViewModel? _openSettings;
 
-    internal bool IsSettingsOpen => _isSettingsOpen;
+    internal bool IsSettingsOpen => _openSettings is not null;
 
-    [RelayCommand]
-    private async Task ShowSettingsAsync() =>
+    // (both run for as long as the settings are open, so they're allowed to run again meanwhile,
+    // to bring the settings back to the front)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ShowSettingsAsync()
+    {
+        // (already open, e.g. minimized or behind: brought back on the page they were on)
+        if (_openSettings is { } openSettings)
+        {
+            App.ShowSettingsWindow(openSettings);
+            return;
+        }
+
         await ShowSettingsTabAsync<CycleSettingsTabViewModel>();
+    }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ShowLocationSettingsAsync() =>
         await ShowSettingsTabAsync<ScheduleSettingsTabViewModel>();
 
@@ -214,16 +229,10 @@ public partial class MainViewModel(
         )
             return;
 
-        if (_isSettingsOpen)
-        {
-            // Not brought up by itself over the settings (which show it too, with their own
-            // button). Asked for, the settings are closed (as their back button would, keeping
-            // every change) to show it.
-            if (!isRequested)
-                return;
-
-            _openSettings?.BackCommand.Execute(null);
-        }
+        // Not brought up by itself while the settings are open (which show it too, with their own
+        // button)
+        if (IsSettingsOpen && !isRequested)
+            return;
 
         _isUpdateShown = true;
         try
@@ -262,13 +271,11 @@ public partial class MainViewModel(
     [RelayCommand]
     private void ShowWindow() => App.ShowMainWindow();
 
-    [RelayCommand]
-    private async Task ShowWindowWithSettingsAsync()
-    {
-        // (a window that's only just been created has to load before it can show the settings)
-        await App.ShowMainWindowAsync();
-        await ShowSettingsAsync();
-    }
+    // The settings have a window of their own, so they open without the dashboard
+    // (it runs for as long as they're open, so it's allowed to run again meanwhile, to bring them
+    // back to the front, as the gear does)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ShowWindowWithSettingsAsync() => await ShowSettingsAsync();
 
     [RelayCommand]
     private void Exit() => App.Shutdown();

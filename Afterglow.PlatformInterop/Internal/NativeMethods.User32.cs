@@ -66,6 +66,9 @@ internal static partial class NativeMethods
     public static extern bool IsWindowVisible(nint hWnd);
 
     [DllImport(User32)]
+    public static extern bool IsWindow(nint hWnd);
+
+    [DllImport(User32)]
     public static extern bool IsIconic(nint hWnd);
 
     [DllImport(User32, SetLastError = true)]

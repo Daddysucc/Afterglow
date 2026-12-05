@@ -108,14 +108,14 @@ public partial class LocalizationManager
         [nameof(TrayDisableUntilSunriseMenuItem)] = "Sonnenaufgang",
         [nameof(TrayExitMenuItem)] = "Beenden",
         [nameof(TrayTooltipDisabled)] = "Deaktiviert",
-        [nameof(CloseButton)] = "SCHLIESSEN",
+        [nameof(CloseButton)] = "Schließen",
         [nameof(UnstableBuildTitle)] = "Warnung: Instabiler Build",
         [nameof(UnstableBuildMessage)] = """
             Sie verwenden einen Entwicklungs-Build von {0}. Diese Builds wurden nicht gründlich getestet und können Fehler enthalten.
 
             Wenn Sie zu einem stabilen Release wechseln möchten, können Sie ihn auf der Release-Seite herunterladen.
             """,
-        [nameof(SeeReleasesButton)] = "RELEASES",
+        [nameof(SeeReleasesButton)] = "Releases",
         [nameof(LimitedGammaRangeTitle)] = "Begrenzter Gamma-Bereich",
         [nameof(LimitedGammaRangeMessage)] = """
             {0} hat festgestellt, dass erweiterte Gamma-Bereichssteuerungen auf diesem System nicht aktiviert sind.
@@ -123,7 +123,7 @@ public partial class LocalizationManager
 
             Drücken Sie BEHEBEN, um den Gamma-Bereich zu entsperren. Administratorrechte können erforderlich sein.
             """,
-        [nameof(FixButton)] = "BEHEBEN",
+        [nameof(FixButton)] = "Beheben",
         [nameof(WelcomeTitle)] = "Willkommen!",
         [nameof(WelcomeMessage)] = """
             Danke für die Installation von {0}!
@@ -221,7 +221,7 @@ public partial class LocalizationManager
         [nameof(ControlsTabName)] = "App & Steuerung",
         [nameof(DayCardSubtitle)] = "Sonnenaufgang bis Sonnenuntergang",
         [nameof(EveningCardSubtitle)] = "Sonnenuntergang bis Schlafenszeit",
-        [nameof(NightCardSubtitle)] = "Schlafenszeit bis Sonnenaufgang",
+        [nameof(NightCardSubtitle)] = "{0} bis Sonnenaufgang",
         [nameof(TemperatureLabel)] = "Temperatur",
         [nameof(BrightnessLabel)] = "Helligkeit",
         [nameof(BedtimeNightStartLabel)] = "Schlafenszeit (Beginn der Nacht)",
@@ -496,7 +496,7 @@ public partial class LocalizationManager
         [nameof(EffectiveNowText)] = "Aktuell wirksam: {0} K · {1}",
         [nameof(ExcludedNeutralText)] = "Ausgeschlossen · Neutral 6600 K",
         [nameof(DisconnectedDisplaysLabel)] = "Gespeicherte getrennte Bildschirme ({0})",
-        [nameof(ForgetButton)] = "VERGESSEN",
+        [nameof(ForgetButton)] = "Vergessen",
         [nameof(ForgetDisplayTooltip)] =
             "Die gespeicherten Einstellungen für diesen Bildschirm entfernen",
         // Controls & app
@@ -548,5 +548,69 @@ public partial class LocalizationManager
             "Die Farbtemperatur weiterhin über den Graustufen anwenden, für einen warmen, bernsteinfarbenen Monochrom-Look. Wenn aus, verwenden die Graustufen einen neutralen Weißpunkt, und die Helligkeit gilt weiterhin.",
         [nameof(GrayscaleScheduleOnOption)] = "Ein",
         [nameof(TrayResumeGrayscaleMenuItem)] = "Graustufen fortsetzen",
+        [nameof(ActiveStateLabel)] = "Aktiv",
+        [nameof(DashboardLightsFollowingText)] = "Lampen folgen · {0}",
+        [nameof(DashboardTurnOnLightsText)] = "{0} einschalten",
+        [nameof(AllLightsOnText)] = "Alle an",
+        [nameof(CycleChartTitle)] = "24-Stunden-Zyklus",
+        [nameof(PreviewDayButton)] = "24 Std. ansehen",
+        [nameof(ResetPageButton)] = "Seite zurücksetzen",
+        [nameof(MinimizeTooltip)] = "Minimieren",
+        [nameof(CloseSettingsTooltip)] = "Einstellungen schließen (Änderungen werden gespeichert)",
+        [nameof(WallpaperTabName)] = "Himmel-Hintergrund",
+        [nameof(LiveLabel)] = "Live",
+        [nameof(AccentNowText)] = "Jetzt ({0}): {1}",
+        [nameof(SkyWeatherHint)] =
+            "Wolken, Regen, Schnee, Nebel und Dunst folgen dem aktuellen Wetter an Ihrem Ort.",
+        [nameof(MultipleMonitorsCardTitle)] = "Mehrere Bildschirme",
+        [nameof(WallpaperSeparateLabel)] = "Ein Himmel pro Bildschirm",
+        [nameof(WallpaperSeparateHint)] = "Jeder Bildschirm bekommt seinen eigenen Himmel",
+        [nameof(WallpaperSpanHint)] = "Ein durchgehender Horizont",
+        [nameof(WindowsCardTitle)] = "Windows",
+        [nameof(LockScreenMatchedHint)] = "Verwendet den Himmel des Hauptbildschirms",
+        [nameof(AccentColorMatchedHint)] =
+            "Taskleiste, Start und Fensterakzente übernehmen die Farbe des Himmels",
+        [nameof(AccentThroughDayHint)] =
+            "Über den Tag, wie es auf Ihrem getönten Bildschirm aussieht",
+        [nameof(NightCardSubtitleWithoutEvening)] = "Sonnenuntergang bis Sonnenaufgang",
+        [nameof(StageLabel)] = "Phase",
+        [nameof(GrayscaleTemperatureShiftHint)] =
+            "Warmes, bernsteinfarbenes Monochrom; aus nutzt neutrales Weiß",
+        [nameof(IdentifyLabel)] = "Identifizieren",
+        [nameof(EveningUntilLabel)] = "Sonnenuntergang bis",
+        [nameof(EveningSkippedText)] =
+            "Die Schlafenszeit ({0}) liegt heute zu nah am Sonnenuntergang: Der Übergang dauert bis {1}, daher geht der Zyklus direkt vom Tag in die Nacht.",
+        [nameof(GrayscaleSummaryOffText)] =
+            "Nur wenn über das Dashboard, den Infobereich oder ein Tastenkürzel eingeschaltet",
+        [nameof(GrayscaleSummaryRangeText)] = "Von {0} bis {1}",
+        [nameof(GrayscaleSummaryAlwaysText)] = "Immer",
+        [nameof(AllDaySunDoesntSetText)] = "Heute ganztägig: Die Sonne geht nicht unter",
+        [nameof(NotTodaySunDoesntSetText)] = "Heute nicht: Die Sonne geht nicht unter",
+        [nameof(AllDaySunDoesntRiseText)] = "Heute ganztägig: Die Sonne geht nicht auf",
+        [nameof(NotTodaySunDoesntRiseText)] = "Heute nicht: Die Sonne geht nicht auf",
+        [nameof(BedtimeEveningOffNote)] =
+            "Abend ist aus, daher beginnt die Nacht bei Sonnenuntergang",
+        [nameof(BedtimeNote)] = "Die Nacht beginnt · wie unter Zyklus & Farben",
+        [nameof(SetByYouNote)] = "Von Ihnen festgelegt",
+        [nameof(FromYourLocationNote)] = "Aus Ihrem Standort",
+        [nameof(SearchButton)] = "Suchen",
+        [nameof(DetectButton)] = "Ermitteln",
+        [nameof(AddLabel)] = "Hinzufügen",
+        [nameof(RemovePortTooltip)] = "Diesen Port entfernen",
+        [nameof(StreamingPortPlaceholder)] = "Port hinzufügen, z. B. 27036",
+        [nameof(StreamingPortInvalidText)] = "Kein Port: {0} (Ports reichen von 1 bis 65535)",
+        [nameof(HueLightOnOffOnlyText)] = "Nur an/aus",
+        [nameof(HueLightNotRespondingShortText)] = "Reagiert nicht",
+        [nameof(HueLightChangedElsewhereText)] = "Anderswo geändert",
+        [nameof(HueLightNothingToFollowText)] = "Nichts zu folgen",
+        [nameof(HueNeedsAttentionText)] = "Braucht Aufmerksamkeit",
+        [nameof(HueNeedsAttentionCountText)] = "Braucht Aufmerksamkeit ({0})",
+        [nameof(HueAllLightsFilter)] = "Alle",
+        [nameof(HueNoLightsNeedAttentionText)] = "Alle Lampen folgen normal.",
+        [nameof(HueLightsLabel)] = "Lampen",
+        [nameof(HueLightsHint)] = "Haken entfernen, um eine Lampe auszulassen.",
+        [nameof(LocationInUseNamedText)] = "Verwendet {0} ({1}, {2})",
+        [nameof(FollowLocationTooltip)] =
+            "Ihrem Standort folgen: ihn jetzt, beim Start und bei jedem Aufwachen des PCs über die Internetverbindung ermitteln (für Reisen oder Umzüge). Erneut klicken zum Beenden; der gefundene Standort bleibt erhalten.",
     };
 }

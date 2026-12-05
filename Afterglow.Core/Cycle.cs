@@ -104,13 +104,47 @@ public static class Cycle
         var duration = TimeSpan.FromTicks(Math.Clamp(transitionDuration.Ticks, 0, OneDay.Ticks));
 
         var origin = GetSunriseStart(solarTimes.Sunrise, duration, transitionOffset);
+        var sunriseDuration = duration;
+        var sunsetDuration = duration;
+
+        // Where the sunset transition would start, counted from the sunrise transition's start
+        // without wrapping around: the length of the day, plus how far each transition reaches
+        // past the sun's own rise and set
+        var dayLength = solarTimes.Sunset - solarTimes.Sunrise;
+        var unwrappedSunsetStart = dayLength + duration * (1 - 2 * transitionOffset);
+
+        if (unwrappedSunsetStart >= OneDay)
+        {
+            // The night is shorter than the transitions reach into it, so the sunset transition
+            // would start only after the next sunrise transition (and wrap around to the morning).
+            // Instead, both keep their outer ends (the sunset transition's start, the sunrise
+            // transition's end) and meet halfway, which matches the usual timing exactly at the
+            // point where they'd start to cross
+            var nightLength = OneDay - dayLength;
+            var half = (nightLength + duration * (2 * transitionOffset)) / 2;
+            var sunsetStartTime = GetSunsetStart(solarTimes.Sunset, duration, transitionOffset);
+
+            origin = sunsetStartTime.Add(half);
+            sunriseDuration = half;
+            sunsetDuration = half;
+        }
+        else if (unwrappedSunsetStart < TimeSpan.Zero)
+        {
+            // Likewise for a day shorter than the transitions reach into it (a late offset): the
+            // sunrise transition keeps its start, the sunset transition its end, and they meet
+            // halfway through the day
+            var half = (dayLength + duration * (2 * (1 - transitionOffset))) / 2;
+            sunriseDuration = half;
+            sunsetDuration = half;
+        }
 
         // Subtracting time-of-day values wraps around midnight, so positions are always within [0, 1 day)
         TimeSpan GetPosition(TimeOnly time) => time - origin;
 
-        var sunsetStart = GetPosition(
-            GetSunsetStart(solarTimes.Sunset, duration, transitionOffset)
-        );
+        var sunsetStart =
+            unwrappedSunsetStart >= OneDay ? OneDay - sunsetDuration
+            : unwrappedSunsetStart < TimeSpan.Zero ? sunriseDuration
+            : GetPosition(GetSunsetStart(solarTimes.Sunset, duration, transitionOffset));
 
         // The night transition is positioned relative to the night start time the same way
         // the sunset transition is positioned relative to the sunset.
@@ -121,19 +155,19 @@ public static class Cycle
         // The evening stage only makes sense if the night starts after the sunset transition
         // has finished. Otherwise (e.g. night start is set earlier than the sunset), skip it
         // and transition straight from day to night instead.
-        var isEveningIncluded = nightTransitionStart >= sunsetStart + duration;
+        var isEveningIncluded = nightTransitionStart >= sunsetStart + sunsetDuration;
 
         Transition[] transitions = isEveningIncluded
             ?
             [
-                new(TimeSpan.Zero, duration, CycleStage.Day, true, false),
-                new(sunsetStart, duration, CycleStage.Evening, false, false),
+                new(TimeSpan.Zero, sunriseDuration, CycleStage.Day, true, false),
+                new(sunsetStart, sunsetDuration, CycleStage.Evening, false, false),
                 new(nightTransitionStart!.Value, duration, CycleStage.Night, false, false),
             ]
             :
             [
-                new(TimeSpan.Zero, duration, CycleStage.Day, true, false),
-                new(sunsetStart, duration, CycleStage.Night, false, false),
+                new(TimeSpan.Zero, sunriseDuration, CycleStage.Day, true, false),
+                new(sunsetStart, sunsetDuration, CycleStage.Night, false, false),
             ];
 
         // A transition that would still be running when the next one starts is shortened,
@@ -147,7 +181,8 @@ public static class Cycle
 
             transitions[i] = transitions[i] with
             {
-                Duration = available < duration ? available : duration,
+                Duration =
+                    available < transitions[i].Duration ? available : transitions[i].Duration,
                 IsSkipped = available <= TimeSpan.Zero,
             };
         }

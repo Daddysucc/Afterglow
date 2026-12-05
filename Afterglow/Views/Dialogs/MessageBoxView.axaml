@@ -11,9 +11,10 @@
         <!--  Title  -->
         <TextBlock
             Grid.Row="0"
-            Margin="16"
-            FontSize="19"
-            FontWeight="Light"
+            Margin="18,16,18,14"
+            FontSize="16"
+            FontWeight="SemiBold"
+            Foreground="{DynamicResource TextPrimaryBrush}"
             Text="{Binding Title}"
             TextTrimming="CharacterEllipsis"
             ToolTip.Tip="{Binding Title}"
@@ -23,7 +24,7 @@
         <Border
             Grid.Row="1"
             Padding="0,8"
-            BorderBrush="{DynamicResource MaterialDividerBrush}"
+            BorderBrush="{DynamicResource DividerBrush}"
             BorderThickness="0,1"
         >
             <!--  (long messages, e.g. what's changed in an update, scroll within the window)  -->
@@ -32,19 +33,29 @@
                 HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto"
             >
-                <TextBlock Margin="16,8" Text="{Binding Message}" TextWrapping="Wrap" />
+                <TextBlock
+                    Margin="18,8"
+                    FontSize="13"
+                    Foreground="{DynamicResource TextSecondaryBrush}"
+                    LineHeight="19"
+                    Text="{Binding Message}"
+                    TextWrapping="Wrap"
+                />
             </ScrollViewer>
         </Border>
 
-        <UniformGrid Grid.Row="2" Margin="8" Columns="{Binding ButtonsCount}">
+        <!--  (the main choice in the accent color, as elsewhere)  -->
+        <UniformGrid Grid.Row="2" Margin="12,8,12,12" Columns="{Binding ButtonsCount}">
             <!--  OK  -->
             <Button
-                Margin="8"
+                MinHeight="32"
+                Margin="6"
+                HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
                 Command="{Binding CloseCommand}"
                 IsDefault="True"
                 IsVisible="{Binding IsDefaultButtonVisible}"
-                Theme="{DynamicResource MaterialOutlineButton}"
+                Theme="{StaticResource AccentButton}"
                 ToolTip.Tip="{Binding DefaultButtonText}"
             >
                 <Button.CommandParameter>
@@ -59,12 +70,14 @@
 
             <!--  Cancel  -->
             <Button
-                Margin="8"
+                MinHeight="32"
+                Margin="6"
+                HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
                 Command="{Binding CloseCommand}"
                 IsCancel="True"
                 IsVisible="{Binding IsCancelButtonVisible}"
-                Theme="{DynamicResource MaterialOutlineButton}"
+                Theme="{StaticResource SecondaryButton}"
                 ToolTip.Tip="{Binding CancelButtonText}"
             >
                 <TextBlock

@@ -1,0 +1,479 @@
+<UserControl
+    x:Class="Afterglow.Views.Components.Settings.WallpaperSettingsTabView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+    xmlns:settings="clr-namespace:Afterglow.ViewModels.Components.Settings"
+    x:DataType="settings:WallpaperSettingsTabViewModel"
+>
+    <UserControl.Styles>
+        <!--  A choice of how the sky spreads over the monitors  -->
+        <Style Selector="Button.layout">
+            <Setter Property="Theme" Value="{StaticResource BaseButton}" />
+            <Setter Property="Padding" Value="13" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="#1E232B" />
+            <Setter Property="BorderBrush" Value="#343B46" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.layout.on">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.layout Border.check">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.layout.on Border.check">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Border.monitor">
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="BorderBrush" Value="#26FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="12">
+        <!--  The sky, with a preview of it  -->
+        <Border Classes="card">
+            <StackPanel>
+                <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                    <StackPanel>
+                        <TextBlock
+                            Classes="card-title"
+                            Text="{Binding LocalizationManager.DynamicWallpaperEnabledLabel}"
+                        />
+                        <TextBlock
+                            Classes="card-subtitle"
+                            Text="{Binding LocalizationManager.DynamicWallpaperCardSubtitle}"
+                        />
+                    </StackPanel>
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        IsChecked="{Binding IsDynamicWallpaperEnabled}"
+                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperEnabledLabel}"
+                        ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperEnabledTooltip}"
+                    />
+                </Grid>
+
+                <Border
+                    Height="150"
+                    Background="{Binding SkyBrush}"
+                    BorderBrush="#14FFFFFF"
+                    BorderThickness="1"
+                    ClipToBounds="True"
+                    CornerRadius="9"
+                >
+                    <Grid Margin="12" ColumnDefinitions="*,Auto">
+                        <Border
+                            Grid.Column="0"
+                            Padding="11,4"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Bottom"
+                            Background="#6B000000"
+                            BorderBrush="#24FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="999"
+                        >
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Ellipse
+                                    Width="7"
+                                    Height="7"
+                                    VerticalAlignment="Center"
+                                    Fill="{Binding SkyDotBrush}"
+                                />
+                                <TextBlock
+                                    FontSize="12"
+                                    FontWeight="Medium"
+                                    Text="{Binding SkyStatusText}"
+                                />
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel
+                            Grid.Column="1"
+                            VerticalAlignment="Bottom"
+                            Orientation="Horizontal"
+                            Spacing="6"
+                        >
+                            <Button
+                                Padding="11,4"
+                                Background="#6B000000"
+                                BorderBrush="#29FFFFFF"
+                                Command="{Binding Dashboard.StopSteppingThroughDayCommand}"
+                                CornerRadius="999"
+                                Foreground="{DynamicResource TextPrimaryBrush}"
+                                IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
+                                Theme="{StaticResource BaseButton}"
+                            >
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Rectangle
+                                        Width="8"
+                                        Height="8"
+                                        VerticalAlignment="Center"
+                                        Fill="{DynamicResource TextPrimaryBrush}"
+                                    />
+                                    <TextBlock Text="{Binding LocalizationManager.DynamicWallpaperStopButton}" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                Padding="11,4"
+                                Background="#6B000000"
+                                BorderBrush="#29FFFFFF"
+                                Command="{Binding Dashboard.StepThroughDayCommand}"
+                                CornerRadius="999"
+                                Foreground="{DynamicResource TextPrimaryBrush}"
+                                Theme="{StaticResource BaseButton}"
+                                ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
+                            >
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding LocalizationManager.DynamicWallpaperStepButton}" />
+                                    <TextBlock Text="▸" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!--  The weather comes from the location  -->
+                <StackPanel Margin="0,10,0,0" Orientation="Horizontal" Spacing="7">
+                    <materialIcons:MaterialIcon
+                        Width="15"
+                        Height="15"
+                        Foreground="{DynamicResource TextMutedBrush}"
+                        Kind="WeatherPartlyCloudy"
+                    />
+                    <TextBlock
+                        Classes="setting-hint"
+                        IsVisible="{Binding !IsLocationMissing}"
+                        Text="{Binding LocalizationManager.SkyWeatherHint}"
+                    />
+                    <TextBlock
+                        Classes="setting-hint"
+                        Foreground="{DynamicResource StatusWarnBrush}"
+                        IsVisible="{Binding IsLocationMissing}"
+                        Text="{Binding LocalizationManager.SkyWeatherLocationMissingHint}"
+                    />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!--  Several monitors: a sky on each one, or one sky across them all  -->
+        <Border Classes="card" IsEnabled="{Binding IsDynamicWallpaperEnabled}">
+            <StackPanel Spacing="10">
+                <TextBlock
+                    Classes="card-title"
+                    Text="{Binding LocalizationManager.MultipleMonitorsCardTitle}"
+                />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button
+                        Grid.Column="0"
+                        Classes="layout"
+                        Classes.on="{Binding IsWallpaperSeparate}"
+                        Command="{Binding SeparateMonitorsCommand}"
+                    >
+                        <Panel>
+                            <Border
+                                Width="18"
+                                Height="18"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Background="{DynamicResource AccentBrush}"
+                                Classes="check"
+                                CornerRadius="9"
+                            >
+                                <Path
+                                    Width="9"
+                                    Height="7"
+                                    Data="M 0 3.5 L 3 6.5 L 9 0.5"
+                                    Stroke="#14181E"
+                                    StrokeThickness="1.8"
+                                />
+                            </Border>
+                            <StackPanel HorizontalAlignment="Center" Spacing="2">
+                                <StackPanel
+                                    Height="50"
+                                    Margin="0,0,0,8"
+                                    HorizontalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="6"
+                                >
+                                    <Border
+                                        Width="78"
+                                        Height="44"
+                                        Background="{Binding SkyBrush}"
+                                        Classes="monitor"
+                                    />
+                                    <Border
+                                        Width="54"
+                                        Height="32"
+                                        Background="{Binding SkyBrush}"
+                                        Classes="monitor"
+                                    />
+                                </StackPanel>
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    FontSize="13"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource TextPrimaryBrush}"
+                                    Text="{Binding LocalizationManager.WallpaperSeparateLabel}"
+                                />
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    FontSize="12"
+                                    FontWeight="Normal"
+                                    Foreground="{DynamicResource TextMutedBrush}"
+                                    Text="{Binding LocalizationManager.WallpaperSeparateHint}"
+                                />
+                            </StackPanel>
+                        </Panel>
+                    </Button>
+
+                    <Button
+                        Grid.Column="1"
+                        Classes="layout"
+                        Classes.on="{Binding IsWallpaperSpanningMonitors}"
+                        Command="{Binding SpanMonitorsCommand}"
+                        ToolTip.Tip="{Binding LocalizationManager.WallpaperSpanMonitorsTooltip}"
+                    >
+                        <Panel>
+                            <Border
+                                Width="18"
+                                Height="18"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Background="{DynamicResource AccentBrush}"
+                                Classes="check"
+                                CornerRadius="9"
+                            >
+                                <Path
+                                    Width="9"
+                                    Height="7"
+                                    Data="M 0 3.5 L 3 6.5 L 9 0.5"
+                                    Stroke="#14181E"
+                                    StrokeThickness="1.8"
+                                />
+                            </Border>
+                            <StackPanel HorizontalAlignment="Center" Spacing="2">
+                                <!--  One sky: the smaller monitor shows the lower part of the same sky,
+                                     carrying on from the bigger one  -->
+                                <StackPanel
+                                    Height="50"
+                                    Margin="0,0,0,8"
+                                    HorizontalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="2"
+                                >
+                                    <Border
+                                        Width="78"
+                                        Height="44"
+                                        Background="{Binding SkyBrush}"
+                                        Classes="monitor"
+                                    />
+                                    <Border
+                                        Width="54"
+                                        Height="32"
+                                        ClipToBounds="True"
+                                        Classes="monitor"
+                                    >
+                                        <Border
+                                            Height="44"
+                                            Margin="0,-12,0,0"
+                                            VerticalAlignment="Bottom"
+                                            Background="{Binding SkyBrush}"
+                                        />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    FontSize="13"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource TextPrimaryBrush}"
+                                    Text="{Binding LocalizationManager.WallpaperSpanMonitorsLabel}"
+                                />
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    FontSize="12"
+                                    FontWeight="Normal"
+                                    Foreground="{DynamicResource TextMutedBrush}"
+                                    Text="{Binding LocalizationManager.WallpaperSpanHint}"
+                                />
+                            </StackPanel>
+                        </Panel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!--  Windows: the lock screen and the accent color  -->
+        <Border Classes="card" IsEnabled="{Binding IsDynamicWallpaperEnabled}">
+            <StackPanel>
+                <TextBlock
+                    Margin="0,0,0,4"
+                    Classes="card-title"
+                    Text="{Binding LocalizationManager.WindowsCardTitle}"
+                />
+
+                <Border Classes="row first">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.LockScreenMatchedLabel}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                Text="{Binding LocalizationManager.LockScreenMatchedHint}"
+                            />
+                        </StackPanel>
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            IsChecked="{Binding IsLockScreenMatched}"
+                            AutomationProperties.Name="{Binding LocalizationManager.LockScreenMatchedLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.LockScreenMatchedTooltip}"
+                        />
+                    </Grid>
+                </Border>
+
+                <Border Classes="row">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.AccentColorMatchedLabel}"
+                            />
+                            <TextBlock
+                                Classes="setting-hint"
+                                Text="{Binding LocalizationManager.AccentColorMatchedHint}"
+                            />
+                        </StackPanel>
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            IsChecked="{Binding IsAccentColorMatched}"
+                            AutomationProperties.Name="{Binding LocalizationManager.AccentColorMatchedLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.AccentColorMatchedTooltip}"
+                        />
+                    </Grid>
+                </Border>
+
+                <!--  What the accent color is now, and through the day, as it looks on the screen  -->
+                <Panel IsVisible="{Binding IsAccentColorMatched}">
+                    <Border Classes="sub-row-line" />
+                    <Border Classes="sub-row">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                            <StackPanel Grid.Column="0" Spacing="5">
+                                <Border
+                                    Width="230"
+                                    Height="34"
+                                    Background="{Binding AccentNowTaskbarBrush}"
+                                    BorderBrush="#2C323B"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                >
+                                    <StackPanel
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="7"
+                                    >
+                                        <Border
+                                            Width="18"
+                                            Height="18"
+                                            Background="{Binding AccentNowBrush}"
+                                            CornerRadius="4"
+                                        />
+                                        <Border
+                                            Width="18"
+                                            Height="18"
+                                            Background="#29FFFFFF"
+                                            CornerRadius="4"
+                                        />
+                                        <Panel>
+                                            <Border
+                                                Width="18"
+                                                Height="18"
+                                                Background="#29FFFFFF"
+                                                CornerRadius="4"
+                                            />
+                                            <Border
+                                                Width="10"
+                                                Height="3"
+                                                Margin="0,0,0,-6"
+                                                VerticalAlignment="Bottom"
+                                                Background="{Binding AccentNowBrush}"
+                                                CornerRadius="2"
+                                            />
+                                        </Panel>
+                                        <Border
+                                            Width="18"
+                                            Height="18"
+                                            Background="#29FFFFFF"
+                                            CornerRadius="4"
+                                        />
+                                        <Border
+                                            Width="18"
+                                            Height="18"
+                                            Background="#29FFFFFF"
+                                            CornerRadius="4"
+                                        />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Classes="setting-hint" Text="{Binding AccentNowText}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock
+                                    Classes="setting-hint"
+                                    Text="{Binding LocalizationManager.AccentThroughDayHint}"
+                                />
+                                <ItemsControl ItemsSource="{Binding AccentSwatches}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="settings:AccentSwatch">
+                                            <StackPanel Margin="1.5,0" Spacing="3">
+                                                <Border
+                                                    Height="22"
+                                                    Background="{Binding Brush}"
+                                                    BorderBrush="#12FFFFFF"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Classes.now="{Binding IsNow}"
+                                                    ToolTip.Tip="{Binding ToolTip}"
+                                                >
+                                                    <Border.Styles>
+                                                        <Style Selector="Border.now">
+                                                            <Setter
+                                                                Property="BorderBrush"
+                                                                Value="{DynamicResource TextPrimaryBrush}"
+                                                            />
+                                                            <Setter
+                                                                Property="BorderThickness"
+                                                                Value="2"
+                                                            />
+                                                        </Style>
+                                                    </Border.Styles>
+                                                </Border>
+                                                <TextBlock
+                                                    HorizontalAlignment="Center"
+                                                    FontSize="10.5"
+                                                    Foreground="{DynamicResource TextDimBrush}"
+                                                    Text="{Binding HourText}"
+                                                />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Panel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

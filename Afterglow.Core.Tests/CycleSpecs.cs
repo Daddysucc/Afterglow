@@ -171,6 +171,62 @@ public class CycleSpecs
         configuration.Brightness.Should().BeGreaterThan(nightConfiguration.Brightness);
     }
 
+    [Theory]
+    // Reykjavik in June: the night (00:03 to 02:55) is shorter than a 3-hour transition
+    [InlineData(2, 55, 0, 3, 180)]
+    // Days around the midnight sun: a 20-minute night with the default 40-minute transition
+    [InlineData(1, 0, 0, 40, 40)]
+    public void I_observe_a_short_night_dipping_into_night_colors_and_back_rather_than_staying_dark_all_day(
+        int sunriseHour,
+        int sunriseMinute,
+        int sunsetHour,
+        int sunsetMinute,
+        int transitionMinutes
+    )
+    {
+        // Arrange
+        var solarTimes = new SolarTimes(
+            new TimeOnly(sunriseHour, sunriseMinute),
+            new TimeOnly(sunsetHour, sunsetMinute)
+        );
+        var transitionDuration = TimeSpan.FromMinutes(transitionMinutes);
+        var dayConfiguration = new ColorConfiguration(6600, 1);
+        var nightConfiguration = new ColorConfiguration(3600, 0.85);
+        var day = new DateTimeOffset(2019, 06, 21, 00, 00, 00, TimeSpan.Zero);
+
+        ColorConfiguration At(TimeSpan time) =>
+            Cycle.InterpolateConfiguration(
+                solarTimes,
+                dayConfiguration,
+                nightConfiguration,
+                transitionDuration,
+                0,
+                day + time
+            );
+
+        // Act & assert: day colors through the (long) day
+        foreach (var hour in new[] { 6, 9, 12, 15, 18, 21 })
+            At(TimeSpan.FromHours(hour)).Should().Be(dayConfiguration);
+
+        // Night colors right in the middle of the short night (the sunset transition starts at
+        // sunset, the sunrise one ends at sunrise, and they meet halfway)
+        var sunset = new TimeSpan(sunsetHour, sunsetMinute, 0);
+        var sunrise = new TimeSpan(sunriseHour, sunriseMinute, 0);
+        var middle = sunset + (sunrise - sunset) / 2;
+        At(middle).Should().Be(nightConfiguration);
+
+        // No abrupt changes anywhere
+        for (var t = TimeSpan.Zero; t < TimeSpan.FromDays(1); t += TimeSpan.FromMinutes(1))
+        {
+            Math.Abs(At(t).Temperature - At(t + TimeSpan.FromMinutes(1)).Temperature)
+                .Should()
+                .BeLessThan(
+                    (dayConfiguration.Temperature - nightConfiguration.Temperature) / 5,
+                    $"there should be no abrupt change at {t}"
+                );
+        }
+    }
+
     [Fact]
     public void I_observe_no_abrupt_changes_in_color_configuration_when_the_night_is_shorter_than_both_transitions()
     {

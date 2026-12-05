@@ -123,6 +123,18 @@ public partial class SettingsService : SettingsBase, IDisposable
     [ObservableProperty]
     public partial GeoLocation? Location { get; set; }
 
+    // What the location is called (e.g. "Seattle"), when it was found by searching for it or
+    // detecting it; null for coordinates typed in, which are shown as they are
+    [ObservableProperty]
+    public partial string? LocationName { get; set; }
+
+    // Whether the location follows wherever this PC is (detected from its internet connection at
+    // startup and when it wakes up), for those who travel or move
+    [ObservableProperty]
+    public partial bool IsLocationFollowed { get; set; }
+
+    public const int MaximumLocationNameLength = 80;
+
     // Advanced
 
     [ObservableProperty]
@@ -135,6 +147,18 @@ public partial class SettingsService : SettingsBase, IDisposable
     // Hide to the system tray on launch, even when not started automatically with Windows
     [ObservableProperty]
     public partial bool IsStartMinimizedEnabled { get; set; }
+
+    // Size of the settings window, as the user last left it
+    public const double DefaultSettingsWindowWidth = 1000;
+    public const double DefaultSettingsWindowHeight = 700;
+    public const double MinimumSettingsWindowWidth = 860;
+    public const double MinimumSettingsWindowHeight = 520;
+
+    [ObservableProperty]
+    public partial double SettingsWindowWidth { get; set; } = DefaultSettingsWindowWidth;
+
+    [ObservableProperty]
+    public partial double SettingsWindowHeight { get; set; } = DefaultSettingsWindowHeight;
 
     // Look for newer releases on GitHub now and then. Stored under the name the original
     // LightBulb used for its updates, so that turning them off there carries over.
@@ -384,6 +408,11 @@ public partial class SettingsService : SettingsBase, IDisposable
     // (null when grayscale simply follows the schedule)
     [ObservableProperty]
     public partial bool? GrayscaleOverride { get; set; }
+
+    // When the manual grayscale state was chosen, so that a schedule change that happened while
+    // the app wasn't running (or the computer was asleep) still ends it
+    [ObservableProperty]
+    public partial DateTimeOffset? GrayscaleOverrideSetAt { get; set; }
 
     /// <summary>
     /// Settings with nothing but their defaults (e.g. to reset only some of them from).
@@ -1027,8 +1056,8 @@ public partial class SettingsService : SettingsBase, IDisposable
             _ => NightConfiguration,
         };
 
-    // Day, evening, and night values are kept in order (day >= evening >= night),
-    // so changing one stage may push the others along with it.
+    // Each stage keeps exactly what it's set to: evening and night can be cooler or brighter than
+    // the day (e.g. for working night shifts, or staying up), as transitions go either way
     private void SetStageValues(
         CycleStage stage,
         double value,
@@ -1036,46 +1065,38 @@ public partial class SettingsService : SettingsBase, IDisposable
         Func<ColorConfiguration, double, ColorConfiguration> withValue
     )
     {
-        var day = getValue(DayConfiguration);
-        var evening = getValue(EveningConfiguration);
-        var night = getValue(NightConfiguration);
-
         switch (stage)
         {
             case CycleStage.Day:
-                day = value;
-                evening = Math.Min(evening, day);
-                night = Math.Min(night, evening);
+                if (getValue(DayConfiguration) != value)
+                    DayConfiguration = withValue(DayConfiguration, value);
                 break;
             case CycleStage.Evening:
-                evening = value;
-                day = Math.Max(day, evening);
-                night = Math.Min(night, evening);
+                if (getValue(EveningConfiguration) != value)
+                    EveningConfiguration = withValue(EveningConfiguration, value);
                 break;
             default:
-                night = value;
-                evening = Math.Max(evening, night);
-                day = Math.Max(day, evening);
+                if (getValue(NightConfiguration) != value)
+                    NightConfiguration = withValue(NightConfiguration, value);
                 break;
         }
-
-        DayConfiguration = withValue(DayConfiguration, day);
-        EveningConfiguration = withValue(EveningConfiguration, evening);
-        NightConfiguration = withValue(NightConfiguration, night);
     }
 
+    // (in whole kelvin: a slider can land anywhere in between, which nobody needs, and a typed
+    // value with decimals would show them everywhere it's shown)
     public void SetStageTemperature(CycleStage stage, double temperature) =>
         SetStageValues(
             stage,
-            Math.Clamp(temperature, MinimumTemperature, MaximumTemperature),
+            Math.Round(Math.Clamp(temperature, MinimumTemperature, MaximumTemperature)),
             c => c.Temperature,
             (c, v) => c with { Temperature = v }
         );
 
+    // (in whole percent, for the same reason, as brightness is shown and typed as a percentage)
     public void SetStageBrightness(CycleStage stage, double brightness) =>
         SetStageValues(
             stage,
-            Math.Clamp(brightness, MinimumBrightness, MaximumBrightness),
+            Math.Round(Math.Clamp(brightness, MinimumBrightness, MaximumBrightness), 2),
             c => c.Brightness,
             (c, v) => c with { Brightness = v }
         );
@@ -1294,6 +1315,37 @@ public partial class SettingsService : SettingsBase, IDisposable
                 HueService.MaximumReclaimDuration
             ),
             v => HueReclaimDuration = v
+        );
+
+        Update(
+            LocationName,
+            string.IsNullOrWhiteSpace(LocationName) || Location is null ? null
+                : LocationName.Trim() is var name && name.Length > MaximumLocationNameLength
+                    ? name[..MaximumLocationNameLength]
+                : LocationName.Trim(),
+            v => LocationName = v
+        );
+
+        Update(
+            SettingsWindowWidth,
+            SanitizeDouble(
+                SettingsWindowWidth,
+                DefaultSettingsWindowWidth,
+                MinimumSettingsWindowWidth,
+                10000
+            ),
+            v => SettingsWindowWidth = v
+        );
+
+        Update(
+            SettingsWindowHeight,
+            SanitizeDouble(
+                SettingsWindowHeight,
+                DefaultSettingsWindowHeight,
+                MinimumSettingsWindowHeight,
+                10000
+            ),
+            v => SettingsWindowHeight = v
         );
 
         Update(

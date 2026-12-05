@@ -149,6 +149,12 @@ public partial class HueService : ObservableObject, IDisposable
     private IDisposable? _pendingPoll;
     private DateTimeOffset _pendingPollAt;
     private IDisposable? _pendingResume;
+
+    // Whether someone is at the computer since it woke up (it can also wake up by itself, e.g. for
+    // Windows Update at night, which mustn't turn the lights on), and whether turning the lights
+    // on is still owed for when they show up
+    private bool _isUserPresentSinceResume = true;
+    private bool _isTurnOnOwedToUser;
     private IDisposable? _pauseTimer;
     private IDisposable? _sessionSubscription;
     private IDisposable? _sleepSubscription;
@@ -522,7 +528,10 @@ public partial class HueService : ObservableObject, IDisposable
             if (_isScheduled)
             {
                 _sessionSubscription = SessionEvents.RegisterSessionEnding(OnSessionEnding);
-                _sleepSubscription = SessionEvents.RegisterSleep(OnSleep);
+                _sleepSubscription = PowerKit.Disposable.Merge(
+                    SessionEvents.RegisterSleep(OnSleep),
+                    SessionEvents.RegisterUserPresentResume(OnUserPresentResume)
+                );
             }
 
             // Not kept up to date while it was off
@@ -805,12 +814,33 @@ public partial class HueService : ObservableObject, IDisposable
             },
             _ => _controller.Restore(_lastLights, now),
         };
+        var lastLights = _lastLights;
         _lastLights = [];
 
         if (commands.Count == 0 || _followedBridge is not { } bridge)
             return;
 
-        var task = Task.Run(() => SendCommandsAsync(bridge, commands, true));
+        // Rooms that all get the same look, or are turned off altogether, get one command each
+        // rather than one per light: there's only a moment to send them all when the PC goes to
+        // sleep or shuts down, and lights take a while each
+        var roomIds = _settingsService.HueRoomIds ?? [];
+        var selectedRooms = Rooms.Where(r => roomIds.Contains(r.Id)).ToArray();
+        var excludedSet = (_settingsService.HueExcludedLightIds ?? []).ToHashSet(
+            StringComparer.Ordinal
+        );
+        var batch = HueLightController.BatchTurnOffByRooms(
+            lastLights,
+            selectedRooms,
+            HueLightController.BatchByRooms(
+                lastLights,
+                selectedRooms,
+                commands,
+                excludedSet,
+                _controller.IsReleased
+            )
+        );
+
+        var task = Task.Run(() => SendBatchAsync(bridge, batch, true));
 
         if (isUrgent)
         {
@@ -1021,6 +1051,8 @@ public partial class HueService : ObservableObject, IDisposable
         if (isSuspending)
         {
             _isSuspended = true;
+            _isUserPresentSinceResume = false;
+            _isTurnOnOwedToUser = false;
             if (_isFollowing)
                 StopFollowing(true, shutdownAction: GetShutdownAction());
             else
@@ -1042,13 +1074,33 @@ public partial class HueService : ObservableObject, IDisposable
                         _pendingResume = null;
                         _isSuspended = false;
 
-                        // (lights are turned on along with the PC, if chosen)
-                        _isStarting = true;
+                        // (lights are turned on along with the PC, if chosen, but only once
+                        // someone is there: not when it woke up by itself)
+                        _isStarting = _isUserPresentSinceResume;
+                        _isTurnOnOwedToUser = !_isUserPresentSinceResume;
                         Evaluate();
                         _isStarting = false;
                     })
             );
             _pendingResume = pendingResume;
+        }
+    }
+
+    private void OnUserPresentResume()
+    {
+        _isUserPresentSinceResume = true;
+
+        // The PC woke up by itself earlier and someone has now started using it: the lights are
+        // turned on now, as they would've been had they woken it up
+        if (!_isTurnOnOwedToUser || _isSuspended || _pendingResume is not null)
+            return;
+
+        _isTurnOnOwedToUser = false;
+        if (_isFollowing && _settingsService.IsHueTurnedOnAtStart)
+        {
+            _hasPendingTurnOn = true;
+            _hasPendingUserChange = true;
+            QueuePoll(TimeSpan.Zero);
         }
     }
 
@@ -1415,7 +1467,7 @@ public partial class HueService : ObservableObject, IDisposable
                 _isMovingBridge = false;
             }
 
-            _settingsService.Save();
+            _settingsService.TrySaveToFile();
             QueuePoll(TimeSpan.FromSeconds(1));
         }
     }
@@ -1507,7 +1559,7 @@ public partial class HueService : ObservableObject, IDisposable
                     _settingsService.HueBridgeId = bridgeId ?? _settingsService.HueBridgeId;
                     _settingsService.HueCertificateHash = certificateHash;
                     _settingsService.HueProtectedAppKey = SecretProtection.Protect(key);
-                    _settingsService.Save();
+                    _settingsService.TrySaveToFile();
 
                     _expectedCertificateHash = certificateHash;
                     Status = HueStatus.Connected;
@@ -1589,7 +1641,7 @@ public partial class HueService : ObservableObject, IDisposable
         _settingsService.HueProtectedAppKey = null;
         _settingsService.HueCertificateHash = null;
         _settingsService.HueBridgeId = null;
-        _settingsService.Save();
+        _settingsService.TrySaveToFile();
 
         _blockingStatus = null;
         Evaluate();
@@ -1604,7 +1656,7 @@ public partial class HueService : ObservableObject, IDisposable
         _settingsService.HueBridgeAddress = null;
         _settingsService.HueRoomIds = null;
         _settingsService.HueExcludedLightIds = null;
-        _settingsService.Save();
+        _settingsService.TrySaveToFile();
 
         Status = HueStatus.NotConnected;
         Evaluate();

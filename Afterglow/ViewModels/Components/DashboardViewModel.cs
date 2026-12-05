@@ -84,6 +84,10 @@ public partial class DashboardViewModel : ViewModelBase
     private bool _isDashboardVisible;
 
     private readonly GrayscaleController _grayscaleController = new();
+    private DateTimeOffset _lastGrayscaleUpdateTimestamp = DateTimeOffset.MinValue;
+
+    // Updates more than this far apart mean the app wasn't running, or the computer was asleep
+    private static readonly TimeSpan GrayscaleUpdateGap = TimeSpan.FromMinutes(2);
     private bool _isGrayscaleWanted;
     private DateTimeOffset? _grayscaleSnoozedUntil;
     private GrayscaleSchedule? _lastGrayscaleSchedule;
@@ -114,6 +118,8 @@ public partial class DashboardViewModel : ViewModelBase
         _updateService = updateService;
 
         _eventSubscription = Disposable.Merge(
+            // What the dashboard window shows
+            WatchDashboardSources(settingsService, hueService),
             // The tray says how many lights would be turned on
             hueService.WatchProperty(
                 o => o.TurnOnLightCount,
@@ -316,17 +322,20 @@ public partial class DashboardViewModel : ViewModelBase
         }
     }
 
-    private void RequestSlowUpdates()
+    private void RequestSlowUpdates(TimeSpan interval)
     {
         using (_updateRateLock.EnterScope())
         {
-            if (!_isUpdatingFast)
+            if (!_isUpdatingFast && _slowUpdateInterval == interval)
                 return;
 
             _isUpdatingFast = false;
-            _updateTimer.ChangeInterval(SlowUpdateInterval, SlowUpdateInterval);
+            _slowUpdateInterval = interval;
+            _updateTimer.ChangeInterval(interval, interval);
         }
     }
+
+    private TimeSpan _slowUpdateInterval = SlowUpdateInterval;
 
     // Whether updates can slow down without anything behaving differently: nothing is changing
     // faster than slow updates keep up with (no smoothing in progress, and no transition that's
@@ -386,6 +395,17 @@ public partial class DashboardViewModel : ViewModelBase
             UpdateInstant();
             var isSettled = UpdateConfiguration();
 
+            // Gamma polled more often than slow updates come only needs an update as often as
+            // it's polled (e.g. twice a second), rather than fast ones (20 times a second)
+            var slowUpdateInterval = IsPolledFasterThanSlowUpdates(
+                _settingsService.IsGammaPollingEnabled,
+                _settingsService.GammaPollingInterval
+            )
+                ? TimeSpan.FromTicks(
+                    Math.Max(_settingsService.GammaPollingInterval.Ticks, FastUpdateInterval.Ticks)
+                )
+                : SlowUpdateInterval;
+
             if (
                 CanUpdateSlowly(
                     isSettled,
@@ -396,15 +416,13 @@ public partial class DashboardViewModel : ViewModelBase
                         ),
                     IsCyclePreviewEnabled,
                     false,
-                    IsPolledFasterThanSlowUpdates(
-                        _settingsService.IsGammaPollingEnabled,
-                        _settingsService.GammaPollingInterval
-                    ),
+                    // (polling is kept up with by the slow update interval above)
+                    false,
                     _gammaService.NeedsFrequentUpdates
                 )
             )
             {
-                RequestSlowUpdates();
+                RequestSlowUpdates(slowUpdateInterval);
             }
             else
             {
@@ -564,8 +582,6 @@ public partial class DashboardViewModel : ViewModelBase
         new(nameof(Schedule)),
         new(nameof(Phase)),
         new(nameof(ActiveStageTemperature)),
-        new(nameof(MinimumSliderTemperature)),
-        new(nameof(MaximumSliderTemperature)),
         new(nameof(ActiveStageTemperatureTooltip)),
         new(nameof(StatusSentence)),
         new(nameof(SolarTimingText)),
@@ -592,7 +608,11 @@ public partial class DashboardViewModel : ViewModelBase
 
             // Catch up on everything that was skipped while the dashboard couldn't be seen
             if (value)
+            {
                 NotifyDashboardVisualsChanged();
+                NotifyDashboardTimeChanged();
+                NotifyCurrentConfigurationChanged();
+            }
         }
     }
 
@@ -611,7 +631,10 @@ public partial class DashboardViewModel : ViewModelBase
     partial void OnInstantChanged(DateTimeOffset value)
     {
         if (IsDashboardVisible)
+        {
             NotifyDashboardVisualsChanged();
+            NotifyDashboardTimeChanged();
+        }
 
         if (IsTrayMenuOpen)
             NotifyTrayVisualsChanged();
@@ -641,7 +664,10 @@ public partial class DashboardViewModel : ViewModelBase
     partial void OnCurrentConfigurationChanged(ColorConfiguration value)
     {
         if (IsDashboardVisible)
+        {
             OnPropertyChanged(ActivePhaseCaptionArgs);
+            NotifyCurrentConfigurationChanged();
+        }
     }
 
     public SolarTimes SolarTimes =>
@@ -685,17 +711,10 @@ public partial class DashboardViewModel : ViewModelBase
             QueueSave();
 
             OnPropertyChanged();
-            OnPropertyChanged(nameof(MinimumSliderTemperature));
-            OnPropertyChanged(nameof(MaximumSliderTemperature));
             OnPropertyChanged(nameof(TargetConfiguration));
             OnPropertyChanged(nameof(CycleCurve));
         }
     }
-
-    // These values are used for slider bounds, but they're not actual restrictions
-    public double MinimumSliderTemperature => Math.Min(1900, ActiveStageTemperature);
-
-    public double MaximumSliderTemperature => Math.Max(6600, ActiveStageTemperature);
 
     public string ActiveStageTemperatureTooltip =>
         string.Format(LocalizationManager.ActiveStageTemperatureTooltip, GetStageName(Phase.Stage));
@@ -977,26 +996,7 @@ public partial class DashboardViewModel : ViewModelBase
         WallpaperStatusSource?.Invoke() switch
         {
             null or { IsWaiting: true } => MaterialIconKind.Wallpaper,
-            { } status => (status.To, SunElevation > 0) switch
-            {
-                (SkyKind.Clear, true) => MaterialIconKind.WeatherSunny,
-                (SkyKind.Clear, false) => MaterialIconKind.WeatherNight,
-                (SkyKind.HighClouds or SkyKind.PartlyCloudy, true) =>
-                    MaterialIconKind.WeatherPartlyCloudy,
-                (SkyKind.HighClouds or SkyKind.PartlyCloudy, false) =>
-                    MaterialIconKind.WeatherNightPartlyCloudy,
-                (SkyKind.MostlyCloudy or SkyKind.Overcast, _) => MaterialIconKind.WeatherCloudy,
-                (SkyKind.Fog, _) => MaterialIconKind.WeatherFog,
-                (SkyKind.Haze, _) => MaterialIconKind.WeatherHazy,
-                (SkyKind.Dust, _) => MaterialIconKind.WeatherDust,
-                (SkyKind.LightRain, _) => MaterialIconKind.WeatherPartlyRainy,
-                (SkyKind.Rain, _) => MaterialIconKind.WeatherRainy,
-                (SkyKind.HeavyRain, _) => MaterialIconKind.WeatherPouring,
-                (SkyKind.Snow, _) => MaterialIconKind.WeatherSnowy,
-                (SkyKind.HeavySnow, _) => MaterialIconKind.WeatherSnowyHeavy,
-                (SkyKind.Thunderstorm, _) => MaterialIconKind.WeatherLightningRainy,
-                _ => MaterialIconKind.Wallpaper,
-            },
+            { } status => GetSkyIcon(status.To, SunElevation > 0),
         };
 
     public string ActivePhaseCaption =>
@@ -1074,6 +1074,9 @@ public partial class DashboardViewModel : ViewModelBase
 
             if (_settingsService.Location is not { } location)
                 return LocalizationManager.LocationNotSetText;
+
+            if (LocationName is { } name)
+                return string.Format(LocalizationManager.LocationCoordinatesText, name);
 
             var latitude = string.Create(
                 CultureInfo.InvariantCulture,
@@ -1343,39 +1346,46 @@ public partial class DashboardViewModel : ViewModelBase
         var pausedMonitors = IsCyclePreviewEnabled ? null : PausedMonitors;
         var isChanged = false;
 
-        _gammaService.SetGamma(gdiDeviceName =>
-        {
-            var monitor = _monitorService.TryGetByGdiDeviceName(gdiDeviceName);
-            var profile = monitor is not null
-                ? _settingsService.TryGetMonitorProfile(monitor.DevicePath)
-                : null;
-
-            // The primary display is the reference that the others are calibrated against,
-            // so its offsets are ignored
-            var target = MonitorColorResolver.Resolve(
-                context,
-                profile,
-                pausedMonitors?.Contains(gdiDeviceName, StringComparer.OrdinalIgnoreCase) == true,
-                monitor?.IsPrimary ?? false
-            );
-
-            if (!_monitorSmoothers.TryGetValue(gdiDeviceName, out var smoother))
+        _gammaService.SetGamma(
+            gdiDeviceName =>
             {
-                smoother = new ConfigurationSmoother(ColorConfiguration.Default);
-                _monitorSmoothers[gdiDeviceName] = smoother;
-            }
+                var monitor = _monitorService.TryGetByGdiDeviceName(gdiDeviceName);
+                var profile = monitor is not null
+                    ? _settingsService.TryGetMonitorProfile(monitor.DevicePath)
+                    : null;
 
-            var previous = smoother.Current;
-            var current = smoother.Step(target, isSmooth, maxDuration, interval);
+                // The primary display is the reference that the others are calibrated against,
+                // so its offsets are ignored
+                var target = MonitorColorResolver.Resolve(
+                    context,
+                    profile,
+                    pausedMonitors?.Contains(gdiDeviceName, StringComparer.OrdinalIgnoreCase)
+                        == true,
+                    monitor?.IsPrimary ?? false
+                );
 
-            if (current != previous || !MonitorConfigurations.ContainsKey(gdiDeviceName))
-                isChanged = true;
+                if (!_monitorSmoothers.TryGetValue(gdiDeviceName, out var smoother))
+                {
+                    smoother = new ConfigurationSmoother(ColorConfiguration.Default);
+                    _monitorSmoothers[gdiDeviceName] = smoother;
+                }
 
-            if (current != target)
-                isSettled = false;
+                var previous = smoother.Current;
+                var current = smoother.Step(target, isSmooth, maxDuration, interval);
 
-            return current;
-        });
+                if (current != previous || !MonitorConfigurations.ContainsKey(gdiDeviceName))
+                    isChanged = true;
+
+                if (current != target)
+                    isSettled = false;
+
+                return current;
+            },
+            gdiDeviceName =>
+                _monitorService.TryGetByGdiDeviceName(gdiDeviceName) is { } excludedMonitor
+                && _settingsService.TryGetMonitorProfile(excludedMonitor.DevicePath)
+                    is { IsEnabled: false }
+        );
 
         // Publish per-display values (e.g. for the settings page) only when something has changed
         if (isChanged)
@@ -1589,6 +1599,47 @@ public partial class DashboardViewModel : ViewModelBase
     private bool IsGrayscaleScheduled =>
         GrayscaleController.IsScheduled(_settingsService.GrayscaleSchedule, Phase);
 
+    // Whether the schedule turned grayscale on or off at some point between the two times
+    // (checked every few minutes of the way, for up to two days, which covers every schedule)
+    private bool HasGrayscaleScheduleChangedBetween(DateTimeOffset from, DateTimeOffset to)
+    {
+        if (_settingsService.GrayscaleSchedule is GrayscaleSchedule.Off or GrayscaleSchedule.On)
+            return false;
+
+        if (to <= from)
+            return false;
+
+        var solarTimesCache = new SolarTimesCache();
+        bool IsScheduledAt(DateTimeOffset instant)
+        {
+            var solarTimes = _settingsService
+                is { IsManualSunriseSunsetEnabled: false, Location: { } location }
+                ? solarTimesCache.Get(location, instant)
+                : new SolarTimes(_settingsService.ManualSunrise, _settingsService.ManualSunset);
+
+            return GrayscaleController.IsScheduled(
+                _settingsService.GrayscaleSchedule,
+                Cycle.GetPhase(
+                    solarTimes,
+                    _settingsService.ConfigurationTransitionDuration,
+                    _settingsService.ConfigurationTransitionOffset,
+                    EffectiveNightStartTime,
+                    instant
+                )
+            );
+        }
+
+        var initial = IsScheduledAt(from);
+        var end = to - from > TimeSpan.FromDays(2) ? from + TimeSpan.FromDays(2) : to;
+        for (var t = from + TimeSpan.FromMinutes(5); t < end; t += TimeSpan.FromMinutes(5))
+        {
+            if (IsScheduledAt(t) != initial)
+                return true;
+        }
+
+        return IsScheduledAt(to) != initial;
+    }
+
     private void UpdateGrayscale()
     {
         var isScheduled = IsGrayscaleScheduled;
@@ -1600,15 +1651,31 @@ public partial class DashboardViewModel : ViewModelBase
         }
         else
         {
-            // A manual choice only lasts until the schedule next turns grayscale on or off
-            manualOverride = _grayscaleController.UpdateOverride(
-                isScheduled,
-                _settingsService.GrayscaleOverride
-            );
+            // A manual choice only lasts until the schedule next turns grayscale on or off,
+            // including while the app wasn't running or the computer was asleep
+            var now = DateTimeOffset.Now;
+            var isAfterGap = (now - _lastGrayscaleUpdateTimestamp).Duration() > GrayscaleUpdateGap;
+            _lastGrayscaleUpdateTimestamp = now;
+
+            var savedOverride = _settingsService.GrayscaleOverride;
+            if (
+                isAfterGap
+                && savedOverride is not null
+                && _settingsService.GrayscaleOverrideSetAt is { } setAt
+                && HasGrayscaleScheduleChangedBetween(setAt, now)
+            )
+            {
+                savedOverride = null;
+            }
+
+            manualOverride = _grayscaleController.UpdateOverride(isScheduled, savedOverride);
 
             if (manualOverride != _settingsService.GrayscaleOverride)
             {
                 _settingsService.GrayscaleOverride = manualOverride;
+                if (manualOverride is null)
+                    _settingsService.GrayscaleOverrideSetAt = null;
+
                 QueueSave();
             }
         }
@@ -1727,6 +1794,7 @@ public partial class DashboardViewModel : ViewModelBase
         if (IsGrayscaleHeldUntilScheduleChange)
         {
             _settingsService.GrayscaleOverride = null;
+            _settingsService.GrayscaleOverrideSetAt = null;
             QueueSave();
         }
 
@@ -1758,6 +1826,9 @@ public partial class DashboardViewModel : ViewModelBase
             isScheduled,
             manualOverride
         );
+        _settingsService.GrayscaleOverrideSetAt = _settingsService.GrayscaleOverride is not null
+            ? DateTimeOffset.Now
+            : null;
 
         // Toggling replaces any temporary disable
         _grayscaleSnoozedUntil = null;
@@ -1831,6 +1902,8 @@ public partial class DashboardViewModel : ViewModelBase
     {
         IsEnabled = false;
         _enableAt = DateTimeOffset.Now + duration;
+        _pauseChoice = GetPauseChoice(duration);
+        NotifyPauseChoiceChanged();
 
         // (set after it's paused, so the tray shows the time left right away)
         OnPropertyChanged(nameof(PauseBadgeText));
@@ -1869,12 +1942,23 @@ public partial class DashboardViewModel : ViewModelBase
 
     private TimeSpan GetTimeUntilSunrise()
     {
+        // (today's real sunrise, even while the cycle preview shows another day)
         var now = DateTimeOffset.Now;
-        return SolarTimes.Sunrise.NextAfter(now) - now;
+        var solarTimes = _settingsService
+            is { IsManualSunriseSunsetEnabled: false, Location: { } location }
+            ? _solarTimesCache.Get(location, now)
+            : new SolarTimes(_settingsService.ManualSunrise, _settingsService.ManualSunset);
+
+        return solarTimes.Sunrise.NextAfter(now) - now;
     }
 
     [RelayCommand]
-    private void DisableUntilSunrise() => DisableTemporarily(GetTimeUntilSunrise());
+    private void DisableUntilSunrise()
+    {
+        DisableTemporarily(GetTimeUntilSunrise());
+        _pauseChoice = PauseChoice.UntilSunrise;
+        NotifyPauseChoiceChanged();
+    }
 
     [RelayCommand]
     private void Toggle() => IsEnabled = !IsEnabled;

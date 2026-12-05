@@ -4,260 +4,477 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:components="clr-namespace:Afterglow.ViewModels.Components"
     xmlns:controls="clr-namespace:Afterglow.Views.Controls"
+    xmlns:converters="clr-namespace:Afterglow.Converters"
+    xmlns:core="clr-namespace:Afterglow.Core;assembly=Afterglow.Core"
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
     xmlns:viewModels="clr-namespace:Afterglow.ViewModels"
-    x:Name="UserControl"
     x:DataType="components:DashboardViewModel"
 >
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <!--  Color temperature of the current stage  -->
-        <controls:TemperatureSlider
-            Grid.Row="0"
-            Margin="64,10,64,0"
-            FontSize="14"
-            Foreground="{DynamicResource TextPrimaryBrush}"
-            Maximum="{Binding MaximumSliderTemperature}"
-            Minimum="{Binding MinimumSliderTemperature}"
-            ThumbBorderBrush="{DynamicResource AppHeaderBrush}"
-            ToolTip.Tip="{Binding ActiveStageTemperatureTooltip}"
-            TrackBrush="{DynamicResource AccentBrush}"
-            Value="{Binding ActiveStageTemperature}"
-        />
-
-        <!--  Relative solar timing  -->
-        <TextBlock
-            Grid.Row="1"
-            Margin="16,0,16,8"
-            HorizontalAlignment="Center"
-            FontSize="13"
-            Foreground="{DynamicResource AccentTextBrush}"
-            Text="{Binding SolarTimingText}"
-            TextTrimming="CharacterEllipsis"
-        />
-
-        <!--  24-hour graph  -->
-        <Border
-            Grid.Row="2"
-            Background="{DynamicResource GraphBrush}"
-            BorderBrush="{DynamicResource CardBorderBrush}"
-            BorderThickness="0,1,0,0"
-        >
-            <Panel>
-                <controls:CycleGraph
-                    CurveBrush="{DynamicResource CurveBrush}"
-                    Curve="{Binding CycleCurve}"
-                    MarkerRingBrush="{DynamicResource GraphBrush}"
-                    Now="{Binding DayProgress}"
-                    ShadeOpacity="0.6"
-                    WaveBrush="{DynamicResource WaveBrush}"
-                />
-
-                <!--  Active phase and current values  -->
+    <StackPanel Margin="10" Spacing="10">
+        <!--  Status line: what the screen is at now, and what it's doing  -->
+        <Grid Margin="4,2,4,0" ColumnDefinitions="*,Auto">
+            <StackPanel
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="10"
+            >
                 <TextBlock
-                    Margin="12,0,12,13"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Bottom"
+                    VerticalAlignment="Center"
+                    FontSize="22"
+                    FontWeight="SemiBold"
+                    LetterSpacing="-0.4"
+                    Text="{Binding CurrentTemperatureText}"
+                />
+                <TextBlock
+                    Margin="0,3,0,0"
+                    VerticalAlignment="Center"
+                    FontSize="14"
+                    FontWeight="Medium"
+                    Foreground="{DynamicResource TextMutedBrush}"
+                    Text="{Binding CurrentBrightnessText}"
+                />
+                <TextBlock
+                    MaxWidth="400"
+                    Margin="0,4,0,0"
+                    VerticalAlignment="Center"
                     FontSize="12"
                     Foreground="{DynamicResource TextMutedBrush}"
-                    IsHitTestVisible="False"
-                    Text="{Binding ActivePhaseCaption}"
+                    Text="{Binding StatusSentence}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip.Tip="{Binding StatusSentence}"
                 />
+            </StackPanel>
 
-                <!--  What the dynamic wallpaper shows (only while it's on, and out of the way of the
-                     offset), on a single line  -->
-                <StackPanel
-                    Margin="12,0,12,13"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Bottom"
-                    IsHitTestVisible="False"
-                    Orientation="Horizontal"
-                    Spacing="5"
-                >
-                    <materialIcons:MaterialIcon
-                        Width="15"
-                        Height="15"
-                        VerticalAlignment="Center"
-                        Foreground="{DynamicResource TextMutedBrush}"
-                        Kind="{Binding WallpaperStatusIcon}"
-                    />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Foreground="{DynamicResource TextMutedBrush}"
-                        Text="{Binding WallpaperStatusText}"
-                        TextWrapping="NoWrap"
-                    />
-                    <StackPanel.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding
-                                Converter="{x:Static ObjectConverters.IsNotNull}"
-                                Path="WallpaperStatusText"
-                            />
-                            <Binding
-                                Converter="{x:Static BoolConverters.Not}"
-                                Path="IsOffsetEnabled"
-                            />
-                        </MultiBinding>
-                    </StackPanel.IsVisible>
-                </StackPanel>
-
-                <!--  Configuration offset (from hotkeys)  -->
-                <StackPanel
-                    x:Name="ConfigurationOffsetStackPanel"
-                    Margin="0,0,12,12"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Bottom"
-                    Background="Transparent"
-                    Cursor="Hand"
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="6"
+            >
+                <!--  Offset set with hotkeys (clicking it resets it)  -->
+                <Button
+                    Padding="10,3"
+                    BorderBrush="{DynamicResource AccentBorderBrush}"
+                    Command="{Binding ResetConfigurationOffsetCommand}"
+                    CornerRadius="999"
                     IsVisible="{Binding IsOffsetEnabled}"
-                    Orientation="Horizontal"
-                    PointerReleased="ConfigurationOffsetStackPanel_OnPointerReleased"
-                    Spacing="4"
+                    Theme="{StaticResource SecondaryButton}"
+                    AutomationProperties.Name="{Binding LocalizationManager.ResetOffsetLabel}"
+                    ToolTip.Tip="{Binding LocalizationManager.ClickToResetLabel}"
                 >
-                    <ToolTip.Tip>
-                        <TextBlock>
-                            <Run Text="{Binding LocalizationManager.OffsetTooltipHeader}" />
-                            <LineBreak />
-                            <Run Text=" " />
-                            <Run Text="{Binding LocalizationManager.TemperatureOffsetLabel}" />
-                            <Run
-                                FontWeight="SemiBold"
-                                Text="{Binding TemperatureOffset, StringFormat={}{0:F0} K, Mode=OneWay}"
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <materialIcons:MaterialIcon
+                            Width="14"
+                            Height="14"
+                            Foreground="{DynamicResource TextMutedBrush}"
+                            Kind="SwapVertical"
+                        />
+                        <TextBlock FontWeight="Normal" Text="{Binding OffsetChipText}" />
+                        <TextBlock Foreground="{DynamicResource TextDimBrush}" Text="×" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Weather (or the location, while the weather isn't known), opening the location settings  -->
+                <Button
+                    Padding="11,3"
+                    Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    Command="{Binding $parent[Window].((viewModels:MainViewModel)DataContext).ShowLocationSettingsCommand}"
+                    CornerRadius="999"
+                    Theme="{StaticResource SecondaryButton}"
+                    AutomationProperties.Name="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
+                    ToolTip.Tip="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
+                >
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <materialIcons:MaterialIcon
+                            Width="15"
+                            Height="15"
+                            Foreground="{DynamicResource TextMutedBrush}"
+                            Kind="{Binding WeatherChipIcon}"
+                        />
+                        <!--  (a long place name is cut short rather than squeezing the status line)  -->
+                        <TextBlock
+                            MaxWidth="300"
+                            FontWeight="Normal"
+                            Foreground="{DynamicResource TextSecondaryBrush}"
+                            IsVisible="{Binding WeatherChipText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Text="{Binding WeatherChipText}"
+                            TextTrimming="CharacterEllipsis"
+                        />
+                        <TextBlock
+                            MaxWidth="300"
+                            FontWeight="Normal"
+                            Foreground="{DynamicResource TextSecondaryBrush}"
+                            IsVisible="{Binding WeatherChipText, Converter={x:Static ObjectConverters.IsNull}}"
+                            Text="{Binding LocationText}"
+                            TextTrimming="CharacterEllipsis"
+                        />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!--  24-hour cycle  -->
+        <Border Padding="16,14,16,14" Classes="card">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                    >
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Text="{Binding LocalizationManager.CycleChartTitle}"
+                        />
+                        <Border
+                            Padding="7,1"
+                            Background="{DynamicResource InsetBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                        >
+                            <TextBlock
+                                FontFamily="Cascadia Mono, Consolas, monospace"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextTertiaryBrush}"
+                                Text="{Binding ClockText}"
                             />
-                            <LineBreak />
-                            <Run Text=" " />
-                            <Run Text="{Binding LocalizationManager.BrightnessOffsetLabel}" />
-                            <Run
-                                FontWeight="SemiBold"
-                                Text="{Binding BrightnessOffset, StringFormat={}{0:P0}, Mode=OneWay}"
-                            />
-                            <LineBreak />
-                            <LineBreak />
-                            <Run
-                                FontWeight="SemiBold"
-                                Text="{Binding LocalizationManager.ClickToResetLabel}"
-                            />
-                        </TextBlock>
-                    </ToolTip.Tip>
-                    <materialIcons:MaterialIcon
-                        Width="14"
-                        Height="14"
-                        Foreground="{DynamicResource TextMutedBrush}"
-                        Kind="SwapVertical"
-                    />
-                    <TextBlock
-                        FontSize="12"
-                        Foreground="{DynamicResource TextMutedBrush}"
-                        Text="{Binding LocalizationManager.OffsetLabel}"
-                    />
-                </StackPanel>
-            </Panel>
+                        </Border>
+                    </StackPanel>
+
+                    <!--  Play through the next 24 hours  -->
+                    <Button
+                        Grid.Column="1"
+                        Command="{Binding TogglePreviewCommand}"
+                        AutomationProperties.Name="{Binding LocalizationManager.TrayPreviewMenuItem}"
+                        Theme="{StaticResource SecondaryButton}"
+                        ToolTip.Tip="{Binding LocalizationManager.TrayPreviewMenuItem}"
+                    >
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Panel Width="10" Height="10" VerticalAlignment="Center">
+                                <Path
+                                    Data="M 0 0 L 9 5 L 0 10 Z"
+                                    Fill="{DynamicResource TextSecondaryBrush}"
+                                    IsVisible="{Binding !IsCyclePreviewEnabled}"
+                                />
+                                <Rectangle
+                                    Width="9"
+                                    Height="9"
+                                    Fill="{DynamicResource TextSecondaryBrush}"
+                                    IsVisible="{Binding IsCyclePreviewEnabled}"
+                                />
+                            </Panel>
+                            <!--  (both laid out, one seen, so that the button keeps its width)  -->
+                            <Panel>
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    Classes.invisible="{Binding IsCyclePreviewEnabled}"
+                                    Text="{Binding LocalizationManager.PreviewDayButton}"
+                                />
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    Classes.invisible="{Binding !IsCyclePreviewEnabled}"
+                                    Text="{Binding LocalizationManager.DynamicWallpaperStopButton}"
+                                />
+                            </Panel>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <controls:CycleChart
+                    Bedtime="{Binding BedtimeFraction}"
+                    BedtimeLabel="{Binding LocalizationManager.BedtimeLabel}"
+                    Curve="{Binding CycleCurve}"
+                    DayKind="{Binding SolarDayKind}"
+                    DayTemperature="{Binding DayStageTemperature}"
+                    EveningTemperature="{Binding EveningStageTemperature}"
+                    NightTemperature="{Binding NightStageTemperature}"
+                    DayLabel="{Binding LocalizationManager.DayStateLabel}"
+                    EveningLabel="{Binding LocalizationManager.EveningStateLabel}"
+                    NightLabel="{Binding LocalizationManager.NightStateLabel}"
+                    Now="{Binding ChartProgress}"
+                    Sunrise="{Binding SunriseFraction}"
+                    SunriseLabel="{Binding LocalizationManager.SunriseLabel}"
+                    Sunset="{Binding SunsetFraction}"
+                    SunsetLabel="{Binding LocalizationManager.SunsetLabel}"
+                />
+            </StackPanel>
         </Border>
 
-        <!--  Footer  -->
-        <Grid Grid.Row="3" Height="48" Margin="4,0,8,0" ColumnDefinitions="Auto,*,Auto">
-            <!--  Cycle preview (content lines up with the graph caption)  -->
-            <ToggleButton
-                Grid.Column="0"
-                Padding="8,4"
-                VerticalAlignment="Center"
-                Foreground="{DynamicResource TextMutedBrush}"
-                AutomationProperties.Name="{Binding LocalizationManager.StartPreviewTooltip}"
-                IsChecked="{Binding IsCyclePreviewEnabled}"
-                Theme="{DynamicResource MaterialFlatToggleButton}"
-            >
-                <ToggleButton.Styles>
-                    <Style Selector="ToggleButton">
-                        <Style Selector="^:checked">
-                            <Setter
-                                Property="ToolTip.Tip"
-                                Value="{Binding LocalizationManager.StopPreviewTooltip}"
-                            />
-                            <Setter
-                                Property="Foreground"
-                                Value="{DynamicResource AccentTextBrush}"
-                            />
-                        </Style>
-                        <Style Selector="^:unchecked">
-                            <Setter
-                                Property="ToolTip.Tip"
-                                Value="{Binding LocalizationManager.StartPreviewTooltip}"
-                            />
-                        </Style>
-                    </Style>
-                </ToggleButton.Styles>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <materialIcons:MaterialIcon Width="18" Height="18">
-                        <materialIcons:MaterialIcon.Styles>
-                            <Style Selector="ToggleButton materialIcons|MaterialIcon">
-                                <Setter Property="Kind" Value="PlayCircleOutline" />
-                            </Style>
-                            <Style Selector="ToggleButton:checked materialIcons|MaterialIcon">
-                                <Setter Property="Kind" Value="StopCircleOutline" />
-                            </Style>
-                        </materialIcons:MaterialIcon.Styles>
-                    </materialIcons:MaterialIcon>
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Text="{Binding LocalizationManager.PreviewText}"
-                    />
-                </StackPanel>
-            </ToggleButton>
+        <!--  Controls  -->
+        <Border Padding="14,11" Classes="card">
+            <StackPanel Spacing="11">
+                <!--  The stage to adjust, and its warmth and brightness  -->
+                <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="14">
+                    <Border Grid.Column="0" Classes="segmented">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button
+                                Classes.on="{Binding IsDayEdited}"
+                                Command="{Binding EditStageCommand}"
+                                CommandParameter="{x:Static core:CycleStage.Day}"
+                                AutomationProperties.Name="{Binding LocalizationManager.DayStateLabel}"
+                                Theme="{StaticResource SegmentButton}"
+                            >
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{DynamicResource DayStageBrush}"
+                                    />
+                                    <TextBlock Text="{Binding LocalizationManager.DayStateLabel}" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                Classes.on="{Binding IsEveningEdited}"
+                                Command="{Binding EditStageCommand}"
+                                CommandParameter="{x:Static core:CycleStage.Evening}"
+                                AutomationProperties.Name="{Binding LocalizationManager.EveningStateLabel}"
+                                IsEnabled="{Binding IsEveningEnabled}"
+                                Theme="{StaticResource SegmentButton}"
+                            >
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{DynamicResource EveningStageBrush}"
+                                    />
+                                    <TextBlock Text="{Binding LocalizationManager.EveningStateLabel}" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                Classes.on="{Binding IsNightEdited}"
+                                Command="{Binding EditStageCommand}"
+                                CommandParameter="{x:Static core:CycleStage.Night}"
+                                AutomationProperties.Name="{Binding LocalizationManager.NightStateLabel}"
+                                Theme="{StaticResource SegmentButton}"
+                            >
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{DynamicResource NightStageBrush}"
+                                    />
+                                    <TextBlock Text="{Binding LocalizationManager.NightStateLabel}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
 
-            <!--  Newer release on GitHub (opens its page)  -->
-            <Button
-                Grid.Column="1"
-                Height="22"
-                Margin="2,0,0,0"
-                Padding="8,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Center"
-                Background="{DynamicResource AccentSoftBrush}"
-                Command="{Binding InstallUpdateCommand}"
-                CornerRadius="11"
-                Foreground="{DynamicResource AccentTextBrush}"
-                IsVisible="{Binding IsUpdateAvailable}"
-                Theme="{DynamicResource MaterialFlatButton}"
-                AutomationProperties.Name="{Binding UpdateAvailableTooltip}"
-                ToolTip.Tip="{Binding UpdateAvailableTooltip}"
-            >
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <materialIcons:MaterialIcon Width="13" Height="13" Kind="ArrowUpCircle" />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontSize="11"
-                        Text="{Binding UpdateButtonText}"
-                    />
-                </StackPanel>
-            </Button>
+                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                        <TextBlock
+                            Grid.Column="0"
+                            Classes="control-label"
+                            Text="{Binding LocalizationManager.LightWarmthLabel}"
+                        />
+                        <Slider
+                            IsSnapToTickEnabled="True"
+                            TickFrequency="50"
+                            Grid.Column="1"
+                            Classes="temperature"
+                            LargeChange="500"
+                            Maximum="6600"
+                            Minimum="2500"
+                            SmallChange="50"
+                            Value="{Binding EditedStageSliderTemperature}"
+                            AutomationProperties.Name="{Binding LocalizationManager.LightWarmthLabel}"
+                        />
+                        <Border Grid.Column="2" Classes="value-pill">
+                            <TextBlock Text="{Binding EditedStageTemperatureText}" />
+                        </Border>
+                    </Grid>
 
-            <!--  Location (opens location settings)  -->
-            <Button
-                Grid.Column="2"
-                Padding="8,4"
-                VerticalAlignment="Center"
-                Command="{Binding $parent[Window].((viewModels:MainViewModel)DataContext).ShowLocationSettingsCommand}"
-                Foreground="{DynamicResource TextPrimaryBrush}"
-                Theme="{DynamicResource MaterialFlatButton}"
-                AutomationProperties.Name="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
-                ToolTip.Tip="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
-            >
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <materialIcons:MaterialIcon
-                        Width="16"
-                        Height="16"
-                        Foreground="{DynamicResource AccentTextBrush}"
-                        Kind="NavigationVariant"
-                    />
-                    <TextBlock
+                    <Grid Grid.Column="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                        <TextBlock
+                            Grid.Column="0"
+                            Classes="control-label"
+                            Text="{Binding LocalizationManager.BrightnessLabel}"
+                        />
+                        <Slider
+                            IsSnapToTickEnabled="True"
+                            TickFrequency="0.01"
+                            Grid.Column="1"
+                            Background="{Binding EditedStageTemperature, Converter={x:Static converters:TemperatureToBrightnessTrackConverter.Instance}}"
+                            Classes="brightness"
+                            LargeChange="0.1"
+                            SmallChange="0.01"
+                            Value="{Binding EditedStageBrightness}"
+                            AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                        />
+                        <Border Grid.Column="2" Classes="value-pill">
+                            <TextBlock Text="{Binding EditedStageBrightnessText}" />
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <Border Classes="divider" />
+
+                <!--  Pausing, the lights, and grayscale (each always in the same place)  -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <!--  (wrapping onto a second line where a language's names don't fit on one)  -->
+                    <WrapPanel
+                        Grid.Column="0"
+                        Margin="0,0,12,0"
                         VerticalAlignment="Center"
-                        FontSize="13"
-                        FontWeight="Normal"
-                        Text="{Binding LocationText}"
-                    />
-                </StackPanel>
-            </Button>
-        </Grid>
-    </Grid>
+                        ItemSpacing="6"
+                        LineSpacing="6"
+                    >
+                        <!--  Each pauses Afterglow (Pause: until resumed), and resumes it when it is
+                             already paused that way  -->
+                        <Button
+                            Classes.on="{Binding IsPausedIndefinitely}"
+                            Command="{Binding TogglePauseCommand}"
+                            CommandParameter="indefinitely"
+                            Content="{Binding LocalizationManager.TrayPauseMenuItem}"
+                            Theme="{StaticResource ChipButton}"
+                        />
+                        <Button
+                            Classes.on="{Binding IsPausedForFifteenMinutes}"
+                            Command="{Binding TogglePauseCommand}"
+                            CommandParameter="15min"
+                            Content="{Binding LocalizationManager.PauseFor15MinutesChip}"
+                            Theme="{StaticResource ChipButton}"
+                        />
+                        <Button
+                            Classes.on="{Binding IsPausedForOneHour}"
+                            Command="{Binding TogglePauseCommand}"
+                            CommandParameter="1h"
+                            Content="{Binding LocalizationManager.PauseFor1HourChip}"
+                            Theme="{StaticResource ChipButton}"
+                        />
+                        <Button
+                            Classes.on="{Binding IsPausedForThreeHours}"
+                            Command="{Binding TogglePauseCommand}"
+                            CommandParameter="3h"
+                            Content="{Binding LocalizationManager.PauseFor3HoursChip}"
+                            Theme="{StaticResource ChipButton}"
+                        />
+                        <Button
+                            Classes.on="{Binding IsPausedUntilSunrise}"
+                            Command="{Binding TogglePauseCommand}"
+                            CommandParameter="sunrise"
+                            Content="{Binding LocalizationManager.TrayDisableUntilSunriseMenuItem}"
+                            IsVisible="{Binding HasSunriseToday}"
+                            Theme="{StaticResource ChipButton}"
+                        />
+                    </WrapPanel>
+
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="12"
+                    >
+                        <!--  Lights: pause or resume them, and turn on those that are off  -->
+                        <Border
+                            x:Name="LightsBorder"
+                            Background="{DynamicResource InsetBrush}"
+                            BorderBrush="{DynamicResource InsetBorderBrush}"
+                            BorderThickness="1"
+                            ClipToBounds="True"
+                            CornerRadius="6"
+                            IsVisible="{Binding Hue.IsAvailable}"
+                        >
+                            <Grid ColumnDefinitions="Auto,Auto,Auto">
+                                <Button
+                                    Grid.Column="0"
+                                    MinWidth="170"
+                                    MaxWidth="240"
+                                    Padding="10,4"
+                                    HorizontalAlignment="Stretch"
+                                    Background="{DynamicResource AccentSoftBrush}"
+                                    BorderThickness="0"
+                                    Classes.paused="{Binding Hue.IsPausedByUser}"
+                                    Command="{Binding ToggleLightsPauseCommand}"
+                                    CornerRadius="0"
+                                    Foreground="{DynamicResource TextPrimaryBrush}"
+                                    Theme="{StaticResource BaseButton}"
+                                    ToolTip.Tip="{Binding LocalizationManager.ToggleLightsPauseHotkeyLabel}"
+                                >
+                                    <Button.Styles>
+                                        <Style Selector="Button.paused">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter
+                                                Property="Foreground"
+                                                Value="{DynamicResource TextSecondaryBrush}"
+                                            />
+                                        </Style>
+                                    </Button.Styles>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <materialIcons:MaterialIcon
+                                            Width="15"
+                                            Height="15"
+                                            Kind="LightbulbOutline"
+                                        />
+                                        <TextBlock
+                                            Text="{Binding LightsButtonText}"
+                                            TextTrimming="CharacterEllipsis"
+                                        />
+                                    </StackPanel>
+                                </Button>
+                                <Border
+                                    Grid.Column="1"
+                                    Width="1"
+                                    Background="{DynamicResource InsetBorderBrush}"
+                                />
+                                <Button
+                                    Grid.Column="2"
+                                    MinWidth="84"
+                                    Padding="8,4"
+                                    HorizontalAlignment="Stretch"
+                                    BorderThickness="0"
+                                    Command="{Binding TurnOnLightsCommand}"
+                                    Content="{Binding TurnOnLightsShortText}"
+                                    CornerRadius="0"
+                                    IsEnabled="{Binding Hue.CanTurnOnLights}"
+                                    Theme="{StaticResource GhostButton}"
+                                    ToolTip.Tip="{Binding TurnOnLightsText}"
+                                >
+                                    <Button.Styles>
+                                        <Style Selector="Button:disabled">
+                                            <Setter Property="Opacity" Value="1" />
+                                            <Setter
+                                                Property="Foreground"
+                                                Value="{DynamicResource TextDimBrush}"
+                                            />
+                                            <Setter Property="FontWeight" Value="Normal" />
+                                        </Style>
+                                    </Button.Styles>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Width="1"
+                            Height="14"
+                            Background="#2E3540"
+                            IsVisible="{Binding Hue.IsAvailable}"
+                        />
+
+                        <!--  Grayscale (always at the right edge)  -->
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextSecondaryBrush}"
+                                Text="{Binding LocalizationManager.TrayGrayscaleMenuItem}"
+                            />
+                            <ToggleSwitch
+                                IsChecked="{Binding IsGrayscaleOn}"
+                                AutomationProperties.Name="{Binding LocalizationManager.TrayGrayscaleMenuItem}"
+                            />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
 </UserControl>

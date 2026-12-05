@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-    <img src=".assets/screenshot-dashboard-icon.png" width="720" alt="Afterglow Dashboard showing the 24-hour color cycle curve and quick temperature slider" />
+    <img src=".assets/screenshot-dashboard-icon.png" width="720" alt="Afterglow dashboard showing the 24-hour cycle, the weather, and quick controls" />
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@
 <td width="50%" valign="top">
 
 ### 🌅 3-Stage Circadian Cycle
-Ease smoothly through **Day**, **Evening**, and **Night** instead of an abrupt drop at sunset. Timed to real sunrise and sunset at your location (or custom hours) and your bedtime, with an interactive **24-hour preview** on the dashboard.
+Ease smoothly through **Day**, **Evening**, and **Night**, timed to real sunrise and sunset where you are (found by name, or followed automatically as you travel) or to hours you choose, and to your bedtime. The dashboard charts the whole day and can **preview the next 24 hours** in seconds.
 
 </td>
 <td width="50%" valign="top">
@@ -82,13 +82,13 @@ See the active phase and local weather from the tray, toggle **scheduled or on-d
 </tr>
 </table>
 
-Also included: **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
+Also included: an interface whose colors follow your screen's warmth, **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
 
 ---
 
 ## Live Atmospheric Sky
 
-Rendered on the GPU with Direct3D 11, Afterglow's optional sky wallpaper updates smoothly through the day and weather, stops rendering when the sky is steady or when monitors are covered by maximized/fullscreen windows, locked, or turned off, and submits frames without blocking VRR (G-Sync / FreeSync) refresh rates.
+Rendered on the GPU with Direct3D 11, Afterglow's optional sky wallpaper updates smoothly through the day and weather, rests while the sky is steady or the screen is locked or off, draws only now and then while windows cover it, and submits frames without blocking VRR (G-Sync / FreeSync) refresh rates.
 
 <p align="center">
     <img src=".assets/screenshot-skies.png" width="780" alt="Afterglow live sky palette across Midday, Golden hour, Sunset, Twilight, Night, weather states, smoke, full moon, eclipse, aurora, and city glow" />
@@ -106,21 +106,21 @@ Check the current cycle phase, weather, and color temperature at a glance, pause
     <img src=".assets/screenshot-tray.png" width="380" alt="Afterglow Tray Menu" />
 </p>
 
-### Settings Tabs
+### Settings
 
 <details>
 <summary><strong>Cycle & colors</strong> — Day, Evening, and Night targets, transitions, grayscale schedule, and per-display perceptual offsets</summary>
 <br />
 <p align="center">
-    <img src=".assets/screenshot-tab-cycle.png" width="648" alt="Cycle & colors settings" />
+    <img src=".assets/screenshot-tab-cycle.png" width="720" alt="Cycle & colors settings" />
 </p>
 </details>
 
 <details>
-<summary><strong>Schedule & location</strong> — sunrise/sunset from place search, coordinates, automatic IP lookup, or manual hours</summary>
+<summary><strong>Schedule & location</strong> — sunrise and sunset from a place search, coordinates, or your connection (optionally following you as you travel), or hours you set</summary>
 <br />
 <p align="center">
-    <img src=".assets/screenshot-tab-schedule.png" width="648" alt="Schedule & location settings" />
+    <img src=".assets/screenshot-tab-schedule.png" width="720" alt="Schedule & location settings" />
 </p>
 </details>
 
@@ -128,7 +128,23 @@ Check the current cycle phase, weather, and color temperature at a glance, pause
 <summary><strong>Pausing</strong> — per-monitor fullscreen pause, lock-screen pause, Sunshine/RDP streaming pause, and app/title whitelist</summary>
 <br />
 <p align="center">
-    <img src=".assets/screenshot-tab-rules.png" width="648" alt="Pausing settings" />
+    <img src=".assets/screenshot-tab-rules.png" width="720" alt="Pausing settings" />
+</p>
+</details>
+
+<details>
+<summary><strong>Sky wallpaper</strong> — the live sky with a preview, one sky across all monitors or one on each, and matching lock screen and accent color</summary>
+<br />
+<p align="center">
+    <img src=".assets/screenshot-tab-sky.png" width="720" alt="Sky wallpaper settings" />
+</p>
+</details>
+
+<details>
+<summary><strong>Philips Hue</strong> — connecting a bridge, the rooms and lights that follow, warmth and dimming, and what lights do while paused or at shutdown</summary>
+<br />
+<p align="center">
+    <img src=".assets/screenshot-tab-hue.png" width="720" alt="Philips Hue settings" />
 </p>
 </details>
 
@@ -136,15 +152,7 @@ Check the current cycle phase, weather, and color temperature at a glance, pause
 <summary><strong>App & controls</strong> — language, startup, update checks, extended gamma range, gamma polling, and global hotkeys</summary>
 <br />
 <p align="center">
-    <img src=".assets/screenshot-tab-app.png" width="648" alt="App & controls settings" />
-</p>
-</details>
-
-<details>
-<summary><strong>Wallpaper & lights</strong> — dynamic sky wallpaper, monitor spanning, lock-screen/accent sync, and Philips Hue setup</summary>
-<br />
-<p align="center">
-    <img src=".assets/screenshot-tab-lights.png" width="648" alt="Wallpaper & lights settings" />
+    <img src=".assets/screenshot-tab-app.png" width="720" alt="App & controls settings" />
 </p>
 </details>
 
@@ -160,9 +168,9 @@ Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) an
 | **Warmth & dimming** | Color warmth slider (OS-native, works in HDR) | Color temperature per stage, plus color presets and effects like Darkroom | Color temperature & brightness | Color temperature & brightness, plus **per-monitor offsets** with perceptual mired scaling |
 | **Auto-pause** | Manual toggle only | Fullscreen apps & per-app exceptions (all monitors) | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
 | **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray toggle & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
-| **Grayscale** | Separate OS Color Filters | — | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
+| **Grayscale** | Separate OS Color Filters | On-demand grayscale effect (menu or hotkey) | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
 | **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
-| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; Light & Dark themes | Dark-slate theme; optional extras off by default; UI window isn't created until opened |
+| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; Light & Dark themes | Dark theme tinted by the screen's warmth; optional extras off by default; UI window isn't created until opened |
 
 ---
 
@@ -186,7 +194,7 @@ Also available for **`win-arm64`** (Snapdragon laptops) and **`win-x86`** (32-bi
 
 Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over your local network while your PC is on, with no extra software or cloud account:
 
-1. Open **Settings** → **Wallpaper & lights** and turn on **Control Hue lights**.
+1. Open **Settings** → **Philips Hue** and turn on **Control Hue lights**.
 2. Click **Connect**, then press the link button on top of your Hue Bridge within 30 seconds (or enter the bridge IP if mDNS/discovery is blocked on your network).
 3. Select the rooms or zones that follow the cycle, whether they track warmth, brightness, or both, and exclude any individual bulbs.
 
@@ -204,7 +212,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 With the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
-dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.12.8
+dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.13.0
 ```
 
 This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-windows/win-x64/publish/`.
@@ -226,11 +234,12 @@ Windows shows the publisher of signed releases as SignPath Foundation.
 
 Afterglow collects no personal data and has no telemetry. It only goes online for the features that need it:
 
-- **GitHub** (`api.github.com` / `github.com`): update checks (weekly by default; change or turn them off under **App & controls** › **Check for updates**), and downloading an update when you choose to.
+- **GitHub** (`api.github.com`, `github.com`, `raw.githubusercontent.com`): update checks (weekly by default; change or turn them off under **App & controls** › **Check for updates**), and what's new in an update and downloading it, when one is found.
 - **Philips Hue** (your bridge, plus `discovery.meethue.com` when connecting without an IP address): only while **Control Hue lights** is on.
-- **IP geolocation** (`get.geojs.io`, with `ip-api.com` fallback): only when you detect your location automatically (it sees your IP address).
+- **IP geolocation** (`get.geojs.io`, with `ip-api.com` fallback): only when you detect your location, and while following it, when Afterglow starts and when your PC wakes up (it sees your IP address).
 - **OpenStreetMap Nominatim** (`nominatim.openstreetmap.org`): only when you search for a place by name.
-- **Open-Meteo, NOAA Aviation Weather & NOAA SWPC** (`api.open-meteo.com`, `air-quality-api.open-meteo.com`, `aviationweather.gov`, `services.swpc.noaa.gov` at high latitudes): the weather, air quality, horizon terrain, METAR observations, and geomagnetic index for your location rounded to about 10 km, every hour (every 30 minutes while it's rainy or stormy), only while the dynamic wallpaper is on.
+- **Open-Meteo & NOAA Aviation Weather** (`api.open-meteo.com`, `aviationweather.gov`): the weather and nearby airport observations for your location rounded to about 10 km, every hour (every 30 minutes while it's rainy or stormy), whenever a location is set, for the weather shown on the dashboard and in the tray.
+- **Open-Meteo air quality & elevation, and NOAA SWPC** (`air-quality-api.open-meteo.com`, `api.open-meteo.com`, `services.swpc.noaa.gov` at high latitudes): air quality, clouds around the horizon, and the geomagnetic index for your location rounded to about 10 km, and the terrain around your exact location (for the horizon), only while the sky wallpaper is on.
 
 ---
 

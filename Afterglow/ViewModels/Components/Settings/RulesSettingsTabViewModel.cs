@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Afterglow.Core;
 using Afterglow.Localization;
@@ -113,6 +114,64 @@ public partial class RulesSettingsTabViewModel : SettingsTabViewModelBase
             });
         }
     }
+
+    // The ports, one chip each
+    public IReadOnlyList<string> StreamingPortItems =>
+        StreamingPortList
+            .Parse(SettingsService.StreamingPorts)
+            .Select(p => p.ToString(CultureInfo.InvariantCulture))
+            .ToArray();
+
+    // What's typed to add (one or more ports, separated by commas)
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddStreamingPortsCommand))]
+    public partial string? NewStreamingPorts { get; set; }
+
+    // (an error is about what was added: changing the text puts it away)
+    partial void OnNewStreamingPortsChanged(string? value) => StreamingPortsError = null;
+
+    // e.g. "Not a port: abc (1 to 65535)", for what couldn't be added
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStreamingPortsError))]
+    public partial string? StreamingPortsError { get; set; }
+
+    public bool HasStreamingPortsError => !string.IsNullOrEmpty(StreamingPortsError);
+
+    private bool CanAddStreamingPorts() => !string.IsNullOrWhiteSpace(NewStreamingPorts);
+
+    [RelayCommand(CanExecute = nameof(CanAddStreamingPorts))]
+    private void AddStreamingPorts()
+    {
+        var entries = (NewStreamingPorts ?? "").Split(
+            [',', ';', ' ', '\t'],
+            StringSplitOptions.RemoveEmptyEntries
+        );
+
+        var invalid = entries.Where(e => StreamingPortList.Parse(e).Count == 0).ToArray();
+
+        SettingsService.StreamingPorts = StreamingPortList.Normalize(
+            SettingsService.StreamingPorts + ", " + string.Join(", ", entries)
+        );
+
+        // (what couldn't be added stays in the box, to be fixed, with the error set after it)
+        NewStreamingPorts = invalid.Length > 0 ? string.Join(", ", invalid) : null;
+        StreamingPortsError =
+            invalid.Length > 0
+                ? string.Format(
+                    CultureInfo.CurrentCulture,
+                    LocalizationManager.StreamingPortInvalidText,
+                    string.Join(", ", invalid)
+                )
+                : null;
+    }
+
+    [RelayCommand]
+    private void RemoveStreamingPort(string port) =>
+        SettingsService.StreamingPorts = StreamingPortList.Format(
+            StreamingPortList
+                .Parse(SettingsService.StreamingPorts)
+                .Where(p => p.ToString(CultureInfo.InvariantCulture) != port)
+        );
 
     public bool IsPauseWhenScreenLockedEnabled
     {

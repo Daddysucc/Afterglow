@@ -32,6 +32,21 @@ public partial class LocalizationManager : ObservableObject, IDisposable
     [ObservableProperty]
     public partial Language Language { get; set; } = Language.System;
 
+    // The language chosen for the interface, as an IETF tag (e.g. "fr"), or null for the system's
+    // (for services that name things, e.g. places found by searching)
+    public string? GetLanguageTag() =>
+        Language switch
+        {
+            Language.English => "en",
+            Language.Ukrainian => "uk",
+            Language.German => "de",
+            Language.French => "fr",
+            Language.Spanish => "es",
+            Language.ChineseSimplified => "zh-Hans",
+            Language.ChineseTraditional => "zh-Hant",
+            _ => null,
+        };
+
     private string Get([CallerMemberName] string? key = null) =>
         string.IsNullOrWhiteSpace(key) ? string.Empty : Resolve(GetLocalization(Language), key);
 
@@ -551,4 +566,65 @@ public partial class LocalizationManager
     public string GrayscaleTemperatureShiftTooltip => Get();
     public string GrayscaleScheduleOnOption => Get();
     public string TrayResumeGrayscaleMenuItem => Get();
+    public string ActiveStateLabel => Get();
+    public string DashboardLightsFollowingText => Get();
+    public string DashboardTurnOnLightsText => Get();
+    public string AllLightsOnText => Get();
+    public string CycleChartTitle => Get();
+    public string PreviewDayButton => Get();
+    public string ResetPageButton => Get();
+    public string MinimizeTooltip => Get();
+    public string CloseSettingsTooltip => Get();
+    public string WallpaperTabName => Get();
+    public string LiveLabel => Get();
+    public string AccentNowText => Get();
+    public string SkyWeatherHint => Get();
+    public string MultipleMonitorsCardTitle => Get();
+    public string WallpaperSeparateLabel => Get();
+    public string WallpaperSeparateHint => Get();
+    public string WallpaperSpanHint => Get();
+    public string WindowsCardTitle => Get();
+    public string LockScreenMatchedHint => Get();
+    public string AccentColorMatchedHint => Get();
+    public string AccentThroughDayHint => Get();
+    public string NightCardSubtitleWithoutEvening => Get();
+    public string StageLabel => Get();
+    public string GrayscaleTemperatureShiftHint => Get();
+    public string IdentifyLabel => Get();
+    public string EveningUntilLabel => Get();
+    public string EveningSkippedText => Get();
+    public string GrayscaleSummaryOffText => Get();
+    public string GrayscaleSummaryRangeText => Get();
+    public string GrayscaleSummaryAlwaysText => Get();
+
+    // On a day the sun doesn't set (or rise), e.g. for the day and the night stages
+    public string AllDaySunDoesntSetText => Get();
+
+    public string NotTodaySunDoesntSetText => Get();
+
+    public string AllDaySunDoesntRiseText => Get();
+
+    public string NotTodaySunDoesntRiseText => Get();
+    public string BedtimeEveningOffNote => Get();
+    public string BedtimeNote => Get();
+    public string SetByYouNote => Get();
+    public string FromYourLocationNote => Get();
+    public string SearchButton => Get();
+    public string DetectButton => Get();
+    public string AddLabel => Get();
+    public string RemovePortTooltip => Get();
+    public string StreamingPortPlaceholder => Get();
+    public string StreamingPortInvalidText => Get();
+    public string HueLightOnOffOnlyText => Get();
+    public string HueLightNotRespondingShortText => Get();
+    public string HueLightChangedElsewhereText => Get();
+    public string HueLightNothingToFollowText => Get();
+    public string HueNeedsAttentionText => Get();
+    public string HueNeedsAttentionCountText => Get();
+    public string HueAllLightsFilter => Get();
+    public string HueNoLightsNeedAttentionText => Get();
+    public string HueLightsLabel => Get();
+    public string HueLightsHint => Get();
+    public string LocationInUseNamedText => Get();
+    public string FollowLocationTooltip => Get();
 }

@@ -152,6 +152,12 @@ public partial class Window(nint handle) : IDisposable
 
     public bool IsVisible() => NativeMethods.IsWindowVisible(Handle);
 
+    // Whether the window still exists (it may have been closed since its handle was taken)
+    public bool Exists() => NativeMethods.IsWindow(Handle);
+
+    // Whether the window still exists and is on screen: visible, not minimized, and not cloaked
+    public bool IsShown() => Exists() && IsVisible() && !IsMinimized() && !IsCloaked();
+
     public bool IsMinimized() => NativeMethods.IsIconic(Handle);
 
     // Cloaked windows are "visible" but not actually shown, e.g. suspended UWP app frames,

@@ -134,11 +134,14 @@ public static class DynamicWallpaper
     /// </summary>
     public const int StopCount = 48;
 
-    private static readonly (double[] Stops, int Step) ClearSkies = CreateStops(StopCount);
+    // (worked out on first use only: it takes a few hundred evaluations of the sky)
+    private static readonly Lazy<(double[] Stops, int Step)> ClearSkies = new(() =>
+        CreateStops(StopCount)
+    );
 
-    private static double[] Stops => ClearSkies.Stops;
+    private static double[] Stops => ClearSkies.Value.Stops;
 
-    public static int StepSize => ClearSkies.Step;
+    public static int StepSize => ClearSkies.Value.Step;
 
     public static IReadOnlyList<double> GetStops() => Stops;
 
@@ -221,25 +224,28 @@ public static class DynamicWallpaper
             _ => AccentTime.Day,
         };
 
-    public static WallpaperColor GetAccentColor(AccentTime time)
+    // The accent colors are always the same, so they're only worked out once
+    private static readonly Lazy<WallpaperColor> GoldenHourAccentColor = new(() =>
     {
-        switch (time)
+        var g = GetPalette(0).Glow;
+        return new WallpaperColor(
+            (byte)(g.Red * 0.92),
+            (byte)(g.Green * 0.88),
+            (byte)(g.Blue * 0.85)
+        );
+    });
+
+    private static readonly Lazy<WallpaperColor> DayAccentColor = new(() =>
+        GetPalette(HighestStop).SkyTop
+    );
+
+    public static WallpaperColor GetAccentColor(AccentTime time) =>
+        time switch
         {
-            case AccentTime.Night:
-                return new WallpaperColor(32, 48, 108);
-
-            case AccentTime.GoldenHour:
-                var g = GetPalette(0).Glow;
-                return new WallpaperColor(
-                    (byte)(g.Red * 0.92),
-                    (byte)(g.Green * 0.88),
-                    (byte)(g.Blue * 0.85)
-                );
-
-            default:
-                return GetPalette(HighestStop).SkyTop;
-        }
-    }
+            AccentTime.Night => new WallpaperColor(32, 48, 108),
+            AccentTime.GoldenHour => GoldenHourAccentColor.Value,
+            _ => DayAccentColor.Value,
+        };
 
     public static double GetSunElevation(
         SolarTimes solarTimes,

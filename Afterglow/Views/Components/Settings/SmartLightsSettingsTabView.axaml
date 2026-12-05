@@ -3,348 +3,133 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:Afterglow.Views.Controls"
+    xmlns:converters="clr-namespace:Afterglow.Converters"
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:settings="clr-namespace:Afterglow.ViewModels.Components.Settings"
     x:DataType="settings:SmartLightsSettingsTabViewModel"
 >
-    <StackPanel Orientation="Vertical" Spacing="12">
-        <!--  Dynamic wallpaper (and accent color, for Windows Dynamic Lighting)  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.DynamicWallpaperCardTitle}"
-                    />
-                    <TextBlock
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.DynamicWallpaperCardSubtitle}"
-                        TextWrapping="Wrap"
-                    />
-                </StackPanel>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperEnabledTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.DynamicWallpaperEnabledLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsDynamicWallpaperEnabled}"
-                    />
-                </Grid>
-
-                <!--  One contiguous sky spanning all connected displays  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
-                    ToolTip.Tip="{Binding LocalizationManager.WallpaperSpanMonitorsTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.WallpaperSpanMonitorsLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsWallpaperSpanningMonitors}"
-                    />
-                </Grid>
-
-                <!--  The lock screen too (the primary display's sky)  -->
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
-                    ToolTip.Tip="{Binding LocalizationManager.LockScreenMatchedTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.LockScreenMatchedLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsLockScreenMatched}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    IsEnabled="{Binding IsDynamicWallpaperEnabled}"
-                    ToolTip.Tip="{Binding LocalizationManager.AccentColorMatchedTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.AccentColorMatchedLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsAccentColorMatched}"
-                    />
-                </Grid>
-
-                <!--  Hint when the sky can't show real weather because no location is set  -->
-                <TextBlock
-                    Classes="setting-hint"
-                    Text="{Binding LocalizationManager.SkyWeatherLocationMissingHint}"
-                    TextWrapping="Wrap"
-                >
-                    <TextBlock.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="IsDynamicWallpaperEnabled" />
-                            <Binding Path="IsLocationMissing" />
-                        </MultiBinding>
-                    </TextBlock.IsVisible>
-                </TextBlock>
-
-                <!--  Stepping through the day, to try it out  -->
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button
-                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
-                        Padding="10,6"
-                        Command="{Binding Dashboard.StepThroughDayCommand}"
-                        Theme="{DynamicResource MaterialOutlineButton}"
-                        ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
+    <UserControl.Styles>
+        <!--  A room to choose (a check box that looks like a chip)  -->
+        <Style Selector="CheckBox.room">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border
+                        x:Name="Chip"
+                        Padding="10,4"
+                        Background="{DynamicResource InsetBrush}"
+                        BorderBrush="{DynamicResource InsetBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
                     >
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <materialIcons:MaterialIcon
-                                Width="16"
-                                Height="16"
-                                Kind="WeatherSunsetUp"
+                        <ContentPresenter
+                            Content="{TemplateBinding Content}"
+                            FontSize="12"
+                            FontWeight="Medium"
+                            Foreground="{DynamicResource TextSecondaryBrush}"
+                        />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox.room:pointerover /template/ Border#Chip">
+            <Setter Property="Background" Value="#232831" />
+        </Style>
+        <Style Selector="CheckBox.room:checked /template/ Border#Chip">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="CheckBox.room:focus-visible /template/ Border#Chip">
+            <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+        </Style>
+
+        <!--  A light's state, colored by how it's doing  -->
+        <Style Selector="StackPanel.state">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="6" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextDimBrush}" />
+        </Style>
+        <Style Selector="StackPanel.state.following">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusOkBrush}" />
+        </Style>
+        <Style Selector="StackPanel.state.waiting">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusWarnBrush}" />
+        </Style>
+        <Style Selector="StackPanel.state.failing">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusBadBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="12">
+        <!--  Connection, rooms and lights  -->
+        <Border Classes="card">
+            <StackPanel>
+                <Grid Margin="0,0,0,6" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                    <StackPanel>
+                        <TextBlock
+                            Classes="card-title"
+                            Text="{Binding LocalizationManager.HueEnabledLabel}"
+                        />
+                        <TextBlock
+                            Classes="card-subtitle"
+                            Text="{Binding LocalizationManager.HueCardSubtitle}"
+                        />
+                    </StackPanel>
+                    <ToggleSwitch
+                        Grid.Column="1"
+                        IsChecked="{Binding IsHueEnabled}"
+                        AutomationProperties.Name="{Binding LocalizationManager.HueEnabledLabel}"
+                        ToolTip.Tip="{Binding LocalizationManager.HueEnabledTooltip}"
+                    />
+                </Grid>
+
+                <StackPanel IsVisible="{Binding IsHueEnabled}">
+                    <!--  The bridge  -->
+                    <Border Classes="row first">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                            <TextBlock
+                                Grid.Column="0"
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.HueBridgeLabel}"
                             />
                             <TextBlock
+                                Grid.Column="1"
+                                HorizontalAlignment="Right"
                                 VerticalAlignment="Center"
                                 FontSize="12"
-                                Text="{Binding LocalizationManager.DynamicWallpaperStepButton}"
-                            />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        AutomationProperties.Name="{Binding LocalizationManager.DynamicWallpaperStopButton}"
-                        Padding="10,6"
-                        Command="{Binding Dashboard.StopSteppingThroughDayCommand}"
-                        IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
-                        Theme="{DynamicResource MaterialFlatButton}"
-                    >
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Text="{Binding LocalizationManager.DynamicWallpaperStopButton}"
-                        />
-                    </Button>
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-hint"
-                        IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
-                        Text="{Binding Dashboard.SteppedTimeText}"
-                    />
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <!--  Philips Hue  -->
-        <Border Classes="card">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.HueCardTitle}"
-                    />
-                    <TextBlock
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.HueCardSubtitle}"
-                        TextWrapping="Wrap"
-                    />
-                </StackPanel>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.HueEnabledTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HueEnabledLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsHueEnabled}"
-                    />
-                </Grid>
-
-                <!--  The bridge, and which lights follow (only while it's turned on)  -->
-                <StackPanel IsVisible="{Binding IsHueEnabled}" Orientation="Vertical" Spacing="10">
-                    <Grid
-                        ColumnDefinitions="*,Auto,Auto"
-                        ColumnSpacing="8"
-                        ToolTip.Tip="{Binding LocalizationManager.HueBridgeTooltip}"
-                    >
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            Classes="setting-label"
-                            Text="{Binding LocalizationManager.HueBridgeLabel}"
-                        />
-                        <TextBox
-                            Grid.Column="1"
-                            Width="180"
-                            VerticalAlignment="Center"
-                            PlaceholderText="{Binding LocalizationManager.HueBridgePlaceholder}"
-                            Text="{Binding HueBridgeAddress, UpdateSourceTrigger=LostFocus}"
-                            Theme="{DynamicResource CompactTextBox}"
-                        />
-                        <Button
-                            AutomationProperties.Name="{Binding HueConnectButtonTooltip}"
-                            Grid.Column="2"
-                            MinWidth="92"
-                            Padding="10,4"
-                            VerticalAlignment="Center"
-                            Command="{Binding ConnectHueCommand}"
-                            Foreground="{DynamicResource AccentTextBrush}"
-                            Theme="{DynamicResource MaterialFlatButton}"
-                            ToolTip.Tip="{Binding HueConnectButtonTooltip}"
-                        >
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <materialIcons:MaterialIcon
-                                    Width="16"
-                                    Height="16"
-                                    Kind="{Binding HueConnectButtonIcon}"
-                                />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontSize="12"
-                                    Text="{Binding HueConnectButtonText}"
-                                />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-
-                    <!--  How it's going (which opens the list of lights, once there are any)  -->
-                    <TextBlock
-                        Classes="setting-hint"
-                        IsVisible="{Binding !HasHueLights}"
-                        Text="{Binding HueStatusText}"
-                        TextWrapping="Wrap"
-                    />
-                    <Button
-                        AutomationProperties.Name="{Binding LocalizationManager.HueShowLightsTooltip}"
-                        Margin="-6,-4"
-                        Padding="6,4"
-                        HorizontalAlignment="Left"
-                        HorizontalContentAlignment="Left"
-                        Command="{Binding ToggleHueLightListCommand}"
-                        Cursor="Hand"
-                        IsVisible="{Binding HasHueLights}"
-                        Theme="{DynamicResource MaterialFlatButton}"
-                        ToolTip.Tip="{Binding LocalizationManager.HueShowLightsTooltip}"
-                    >
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Classes="setting-hint"
+                                Foreground="{DynamicResource TextMutedBrush}"
                                 Text="{Binding HueStatusText}"
-                                TextWrapping="Wrap"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTip.Tip="{Binding HueStatusText}"
                             />
-                            <materialIcons:MaterialIcon
-                                Width="16"
-                                Height="16"
-                                VerticalAlignment="Center"
-                                Opacity="0.7"
-                                IsVisible="{Binding !IsHueLightListOpen}"
-                                Kind="ChevronDown"
+                            <TextBox
+                                Grid.Column="2"
+                                Width="140"
+                                PlaceholderText="{Binding LocalizationManager.HueBridgePlaceholder}"
+                                Text="{Binding HueBridgeAddress, UpdateSourceTrigger=LostFocus}"
+                                ToolTip.Tip="{Binding LocalizationManager.HueBridgeTooltip}"
                             />
-                            <materialIcons:MaterialIcon
-                                Width="16"
-                                Height="16"
-                                VerticalAlignment="Center"
-                                Opacity="0.7"
-                                IsVisible="{Binding IsHueLightListOpen}"
-                                Kind="ChevronUp"
-                            />
-                        </StackPanel>
-                    </Button>
-
-                    <!--  The lights in the chosen rooms, each of which can be left out  -->
-                    <ItemsControl
-                        IsVisible="{Binding IsHueLightListShown}"
-                        ItemsSource="{Binding HueLightGroups}"
-                    >
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Vertical" Spacing="8" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="settings:HueLightGroupViewModel">
-                                <StackPanel Orientation="Vertical" Spacing="2">
-                                    <TextBlock
-                                        Classes="setting-label"
-                                        FontSize="13"
-                                        Text="{Binding Name}"
+                            <Button
+                                Grid.Column="3"
+                                Classes.accent="{Binding IsHueConnectNeeded}"
+                                Command="{Binding ConnectHueCommand}"
+                                Theme="{StaticResource SecondaryButton}"
+                                ToolTip.Tip="{Binding HueConnectButtonTooltip}"
+                            >
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <materialIcons:MaterialIcon
+                                        Width="14"
+                                        Height="14"
+                                        Kind="{Binding HueConnectButtonIcon}"
                                     />
-                                    <ItemsControl Margin="8,0,0,0" ItemsSource="{Binding Lights}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="settings:HueLightViewModel">
-                                                <CheckBox
-                                                    FontSize="13"
-                                                    IsChecked="{Binding IsIncluded}"
-                                                >
-                                                    <StackPanel
-                                                        Orientation="Horizontal"
-                                                        Spacing="8"
-                                                    >
-                                                        <TextBlock
-                                                            VerticalAlignment="Center"
-                                                            Text="{Binding Name}"
-                                                        />
-                                                        <TextBlock
-                                                            VerticalAlignment="Center"
-                                                            Classes="setting-hint"
-                                                            IsVisible="{Binding HasStateText}"
-                                                            Text="{Binding StateText}"
-                                                        />
-                                                        <Button
-                                                            Padding="6,0"
-                                                            VerticalAlignment="Center"
-                                                            Command="{Binding FollowAgainCommand}"
-                                                            Content="{Binding FollowAgainText}"
-                                                            Cursor="Hand"
-                                                            FontSize="12"
-                                                            Foreground="{DynamicResource AccentTextBrush}"
-                                                            IsVisible="{Binding CanFollowAgain}"
-                                                            Theme="{DynamicResource MaterialFlatButton}"
-                                                            ToolTip.Tip="{Binding FollowAgainTooltip}"
-                                                        />
-                                                    </StackPanel>
-                                                </CheckBox>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                    <TextBlock Text="{Binding HueConnectButtonText}" />
                                 </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                            </Button>
+                        </Grid>
+                    </Border>
 
-                    <StackPanel
-                        IsVisible="{Binding IsHuePaired}"
-                        Orientation="Vertical"
-                        Spacing="10"
-                    >
-                        <!--  Rooms and zones whose lights follow  -->
-                        <StackPanel
-                            IsVisible="{Binding HasHueRooms}"
-                            Orientation="Vertical"
-                            Spacing="4"
-                        >
+                    <!--  Rooms whose lights follow  -->
+                    <Border Classes="row" IsVisible="{Binding HasHueRooms}">
+                        <StackPanel Spacing="8">
                             <TextBlock
                                 Classes="setting-label"
                                 Text="{Binding LocalizationManager.HueRoomsLabel}"
@@ -352,29 +137,162 @@
                             <ItemsControl ItemsSource="{Binding HueRooms}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <WrapPanel ItemSpacing="16" Orientation="Horizontal" />
+                                        <WrapPanel ItemSpacing="6" LineSpacing="6" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="settings:HueRoomViewModel">
                                         <CheckBox
+                                            Classes="room"
                                             Content="{Binding Name}"
-                                            FontSize="13"
                                             IsChecked="{Binding IsSelected}"
                                         />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                    </StackPanel>
+                    </Border>
+
+                    <!--  The lights in them: two columns, scrolling in a box of their own  -->
+                    <Border Classes="row" IsVisible="{Binding HasHueLights}">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock
+                                        Classes="setting-label"
+                                        Text="{Binding LocalizationManager.HueLightsLabel}"
+                                    />
+                                    <TextBlock Classes="setting-hint">
+                                        <Run Text="{Binding LocalizationManager.HueLightsHint}" />
+                                        <Run Text="{Binding HueStatusText}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <Border Grid.Column="1" Classes="segmented">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <Button
+                                            Classes.on="{Binding !IsShowingLightsNeedingAttention}"
+                                            Command="{Binding ShowAllLightsCommand}"
+                                            Content="{Binding LocalizationManager.HueAllLightsFilter}"
+                                            Theme="{StaticResource SegmentButton}"
+                                        />
+                                        <Button
+                                            Classes.on="{Binding IsShowingLightsNeedingAttention}"
+                                            Command="{Binding ShowLightsNeedingAttentionCommand}"
+                                            Content="{Binding LightsNeedingAttentionText}"
+                                            Theme="{StaticResource SegmentButton}"
+                                        />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border MaxHeight="238" Classes="list">
+                                <ScrollViewer
+                                    HorizontalScrollBarVisibility="Disabled"
+                                    VerticalScrollBarVisibility="Auto"
+                                >
+                                    <StackPanel>
+                                        <TextBlock
+                                            Margin="11,9"
+                                            Classes="setting-hint"
+                                            IsVisible="{Binding IsShownHueLightListEmpty}"
+                                            Text="{Binding LocalizationManager.HueNoLightsNeedAttentionText}"
+                                        />
+                                        <ItemsControl ItemsSource="{Binding ShownHueLightGroups}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="settings:HueLightGroupViewModel">
+                                                    <StackPanel>
+                                                        <Border
+                                                            Padding="11,6,11,4"
+                                                            Background="{DynamicResource InsetHeaderBrush}"
+                                                            BorderBrush="{DynamicResource InsetDividerBrush}"
+                                                            BorderThickness="0,0,0,1"
+                                                        >
+                                                            <TextBlock
+                                                                FontSize="11"
+                                                                FontWeight="SemiBold"
+                                                                Foreground="{DynamicResource TextDimBrush}"
+                                                                LetterSpacing="0.5"
+                                                                Text="{Binding Name}"
+                                                            />
+                                                        </Border>
+                                                        <ItemsControl ItemsSource="{Binding Lights}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <UniformGrid Columns="2" />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="settings:HueLightViewModel">
+                                                                    <Border
+                                                                        Padding="11,6"
+                                                                        BorderBrush="{DynamicResource InsetDividerBrush}"
+                                                                        BorderThickness="0,0,1,1"
+                                                                    >
+                                                                        <Grid
+                                                                            ColumnDefinitions="*,Auto"
+                                                                            ColumnSpacing="8"
+                                                                        >
+                                                                            <CheckBox
+                                                                                Grid.Column="0"
+                                                                                IsChecked="{Binding IsIncluded}"
+                                                                                AutomationProperties.Name="{Binding Name}"
+                                                                            >
+                                                                                <TextBlock
+                                                                                    Text="{Binding Name}"
+                                                                                    TextTrimming="CharacterEllipsis"
+                                                                                />
+                                                                            </CheckBox>
+                                                                            <StackPanel
+                                                                                Grid.Column="1"
+                                                                                VerticalAlignment="Center"
+                                                                                Classes="state"
+                                                                                Classes.failing="{Binding IsFailing}"
+                                                                                Classes.following="{Binding IsFollowing}"
+                                                                                Classes.waiting="{Binding IsWaiting}"
+                                                                                IsVisible="{Binding HasStateText}"
+                                                                                ToolTip.Tip="{Binding StateText}"
+                                                                            >
+                                                                                <Ellipse
+                                                                                    Width="6"
+                                                                                    Height="6"
+                                                                                    VerticalAlignment="Center"
+                                                                                    Fill="{Binding $parent[StackPanel].(TextElement.Foreground)}"
+                                                                                />
+                                                                                <TextBlock
+                                                                                    VerticalAlignment="Center"
+                                                                                    FontSize="11.5"
+                                                                                    Text="{Binding ShortStateText}"
+                                                                                />
+                                                                                <Button
+                                                                                    Command="{Binding FollowAgainCommand}"
+                                                                                    Content="{Binding FollowAgainText}"
+                                                                                    IsVisible="{Binding CanFollowAgain}"
+                                                                                    Theme="{StaticResource LinkButton}"
+                                                                                    ToolTip.Tip="{Binding FollowAgainTooltip}"
+                                                                                />
+                                                                            </StackPanel>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <!--  What the lights follow  -->
+        <!--  What the lights take on from the screen  -->
         <Border Classes="card" IsVisible="{Binding IsHueControlShown}">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
+            <StackPanel>
+                <StackPanel Margin="0,0,0,6">
                     <TextBlock
                         Classes="card-title"
                         Text="{Binding LocalizationManager.HueFollowingCardTitle}"
@@ -382,321 +300,276 @@
                     <TextBlock
                         Classes="card-subtitle"
                         Text="{Binding LocalizationManager.HueFollowingCardSubtitle}"
-                        TextWrapping="Wrap"
                     />
                 </StackPanel>
 
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.HueFollowTemperatureTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HueFollowTemperatureLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsHueTemperatureFollowed}"
-                    />
-                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="28">
+                    <StackPanel Grid.Column="0">
+                        <Border Classes="row first">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.HueFollowTemperatureLabel}"
+                                />
+                                <ToggleSwitch
+                                    Grid.Column="1"
+                                    IsChecked="{Binding IsHueTemperatureFollowed}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueFollowTemperatureLabel}"
+                                    ToolTip.Tip="{Binding LocalizationManager.HueFollowTemperatureTooltip}"
+                                />
+                            </Grid>
+                        </Border>
+                        <Panel Classes.dimmed="{Binding !IsHueTemperatureFollowed}">
+                            <Border Classes="sub-row-line" />
+                            <Border
+                                Classes="sub-row"
+                                IsEnabled="{Binding IsHueTemperatureFollowed}"
+                            >
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                    <TextBlock
+                                        Classes="setting-label sub"
+                                        Text="{Binding LocalizationManager.LightWarmthLabel}"
+                                    />
+                                    <Slider
+                                        IsSnapToTickEnabled="True"
+                                        TickFrequency="0.1"
+                                        Grid.Column="1"
+                                        LargeChange="1"
+                                        Maximum="8"
+                                        Minimum="1"
+                                        SmallChange="0.1"
+                                        Value="{Binding LightWarmth}"
+                                        ToolTip.Tip="{Binding LocalizationManager.LightWarmthTooltip}"
+                                        AutomationProperties.Name="{Binding LocalizationManager.LightWarmthLabel}"
+                                    />
+                                    <controls:ValueTextBox
+                                        Grid.Column="2"
+                                        Text="{Binding LightWarmthText, UpdateSourceTrigger=LostFocus}"
+                                        Theme="{StaticResource ValueTextBox}"
+                                        AutomationProperties.Name="{Binding LocalizationManager.LightWarmthLabel}"
+                                    />
+                                </Grid>
+                            </Border>
+                        </Panel>
+                    </StackPanel>
 
-                <Grid
-                    ColumnDefinitions="Auto,*,Auto"
-                    ColumnSpacing="12"
-                    IsEnabled="{Binding IsHueTemperatureFollowed}"
-                    ToolTip.Tip="{Binding LocalizationManager.LightWarmthTooltip}"
-                >
-                    <TextBlock
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        Classes="setting-hint"
-                        Text="{Binding LocalizationManager.LightWarmthLabel}"
-                    />
-                    <Slider
-                        Grid.Column="1"
-                        IsSnapToTickEnabled="True"
-                        LargeChange="0.5"
-                        Maximum="8"
-                        Minimum="1"
-                        SmallChange="0.1"
-                        TickFrequency="0.1"
-                        Value="{Binding LightWarmth}"
-                    />
-                    <controls:ValueTextBox
-                        Grid.Column="2"
-                        MinWidth="40"
-                        Classes="value"
-                        Text="{Binding LightWarmthText, UpdateSourceTrigger=LostFocus}"
-                        TextAlignment="Right"
-                        Theme="{DynamicResource CompactTextBox}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.HueFollowBrightnessTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HueFollowBrightnessLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsHueBrightnessFollowed}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="Auto,*,Auto"
-                    ColumnSpacing="12"
-                    IsEnabled="{Binding IsHueBrightnessFollowed}"
-                    ToolTip.Tip="{Binding LocalizationManager.LightDimmingTooltip}"
-                >
-                    <TextBlock
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        Classes="setting-hint"
-                        Text="{Binding LocalizationManager.LightDimmingLabel}"
-                    />
-                    <Slider
-                        Grid.Column="1"
-                        IsSnapToTickEnabled="True"
-                        LargeChange="0.5"
-                        Maximum="6"
-                        Minimum="0.5"
-                        SmallChange="0.1"
-                        TickFrequency="0.1"
-                        Value="{Binding LightDimming}"
-                    />
-                    <controls:ValueTextBox
-                        Grid.Column="2"
-                        MinWidth="40"
-                        Classes="value"
-                        Text="{Binding LightDimmingText, UpdateSourceTrigger=LostFocus}"
-                        TextAlignment="Right"
-                        Theme="{DynamicResource CompactTextBox}"
-                    />
+                    <StackPanel Grid.Column="1">
+                        <Border Classes="row first">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                <TextBlock
+                                    Classes="setting-label"
+                                    Text="{Binding LocalizationManager.HueFollowBrightnessLabel}"
+                                />
+                                <ToggleSwitch
+                                    Grid.Column="1"
+                                    IsChecked="{Binding IsHueBrightnessFollowed}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueFollowBrightnessLabel}"
+                                    ToolTip.Tip="{Binding LocalizationManager.HueFollowBrightnessTooltip}"
+                                />
+                            </Grid>
+                        </Border>
+                        <Panel Classes.dimmed="{Binding !IsHueBrightnessFollowed}">
+                            <Border Classes="sub-row-line" />
+                            <Border Classes="sub-row" IsEnabled="{Binding IsHueBrightnessFollowed}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                    <TextBlock
+                                        Classes="setting-label sub"
+                                        Text="{Binding LocalizationManager.LightDimmingLabel}"
+                                    />
+                                    <Slider
+                                        IsSnapToTickEnabled="True"
+                                        TickFrequency="0.1"
+                                        Grid.Column="1"
+                                        LargeChange="0.5"
+                                        Maximum="6"
+                                        Minimum="0.5"
+                                        SmallChange="0.1"
+                                        Value="{Binding LightDimming}"
+                                        ToolTip.Tip="{Binding LocalizationManager.LightDimmingTooltip}"
+                                        AutomationProperties.Name="{Binding LocalizationManager.LightDimmingLabel}"
+                                    />
+                                    <controls:ValueTextBox
+                                        Grid.Column="2"
+                                        Text="{Binding LightDimmingText, UpdateSourceTrigger=LostFocus}"
+                                        Theme="{StaticResource ValueTextBox}"
+                                        AutomationProperties.Name="{Binding LocalizationManager.LightDimmingLabel}"
+                                    />
+                                </Grid>
+                            </Border>
+                        </Panel>
+                    </StackPanel>
                 </Grid>
             </StackPanel>
         </Border>
 
-        <!--  Lights changed by something else  -->
-        <Border Classes="card" IsVisible="{Binding IsHueControlShown}">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.HueReclaimCardTitle}"
-                    />
-                    <TextBlock
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.HueReclaimCardSubtitle}"
-                        TextWrapping="Wrap"
-                    />
-                </StackPanel>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="12"
-                    ToolTip.Tip="{Binding LocalizationManager.HueReclaimTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HueReclaimLabel}"
-                        TextWrapping="Wrap"
-                    />
-                    <controls:TextComboBox
-                        Grid.Column="1"
-                        MinWidth="180"
-                        VerticalAlignment="Center"
-                        SelectedIndex="{Binding HueReclaimModeIndex}"
-                    >
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueReclaimNeverOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueReclaimAfterOption}" />
-                    </controls:TextComboBox>
-                </Grid>
-
-                <!--  How long  -->
-                <StackPanel
-                    Margin="16,0,0,0"
-                    IsVisible="{Binding IsHueReclaimDurationShown}"
-                    Orientation="Vertical"
-                    Spacing="6"
-                >
-                    <Grid
-                        ColumnDefinitions="Auto,*,Auto"
-                        ColumnSpacing="12"
-                        ToolTip.Tip="{Binding LocalizationManager.HueReclaimTooltip}"
-                    >
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsHueControlShown}">
+            <!--  Lights changed elsewhere  -->
+            <Border Grid.Column="0" Classes="card">
+                <StackPanel>
+                    <StackPanel Margin="0,0,0,6">
                         <TextBlock
-                            Grid.Column="0"
-                            MinWidth="90"
-                            VerticalAlignment="Center"
-                            Classes="setting-hint"
-                            Text="{Binding LocalizationManager.HueReclaimAfterLabel}"
+                            Classes="card-title"
+                            Text="{Binding LocalizationManager.HueReclaimCardTitle}"
                         />
-                        <Slider
-                            Grid.Column="1"
-                            IsSnapToTickEnabled="True"
-                            LargeChange="30"
-                            Maximum="{Binding MaximumHueReclaimMinutes}"
-                            Minimum="{Binding MinimumHueReclaimMinutes}"
-                            SmallChange="5"
-                            TickFrequency="5"
-                            Value="{Binding HueReclaimMinutes}"
-                        />
-                        <controls:ValueTextBox
-                            Grid.Column="2"
-                            MinWidth="72"
-                            Classes="value"
-                            Text="{Binding HueReclaimText, UpdateSourceTrigger=LostFocus}"
-                            TextAlignment="Right"
-                            Theme="{DynamicResource CompactTextBox}"
-                        />
-                    </Grid>
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <!--  Pausing  -->
-        <Border Classes="card" IsVisible="{Binding IsHueControlShown}">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
-                    <TextBlock
-                        Classes="card-title"
-                        Text="{Binding LocalizationManager.HuePausingCardTitle}"
-                    />
-                    <TextBlock
-                        Classes="card-subtitle"
-                        Text="{Binding LocalizationManager.HuePausingCardSubtitle}"
-                        TextWrapping="Wrap"
-                    />
-                </StackPanel>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.HuePauseWithScreenTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HuePauseWithScreenLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsHuePausedWithScreen}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="12"
-                    ToolTip.Tip="{Binding LocalizationManager.HuePauseActionTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HuePauseActionLabel}"
-                        TextWrapping="Wrap"
-                    />
-                    <controls:TextComboBox
-                        Grid.Column="1"
-                        MinWidth="180"
-                        VerticalAlignment="Center"
-                        SelectedIndex="{Binding HuePauseActionIndex}"
-                    >
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownLeaveOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownRestoreOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownTurnOffOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueCustomOption}" />
-                    </controls:TextComboBox>
-                </Grid>
-
-                <!--  The custom look (shown on the lights while one of its sliders is held down)  -->
-                <StackPanel
-                    Margin="16,0,0,0"
-                    IsVisible="{Binding IsHuePauseLookShown}"
-                    Orientation="Vertical"
-                    Spacing="6"
-                >
-                    <Grid
-                        ColumnDefinitions="Auto,*,Auto"
-                        ColumnSpacing="12"
-                        ToolTip.Tip="{Binding LocalizationManager.HueLookTemperatureTooltip}"
-                    >
                         <TextBlock
-                            Grid.Column="0"
-                            MinWidth="90"
-                            VerticalAlignment="Center"
-                            Classes="setting-hint"
-                            Text="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                            Classes="card-subtitle"
+                            Text="{Binding LocalizationManager.HueReclaimCardSubtitle}"
                         />
-                        <Slider
-                            x:Name="HuePauseTemperatureSlider"
-                            Grid.Column="1"
-                            IsSnapToTickEnabled="True"
-                            LargeChange="500"
-                            Maximum="{Binding MaximumLookTemperature}"
-                            Minimum="{Binding MinimumLookTemperature}"
-                            SmallChange="50"
-                            TickFrequency="50"
-                            Value="{Binding HuePauseTemperature}"
-                        />
-                        <controls:ValueTextBox
-                            Grid.Column="2"
-                            MinWidth="56"
-                            Classes="value"
-                            Text="{Binding HuePauseTemperatureText, UpdateSourceTrigger=LostFocus}"
-                            TextAlignment="Right"
-                            Theme="{DynamicResource CompactTextBox}"
-                        />
-                    </Grid>
-                    <Grid
-                        ColumnDefinitions="Auto,*,Auto"
-                        ColumnSpacing="12"
-                        ToolTip.Tip="{Binding LocalizationManager.HueLookBrightnessTooltip}"
-                    >
-                        <TextBlock
-                            Grid.Column="0"
-                            MinWidth="90"
-                            VerticalAlignment="Center"
-                            Classes="setting-hint"
-                            Text="{Binding LocalizationManager.HueLookBrightnessLabel}"
-                        />
-                        <Slider
-                            x:Name="HuePauseBrightnessSlider"
-                            Grid.Column="1"
-                            IsSnapToTickEnabled="True"
-                            LargeChange="0.1"
-                            Maximum="1"
-                            Minimum="0.01"
-                            SmallChange="0.01"
-                            TickFrequency="0.01"
-                            Value="{Binding HuePauseBrightness}"
-                        />
-                        <controls:ValueTextBox
-                            Grid.Column="2"
-                            MinWidth="56"
-                            Classes="value"
-                            Text="{Binding HuePauseBrightnessText, UpdateSourceTrigger=LostFocus}"
-                            TextAlignment="Right"
-                            Theme="{DynamicResource CompactTextBox}"
-                        />
-                    </Grid>
+                    </StackPanel>
+                    <Border Classes="row first">
+                        <controls:TextComboBox
+                            HorizontalAlignment="Stretch"
+                            SelectedIndex="{Binding HueReclaimModeIndex}"
+                            AutomationProperties.Name="{Binding LocalizationManager.HueReclaimLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.HueReclaimTooltip}"
+                        >
+                            <ComboBoxItem Content="{Binding LocalizationManager.HueReclaimNeverOption}" />
+                            <ComboBoxItem Content="{Binding LocalizationManager.HueReclaimAfterOption}" />
+                        </controls:TextComboBox>
+                    </Border>
+                    <Panel IsVisible="{Binding IsHueReclaimDurationShown}">
+                        <Border Classes="sub-row-line" />
+                        <Border Classes="sub-row">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <TextBlock
+                                    Classes="setting-label sub"
+                                    Text="{Binding LocalizationManager.HueReclaimAfterLabel}"
+                                />
+                                <Slider
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="5"
+                                    Grid.Column="1"
+                                    LargeChange="30"
+                                    Maximum="{Binding MaximumHueReclaimMinutes}"
+                                    Minimum="{Binding MinimumHueReclaimMinutes}"
+                                    SmallChange="5"
+                                    Value="{Binding HueReclaimMinutes}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueReclaimAfterLabel}"
+                                />
+                                <controls:ValueTextBox
+                                    Grid.Column="2"
+                                    MinWidth="74"
+                                    Text="{Binding HueReclaimText, UpdateSourceTrigger=LostFocus}"
+                                    Theme="{StaticResource ValueTextBox}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueReclaimAfterLabel}"
+                                />
+                            </Grid>
+                        </Border>
+                    </Panel>
                 </StackPanel>
-            </StackPanel>
-        </Border>
+            </Border>
+
+            <!--  While the lights are paused  -->
+            <Border Grid.Column="1" Classes="card">
+                <StackPanel>
+                    <StackPanel Margin="0,0,0,6">
+                        <TextBlock
+                            Classes="card-title"
+                            Text="{Binding LocalizationManager.HuePausingCardTitle}"
+                        />
+                        <TextBlock
+                            Classes="card-subtitle"
+                            Text="{Binding LocalizationManager.HuePausingCardSubtitle}"
+                        />
+                    </StackPanel>
+                    <Border Classes="row first">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.HuePauseWithScreenLabel}"
+                            />
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding IsHuePausedWithScreen}"
+                                AutomationProperties.Name="{Binding LocalizationManager.HuePauseWithScreenLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.HuePauseWithScreenTooltip}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <TextBlock
+                                Classes="setting-label"
+                                Text="{Binding LocalizationManager.HuePauseActionLabel}"
+                            />
+                            <controls:TextComboBox
+                                Grid.Column="1"
+                                HorizontalAlignment="Stretch"
+                                SelectedIndex="{Binding HuePauseActionIndex}"
+                                AutomationProperties.Name="{Binding LocalizationManager.HuePauseActionLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.HuePauseActionTooltip}"
+                            >
+                                <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownLeaveOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownRestoreOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownTurnOffOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.HueCustomOption}" />
+                            </controls:TextComboBox>
+                        </Grid>
+                    </Border>
+                    <Panel IsVisible="{Binding IsHuePauseLookShown}">
+                        <Border Classes="sub-row-line" />
+                        <StackPanel Classes="sub-row-stack" Margin="16,2,0,9" Spacing="8">
+                            <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="10">
+                                <TextBlock
+                                    Classes="setting-label sub"
+                                    Text="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                                />
+                                <Slider
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="50"
+                                    x:Name="HuePauseTemperatureSlider"
+                                    Grid.Column="1"
+                                    Classes="temperature"
+                                    LargeChange="500"
+                                    Maximum="{Binding MaximumLookTemperature}"
+                                    Minimum="{Binding MinimumLookTemperature}"
+                                    SmallChange="100"
+                                    Value="{Binding HuePauseTemperature}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                                />
+                                <controls:ValueTextBox
+                                    Grid.Column="2"
+                                    Text="{Binding HuePauseTemperatureText, UpdateSourceTrigger=LostFocus}"
+                                    Theme="{StaticResource ValueTextBox}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                                />
+                            </Grid>
+                            <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="10">
+                                <TextBlock
+                                    Classes="setting-label sub"
+                                    Text="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                                />
+                                <Slider
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="0.01"
+                                    x:Name="HuePauseBrightnessSlider"
+                                    Grid.Column="1"
+                                    Background="{Binding HuePauseTemperature, Converter={x:Static converters:TemperatureToBrightnessTrackConverter.Instance}, ConverterParameter='1800,6500'}"
+                                    Classes="gradient"
+                                    LargeChange="0.1"
+                                    Maximum="1"
+                                    Minimum="0.01"
+                                    SmallChange="0.01"
+                                    Value="{Binding HuePauseBrightness}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                                />
+                                <controls:ValueTextBox
+                                    Grid.Column="2"
+                                    Text="{Binding HuePauseBrightnessText, UpdateSourceTrigger=LostFocus}"
+                                    Theme="{StaticResource ValueTextBox}"
+                                    AutomationProperties.Name="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                                />
+                            </Grid>
+                        </StackPanel>
+                    </Panel>
+                </StackPanel>
+            </Border>
+        </Grid>
 
         <!--  Starting up and shutting down  -->
         <Border Classes="card" IsVisible="{Binding IsHueControlShown}">
-            <StackPanel Orientation="Vertical" Spacing="10">
-                <StackPanel Orientation="Vertical" Spacing="2">
+            <StackPanel>
+                <StackPanel Margin="0,0,0,6">
                     <TextBlock
                         Classes="card-title"
                         Text="{Binding LocalizationManager.HueStartupCardTitle}"
@@ -704,167 +577,118 @@
                     <TextBlock
                         Classes="card-subtitle"
                         Text="{Binding LocalizationManager.HueStartupCardSubtitle}"
-                        TextWrapping="Wrap"
                     />
                 </StackPanel>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ToolTip.Tip="{Binding LocalizationManager.HueTurnOnAtStartTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HueTurnOnAtStartLabel}"
-                    />
-                    <ToggleSwitch
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding IsHueTurnedOnAtStart}"
-                    />
-                </Grid>
-
-                <Grid
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="12"
-                    ToolTip.Tip="{Binding LocalizationManager.HueShutdownTooltip}"
-                >
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Classes="setting-label"
-                        Text="{Binding LocalizationManager.HueShutdownLabel}"
-                        TextWrapping="Wrap"
-                    />
-                    <controls:TextComboBox
-                        Grid.Column="1"
-                        MinWidth="180"
-                        VerticalAlignment="Center"
-                        SelectedIndex="{Binding HueShutdownActionIndex}"
-                    >
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownLeaveOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownRestoreOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownTurnOffOption}" />
-                        <ComboBoxItem Content="{Binding LocalizationManager.HueCustomOption}" />
-                    </controls:TextComboBox>
-                </Grid>
-
-                <!--  The custom look (shown on the lights while one of its sliders is held down)  -->
-                <StackPanel
-                    Margin="16,0,0,0"
-                    IsVisible="{Binding IsHueShutdownLookShown}"
-                    Orientation="Vertical"
-                    Spacing="6"
-                >
-                    <Grid
-                        ColumnDefinitions="Auto,*,Auto"
-                        ColumnSpacing="12"
-                        ToolTip.Tip="{Binding LocalizationManager.HueLookTemperatureTooltip}"
-                    >
+                <Border Classes="row first">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                         <TextBlock
-                            Grid.Column="0"
-                            MinWidth="90"
-                            VerticalAlignment="Center"
-                            Classes="setting-hint"
-                            Text="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                            Classes="setting-label"
+                            Text="{Binding LocalizationManager.HueTurnOnAtStartLabel}"
                         />
-                        <Slider
-                            x:Name="HueShutdownTemperatureSlider"
+                        <ToggleSwitch
                             Grid.Column="1"
-                            IsSnapToTickEnabled="True"
-                            LargeChange="500"
-                            Maximum="{Binding MaximumLookTemperature}"
-                            Minimum="{Binding MinimumLookTemperature}"
-                            SmallChange="50"
-                            TickFrequency="50"
-                            Value="{Binding HueShutdownTemperature}"
-                        />
-                        <controls:ValueTextBox
-                            Grid.Column="2"
-                            MinWidth="56"
-                            Classes="value"
-                            Text="{Binding HueShutdownTemperatureText, UpdateSourceTrigger=LostFocus}"
-                            TextAlignment="Right"
-                            Theme="{DynamicResource CompactTextBox}"
+                            IsChecked="{Binding IsHueTurnedOnAtStart}"
+                            AutomationProperties.Name="{Binding LocalizationManager.HueTurnOnAtStartLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.HueTurnOnAtStartTooltip}"
                         />
                     </Grid>
-                    <Grid
-                        ColumnDefinitions="Auto,*,Auto"
-                        ColumnSpacing="12"
-                        ToolTip.Tip="{Binding LocalizationManager.HueLookBrightnessTooltip}"
-                    >
+                </Border>
+                <Border Classes="row">
+                    <Grid ColumnDefinitions="*,260" ColumnSpacing="12">
                         <TextBlock
-                            Grid.Column="0"
-                            MinWidth="90"
-                            VerticalAlignment="Center"
-                            Classes="setting-hint"
-                            Text="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                            Classes="setting-label"
+                            Text="{Binding LocalizationManager.HueShutdownLabel}"
                         />
-                        <Slider
-                            x:Name="HueShutdownBrightnessSlider"
+                        <controls:TextComboBox
                             Grid.Column="1"
-                            IsSnapToTickEnabled="True"
-                            LargeChange="0.1"
-                            Maximum="1"
-                            Minimum="0.01"
-                            SmallChange="0.01"
-                            TickFrequency="0.01"
-                            Value="{Binding HueShutdownBrightness}"
-                        />
-                        <controls:ValueTextBox
-                            Grid.Column="2"
-                            MinWidth="56"
-                            Classes="value"
-                            Text="{Binding HueShutdownBrightnessText, UpdateSourceTrigger=LostFocus}"
-                            TextAlignment="Right"
-                            Theme="{DynamicResource CompactTextBox}"
-                        />
+                            HorizontalAlignment="Stretch"
+                            SelectedIndex="{Binding HueShutdownActionIndex}"
+                            AutomationProperties.Name="{Binding LocalizationManager.HueShutdownLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.HueShutdownTooltip}"
+                        >
+                            <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownLeaveOption}" />
+                            <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownRestoreOption}" />
+                            <ComboBoxItem Content="{Binding LocalizationManager.HueShutdownTurnOffOption}" />
+                            <ComboBoxItem Content="{Binding LocalizationManager.HueCustomOption}" />
+                        </controls:TextComboBox>
                     </Grid>
-                </StackPanel>
+                </Border>
+                <Panel IsVisible="{Binding IsHueShutdownLookShown}">
+                    <Border Classes="sub-row-line" />
+                    <StackPanel Margin="16,2,0,9" Spacing="8">
+                        <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="10">
+                            <TextBlock
+                                Classes="setting-label sub"
+                                Text="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                            />
+                            <Slider
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="50"
+                                x:Name="HueShutdownTemperatureSlider"
+                                Grid.Column="1"
+                                Classes="temperature"
+                                LargeChange="500"
+                                Maximum="{Binding MaximumLookTemperature}"
+                                Minimum="{Binding MinimumLookTemperature}"
+                                SmallChange="100"
+                                Value="{Binding HueShutdownTemperature}"
+                                AutomationProperties.Name="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="2"
+                                Text="{Binding HueShutdownTemperatureText, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                AutomationProperties.Name="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                            />
+                        </Grid>
+                        <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="10">
+                            <TextBlock
+                                Classes="setting-label sub"
+                                Text="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                            />
+                            <Slider
+                                IsSnapToTickEnabled="True"
+                                TickFrequency="0.01"
+                                x:Name="HueShutdownBrightnessSlider"
+                                Grid.Column="1"
+                                Background="{Binding HueShutdownTemperature, Converter={x:Static converters:TemperatureToBrightnessTrackConverter.Instance}, ConverterParameter='1800,6500'}"
+                                Classes="gradient"
+                                LargeChange="0.1"
+                                Maximum="1"
+                                Minimum="0.01"
+                                SmallChange="0.01"
+                                Value="{Binding HueShutdownBrightness}"
+                                AutomationProperties.Name="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                            />
+                            <controls:ValueTextBox
+                                Grid.Column="2"
+                                Text="{Binding HueShutdownBrightnessText, UpdateSourceTrigger=LostFocus}"
+                                Theme="{StaticResource ValueTextBox}"
+                                AutomationProperties.Name="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                            />
+                        </Grid>
+                    </StackPanel>
+                </Panel>
+                <Border Classes="row" IsVisible="{Binding IsHuePaired}">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button
+                            Classes="danger"
+                            Command="{Binding ForgetHueBridgeCommand}"
+                            Theme="{StaticResource GhostButton}"
+                            ToolTip.Tip="{Binding LocalizationManager.HueForgetBridgeTooltip}"
+                        >
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <materialIcons:MaterialIcon
+                                    Width="15"
+                                    Height="15"
+                                    Kind="LinkVariantOff"
+                                />
+                                <TextBlock Text="{Binding LocalizationManager.HueForgetBridgeButton}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
-
-        <!--  Reset this tab's settings, and forget the bridge (at the very end, so that they
-              aren't clicked by accident)  -->
-        <StackPanel
-            Margin="0,4,0,0"
-            HorizontalAlignment="Left"
-            Orientation="Horizontal"
-            Spacing="4"
-        >
-            <Button
-                AutomationProperties.Name="{Binding LocalizationManager.ResetTooltip}"
-                Padding="10,6"
-                Command="{Binding ResetTabCommand}"
-                Foreground="{DynamicResource TextMutedBrush}"
-                Theme="{DynamicResource MaterialFlatButton}"
-                ToolTip.Tip="{Binding LocalizationManager.ResetTooltip}"
-            >
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <materialIcons:MaterialIcon Width="16" Height="16" Kind="Restore" />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Text="{Binding ResetTabButtonText}"
-                    />
-                </StackPanel>
-            </Button>
-            <Button
-                AutomationProperties.Name="{Binding LocalizationManager.HueForgetBridgeTooltip}"
-                Padding="10,6"
-                Command="{Binding ForgetHueBridgeCommand}"
-                Foreground="{DynamicResource TextMutedBrush}"
-                Theme="{DynamicResource MaterialFlatButton}"
-                ToolTip.Tip="{Binding LocalizationManager.HueForgetBridgeTooltip}"
-            >
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <materialIcons:MaterialIcon Width="16" Height="16" Kind="LinkVariantOff" />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Text="{Binding LocalizationManager.HueForgetBridgeButton}"
-                    />
-                </StackPanel>
-            </Button>
-        </StackPanel>
     </StackPanel>
 </UserControl>

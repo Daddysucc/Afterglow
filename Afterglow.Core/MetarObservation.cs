@@ -26,21 +26,32 @@ public sealed record MetarObservation(
     double? Dust,
     double? TemperatureC,
     double? DewPointC,
-    double? PressureHpa
+    bool IsVisibilityLowerBound = false
 )
 {
     private const double DegToRad = Math.PI / 180.0;
 
+    /// <summary>
+    /// The request for the stations around a location: a box around it rounded to 0.1° (about
+    /// 10 km), as the other weather requests are, so that the exact location isn't sent. The box
+    /// is wide enough to take in every station within reach of the location itself, and the
+    /// nearest one is picked from them here (see <see cref="ParseNearest" />).
+    /// </summary>
     public static string BuildBboxUrl(GeoLocation location)
     {
-        var dLat = 0.45;
-        var cosLat = Math.Max(0.20, Math.Cos(location.Latitude * DegToRad));
-        var dLon = Math.Clamp(0.45 / cosLat, 0.45, 1.40);
+        var latitude = Math.Round(location.Latitude, 1, MidpointRounding.AwayFromZero);
+        var longitude = Math.Round(location.Longitude, 1, MidpointRounding.AwayFromZero);
 
-        var minLat = Math.Clamp(location.Latitude - dLat, -89.9, 89.9);
-        var maxLat = Math.Clamp(location.Latitude + dLat, -89.9, 89.9);
-        var minLon = Math.Clamp(location.Longitude - dLon, -180.0, 180.0);
-        var maxLon = Math.Clamp(location.Longitude + dLon, -180.0, 180.0);
+        // (half a degree: the 0.45° around the location itself, plus what rounding may have
+        // moved it by)
+        var dLat = 0.5;
+        var cosLat = Math.Max(0.20, Math.Cos(latitude * DegToRad));
+        var dLon = Math.Clamp(0.5 / cosLat, 0.5, 1.45);
+
+        var minLat = Math.Clamp(latitude - dLat, -89.9, 89.9);
+        var maxLat = Math.Clamp(latitude + dLat, -89.9, 89.9);
+        var minLon = Math.Clamp(longitude - dLon, -180.0, 180.0);
+        var maxLon = Math.Clamp(longitude + dLon, -180.0, 180.0);
 
         return string.Create(
             CultureInfo.InvariantCulture,
@@ -104,18 +115,19 @@ public sealed record MetarObservation(
 
             var stationId = TryGetString(item, "icaoId", out var id) ? id : "METAR";
             var (low, mid, high) = ParseClouds(item);
-            var visMeters = ParseVisibilityMeters(item);
+            var (visMeters, isVisLowerBound) = ParseVisibilityMeters(item);
             var wx = TryGetString(item, "wxString", out var wxRaw)
                 ? wxRaw.ToUpperInvariant()
                 : string.Empty;
 
-            var (rain, snow, storm, fog, haze, smoke, dust) = DecodeWxString(wx, visMeters);
+            var (rain, snow, storm, fog, haze, smoke, dust) = DecodeWxString(
+                wx,
+                visMeters,
+                isVisLowerBound
+            );
 
             double? tempC = TryGetDouble(item, "temp", out var tVal) ? tVal : null;
             double? dewC = TryGetDouble(item, "dewp", out var dVal) ? dVal : null;
-            double? pressure = null;
-            if (TryGetDouble(item, "altim", out var altimVal) && altimVal > 10.0)
-                pressure = altimVal < 100.0 ? altimVal * 33.8639 : altimVal;
 
             var score = distKm + ageMinutes * 0.25;
             if (score < bestScore)
@@ -139,7 +151,7 @@ public sealed record MetarObservation(
                     dust,
                     tempC,
                     dewC,
-                    pressure
+                    isVisLowerBound
                 );
             }
         }
@@ -194,12 +206,22 @@ public sealed record MetarObservation(
             ? Math.Max(baseConditions.Dust, Lerp(baseConditions.Dust, Dust.Value, weight))
             : baseConditions.Dust;
 
-        var visKm = VisibilityMeters.HasValue
-            ? Lerp(
-                baseConditions.VisibilityKm ?? VisibilityMeters.Value / 1000.0,
-                VisibilityMeters.Value / 1000.0,
-                weight * 0.7
-            )
+        // ("6+ miles" and the like only say it's at least that far: it can raise how far the
+        // forecast says one can see, but not lower it)
+        var visKm =
+            VisibilityMeters.HasValue && IsVisibilityLowerBound
+                ? (
+                    baseConditions.VisibilityKm is { } baseVis
+                    && baseVis < VisibilityMeters.Value / 1000.0
+                        ? Lerp(baseVis, VisibilityMeters.Value / 1000.0, weight * 0.7)
+                        : baseConditions.VisibilityKm
+                )
+            : VisibilityMeters.HasValue
+                ? Lerp(
+                    baseConditions.VisibilityKm ?? VisibilityMeters.Value / 1000.0,
+                    VisibilityMeters.Value / 1000.0,
+                    weight * 0.7
+                )
             : baseConditions.VisibilityKm;
         var tempC = TemperatureC.HasValue
             ? Lerp(
@@ -211,9 +233,8 @@ public sealed record MetarObservation(
         var dewC = DewPointC.HasValue
             ? Lerp(baseConditions.DewPointC ?? DewPointC.Value, DewPointC.Value, weight * 0.7)
             : baseConditions.DewPointC;
-        var press = PressureHpa.HasValue
-            ? Lerp(baseConditions.PressureHpa ?? PressureHpa.Value, PressureHpa.Value, weight * 0.7)
-            : baseConditions.PressureHpa;
+        // (pressure isn't blended: the station reports it reduced to sea level, while the sky
+        // needs it at the ground, which the forecast already gives or the altitude works out)
 
         var maxCld = Math.Max(low, Math.Max(mid * 0.75, high * 0.4));
         var obsThickness = Math.Clamp(
@@ -242,7 +263,6 @@ public sealed record MetarObservation(
             VisibilityKm = visKm,
             TemperatureC = tempC,
             DewPointC = dewC,
-            PressureHpa = press,
         };
     }
 
@@ -257,7 +277,8 @@ public sealed record MetarObservation(
         double? low = null;
         double? mid = null;
         double? high = null;
-        var sawExplicitClear = false;
+        var sawSkyClear = false;
+        var sawLowClear = false;
 
         foreach (var layer in cloudsEl.EnumerateArray())
         {
@@ -267,9 +288,19 @@ public sealed record MetarObservation(
             var cover = TryGetString(layer, "cover", out var cov)
                 ? cov.ToUpperInvariant()
                 : string.Empty;
-            if (cover is "CLR" or "SKC" or "NCD" or "CAVOK")
+
+            // SKC: an observer saw the whole sky clear. CLR and NCD come from automated stations,
+            // which only detect clouds below about 12,000 ft, and CAVOK only rules out clouds
+            // below 5,000 ft: those say nothing about mid or high clouds.
+            if (cover is "SKC")
             {
-                sawExplicitClear = true;
+                sawSkyClear = true;
+                continue;
+            }
+
+            if (cover is "CLR" or "NCD" or "CAVOK")
+            {
+                sawLowClear = true;
                 continue;
             }
 
@@ -294,30 +325,46 @@ public sealed record MetarObservation(
                 high = Math.Max(high ?? 0.0, amount);
         }
 
-        if (sawExplicitClear && !low.HasValue && !mid.HasValue && !high.HasValue)
+        if (sawSkyClear && !low.HasValue && !mid.HasValue && !high.HasValue)
             return (0.0, 0.0, 0.0);
 
-        if (low.HasValue || mid.HasValue || high.HasValue)
-            return (low ?? 0.0, mid ?? 0.0, high ?? 0.0);
+        // A layer that was seen means the station saw no cloud below it. Layers above the
+        // highest one reported are left unknown (hidden behind it, or out of the sensor's
+        // range), so the forecast decides them.
+        if (high.HasValue)
+            mid ??= 0.0;
+        if (mid.HasValue || high.HasValue || sawLowClear)
+            low ??= 0.0;
 
-        return (null, null, null);
+        return (low, mid, high);
     }
 
-    private static double? ParseVisibilityMeters(JsonElement item)
+    // Visibility at or beyond what stations report as their limit (10 statute miles, or 9999 m,
+    // given as about 6 miles) means "at least that far"
+    private const double ReportedVisibilityLimitMeters = 9600.0;
+
+    // The visibility in meters, and whether it's only a lower bound ("6+", "P6SM", "10", 9999 m):
+    // the air could be clearer than that
+    private static (double? Meters, bool IsLowerBound) ParseVisibilityMeters(JsonElement item)
     {
         if (!item.TryGetProperty("visib", out var visEl))
-            return null;
+            return (null, false);
 
         if (visEl.ValueKind == JsonValueKind.Number && visEl.TryGetDouble(out var milesNum))
-            return Math.Max(0.0, milesNum * 1609.34);
+        {
+            var meters = Math.Max(0.0, milesNum * 1609.34);
+            return (meters, meters >= ReportedVisibilityLimitMeters);
+        }
 
         if (visEl.ValueKind == JsonValueKind.String)
         {
             var raw = visEl.GetString()?.Trim();
             if (string.IsNullOrEmpty(raw))
-                return null;
+                return (null, false);
 
-            var clean = raw.ToUpperInvariant().TrimStart('M', 'P').TrimEnd('+');
+            var upper = raw.ToUpperInvariant();
+            var isMarkedLowerBound = upper.StartsWith('P') || upper.EndsWith('+');
+            var clean = upper.TrimStart('M', 'P').TrimEnd('+');
             if (clean.EndsWith("SM", StringComparison.Ordinal))
                 clean = clean[..^2].Trim();
 
@@ -351,7 +398,7 @@ public sealed record MetarObservation(
                         continue;
                     }
 
-                    return null;
+                    return (null, false);
                 }
 
                 if (
@@ -368,15 +415,18 @@ public sealed record MetarObservation(
                 }
                 else
                 {
-                    return null;
+                    return (null, false);
                 }
             }
 
             if (parsedAny)
-                return Math.Max(0.0, totalMiles * 1609.34);
+            {
+                var meters = Math.Max(0.0, totalMiles * 1609.34);
+                return (meters, isMarkedLowerBound || meters >= ReportedVisibilityLimitMeters);
+            }
         }
 
-        return null;
+        return (null, false);
     }
 
     private static (
@@ -387,7 +437,7 @@ public sealed record MetarObservation(
         double? Haze,
         double? Smoke,
         double? Dust
-    ) DecodeWxString(string wx, double? visMeters)
+    ) DecodeWxString(string wx, double? visMeters, bool isVisLowerBound = false)
     {
         double? rain = null;
         double? snow = null;
@@ -397,58 +447,185 @@ public sealed record MetarObservation(
         double? smoke = null;
         double? dust = null;
 
-        var isHeavy = wx.Contains('+', StringComparison.Ordinal);
-        var isLight = wx.Contains('-', StringComparison.Ordinal);
+        static double ByIntensity(
+            bool isHeavy,
+            bool isLight,
+            double heavy,
+            double light,
+            double moderate
+        ) =>
+            isHeavy ? heavy
+            : isLight ? light
+            : moderate;
 
-        if (wx.Contains("TS", StringComparison.Ordinal))
+        static double? Max(double? a, double b) => a is { } v ? Math.Max(v, b) : b;
+
+        var hasPrecipitation = false;
+        var hasThunderstorm = false;
+        var hasHail = false;
+        var isThunderstormHeavy = false;
+
+        // Each group is one weather report: an intensity ('-' light, '+' heavy), "VC" if it's in
+        // the vicinity rather than at the station, descriptors (e.g. "SH" showers, "TS"
+        // thunderstorm, "MI" shallow, "BL" blowing), and the phenomena themselves, two letters
+        // each (e.g. "-SHRA", "+TSRAGR", "VCFG", "BCFG", "BLSN")
+        foreach (var group in wx.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            storm = wx.Contains("GR", StringComparison.Ordinal) || isHeavy ? 0.95 : 0.78;
-            rain ??= 0.65;
+            var token = group;
+            var isHeavy = token.StartsWith('+');
+            var isLight = token.StartsWith('-');
+            if (isHeavy || isLight)
+                token = token[1..];
+
+            var isVicinity = token.StartsWith("VC", StringComparison.Ordinal);
+            if (isVicinity)
+                token = token[2..];
+
+            var isShallowOrPatchy = false;
+            var isBlowingOrDrifting = false;
+            var isThunderstorm = false;
+            while (
+                token.Length >= 2
+                && token[..2] is "MI" or "BC" or "PR" or "DR" or "BL" or "SH" or "TS" or "FZ"
+            )
+            {
+                switch (token[..2])
+                {
+                    case "MI" or "BC" or "PR":
+                        isShallowOrPatchy = true;
+                        break;
+                    case "DR" or "BL":
+                        isBlowingOrDrifting = true;
+                        break;
+                    case "TS":
+                        isThunderstorm = true;
+                        break;
+                }
+
+                token = token[2..];
+            }
+
+            // Nearby, not here: only a thunderstorm nearby leaves a mark (a darker sky that way),
+            // too faint to call the sky stormy
+            if (isVicinity)
+            {
+                if (isThunderstorm)
+                    storm = Max(storm, 0.25);
+
+                continue;
+            }
+
+            if (isThunderstorm)
+            {
+                hasThunderstorm = true;
+                isThunderstormHeavy |= isHeavy;
+            }
+
+            for (var i = 0; i + 1 < token.Length; i += 2)
+            {
+                switch (token.Substring(i, 2))
+                {
+                    case "RA":
+                        hasPrecipitation = true;
+                        rain = Max(rain, ByIntensity(isHeavy, isLight, 0.90, 0.28, 0.60));
+                        break;
+
+                    case "DZ":
+                        hasPrecipitation = true;
+                        rain = Max(rain, 0.25);
+                        break;
+
+                    case "UP":
+                        hasPrecipitation = true;
+                        rain = Max(rain, 0.28);
+                        break;
+
+                    case "GR"
+                    or "GS":
+                        hasPrecipitation = true;
+                        hasHail = true;
+                        rain = Max(rain, ByIntensity(isHeavy, isLight, 0.90, 0.28, 0.60));
+                        break;
+
+                    // (snow blown or drifting along the ground isn't falling from the sky)
+                    case "SN"
+                    or "SG"
+                    or "PL" when !isBlowingOrDrifting:
+                        hasPrecipitation = true;
+                        snow = Max(snow, ByIntensity(isHeavy, isLight, 0.85, 0.30, 0.60));
+                        break;
+
+                    case "IC":
+                        hasPrecipitation = true;
+                        snow = Max(snow, 0.30);
+                        break;
+
+                    case "FG":
+                        // Shallow fog, or fog in patches or partly covering the station, leaves
+                        // most of the sky clear
+                        fog = Max(fog, isShallowOrPatchy ? 0.30 : 0.85);
+                        break;
+
+                    case "BR":
+                        fog = Max(fog, 0.42);
+                        break;
+
+                    case "HZ":
+                        haze = Max(haze, 0.55);
+                        break;
+
+                    case "FU"
+                    or "VA":
+                        smoke = Max(smoke, 0.75);
+                        break;
+
+                    case "DU"
+                    or "SA":
+                        dust = Max(dust, 0.78);
+                        break;
+
+                    case "SS"
+                    or "DS":
+                        dust = Max(dust, 0.90);
+                        break;
+                }
+            }
         }
 
-        if (wx.Contains("RA", StringComparison.Ordinal))
-            rain = isHeavy ? 0.90 : (isLight ? 0.28 : 0.60);
-        else if (wx.Contains("DZ", StringComparison.Ordinal))
-            rain = 0.25;
-        else if (string.IsNullOrEmpty(wx))
+        if (hasThunderstorm)
+        {
+            storm = Max(storm, hasHail || isThunderstormHeavy ? 0.95 : 0.78);
+
+            // (a thunderstorm reported without its precipitation still comes with heavy cloud)
+            if (!hasPrecipitation)
+                rain = Max(rain, 0.65);
+        }
+
+        // A report that names no precipitation means there's none falling at the station
+        if (!hasPrecipitation && !hasThunderstorm)
+        {
             rain = 0.0;
-
-        if (
-            wx.Contains("SN", StringComparison.Ordinal)
-            || wx.Contains("SG", StringComparison.Ordinal)
-        )
-            snow = isHeavy ? 0.85 : (isLight ? 0.30 : 0.60);
-        else if (string.IsNullOrEmpty(wx))
             snow = 0.0;
-
-        if (wx.Contains("FG", StringComparison.Ordinal))
-            fog = 0.85;
-        else if (wx.Contains("BR", StringComparison.Ordinal))
-            fog = 0.42;
+        }
 
         if (visMeters.HasValue)
         {
             var fogVis = Math.Clamp((4000.0 - visMeters.Value) / 3800.0, 0.0, 1.0);
             fog = Math.Max(fog ?? 0.0, fogVis);
+
+            // (haze is only worked out from a measured visibility: "at least 6 miles" says
+            // nothing about it)
             if (
-                visMeters.Value >= 4000.0
+                !isVisLowerBound
+                && visMeters.Value >= 4000.0
                 && visMeters.Value < 12000.0
-                && !wx.Contains("RA", StringComparison.Ordinal)
+                && !hasPrecipitation
             )
-                haze = Math.Clamp((12000.0 - visMeters.Value) / 12000.0, 0.0, 0.45);
+                haze = Math.Max(
+                    haze ?? 0.0,
+                    Math.Clamp((12000.0 - visMeters.Value) / 12000.0, 0.0, 0.45)
+                );
         }
-
-        if (wx.Contains("HZ", StringComparison.Ordinal))
-            haze = Math.Max(haze ?? 0.0, 0.55);
-
-        if (wx.Contains("FU", StringComparison.Ordinal))
-            smoke = 0.75;
-
-        if (
-            wx.Contains("DU", StringComparison.Ordinal)
-            || wx.Contains("SA", StringComparison.Ordinal)
-        )
-            dust = 0.78;
 
         return (rain, snow, storm, fog, haze, smoke, dust);
     }

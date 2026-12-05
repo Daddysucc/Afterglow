@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Afterglow.Core;
 using Afterglow.Localization;
 using Afterglow.Services;
+using Afterglow.Utils;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PowerKit;
@@ -59,6 +61,100 @@ public partial class CycleSettingsTabViewModel : SettingsTabViewModelBase
 
     public override string DisplayName => LocalizationManager.CycleTabName;
 
+    // Whether the sun rises and sets today, or stays up (or down) all day near the poles, when
+    // the cycle stays in the day (or the night) all day
+    private SolarDayKind DayKind => _dashboard?.SolarDayKind ?? SolarDayKind.Normal;
+
+    // e.g. "Sunrise to sunset", or "Not today: the sun doesn't rise"
+    public string DaySubtitle =>
+        DayKind switch
+        {
+            SolarDayKind.MidnightSun => LocalizationManager.AllDaySunDoesntSetText,
+            SolarDayKind.PolarNight => LocalizationManager.NotTodaySunDoesntRiseText,
+            _ => LocalizationManager.DayCardSubtitle,
+        };
+
+    // The night's subtitle: from bedtime, or from sunset without an evening
+    public string NightSubtitle =>
+        DayKind == SolarDayKind.MidnightSun ? LocalizationManager.NotTodaySunDoesntSetText
+        : DayKind == SolarDayKind.PolarNight ? LocalizationManager.AllDaySunDoesntRiseText
+        : IsEveningIncludedToday
+            // (e.g. "23:00 to sunrise")
+            ? string.Format(
+                LocalizationManager.NightCardSubtitle,
+                SettingsService.NightStartTime.ToString("t", CultureInfo.CurrentCulture)
+            )
+        : LocalizationManager.NightCardSubtitleWithoutEvening;
+
+    // e.g. "Sunset to", before the bedtime box
+    public string EveningSubtitlePrefix => LocalizationManager.EveningUntilLabel;
+
+    // Whether the evening is part of today's cycle: it's left out while it's turned off, and when
+    // bedtime comes before the sunset transition has finished
+    private bool IsEveningIncludedToday =>
+        IsEveningConfigurationEnabled
+        && DayKind == SolarDayKind.Normal
+        && _dashboard?.Schedule.IsEveningIncluded != false;
+
+    // Turned on, but left out today (said under the evening, so that it isn't a mystery)
+    public bool IsEveningSkipped => IsEveningConfigurationEnabled && !IsEveningIncludedToday;
+
+    // When automatic grayscale is on, e.g. "From 22:00 until 07:32"
+    public string GrayscaleScheduleSummary
+    {
+        get
+        {
+            if (_dashboard is not { } dashboard)
+                return "";
+
+            // (the cycle stays in the day, or the night, all day when the sun doesn't set or rise)
+            if (
+                DayKind != SolarDayKind.Normal
+                && SettingsService.GrayscaleSchedule
+                    is GrayscaleSchedule.NightOnly
+                        or GrayscaleSchedule.EveningAndNight
+            )
+            {
+                return DayKind == SolarDayKind.MidnightSun
+                    ? LocalizationManager.NotTodaySunDoesntSetText
+                    : LocalizationManager.AllDaySunDoesntRiseText;
+            }
+
+            string Time(TimeOnly time) => time.ToString("t", CultureInfo.CurrentCulture);
+
+            var sunrise = dashboard.SolarTimes.Sunrise;
+            var sunset = dashboard.SolarTimes.Sunset;
+            var nightStart = IsEveningIncludedToday ? SettingsService.NightStartTime : sunset;
+
+            return SettingsService.GrayscaleSchedule switch
+            {
+                GrayscaleSchedule.Off => LocalizationManager.GrayscaleSummaryOffText,
+                GrayscaleSchedule.NightOnly => string.Format(
+                    LocalizationManager.GrayscaleSummaryRangeText,
+                    Time(nightStart),
+                    Time(sunrise)
+                ),
+                GrayscaleSchedule.EveningAndNight => string.Format(
+                    LocalizationManager.GrayscaleSummaryRangeText,
+                    Time(sunset),
+                    Time(sunrise)
+                ),
+                _ => LocalizationManager.GrayscaleSummaryAlwaysText,
+            };
+        }
+    }
+
+    public string EveningSkippedText =>
+        DayKind == SolarDayKind.MidnightSun ? LocalizationManager.NotTodaySunDoesntSetText
+        : DayKind == SolarDayKind.PolarNight ? LocalizationManager.NotTodaySunDoesntRiseText
+        : _dashboard is { } dashboard
+            ? EveningSkipNote.Format(
+                LocalizationManager,
+                SettingsService.NightStartTime,
+                dashboard.Schedule
+            )
+        : "";
+
     protected override void ResetTabSettings(SettingsService defaults)
     {
         SettingsService.DayConfiguration = defaults.DayConfiguration;
@@ -94,23 +190,22 @@ public partial class CycleSettingsTabViewModel : SettingsTabViewModelBase
         set => SettingsService.IsConfigurationSmoothingEnabled = value;
     }
 
-    // This value is used for slider bounds, but it's not an actual restriction
-    public double RecommendedMaximumDayTemperature => Math.Max(6600, DayTemperature);
-
-    // This value is used for slider bounds, but it's not an actual restriction
-    public double RecommendedMinimumDayTemperature => Math.Min(2500, DayTemperature);
-
     public double DayTemperature
     {
         get => SettingsService.DayConfiguration.Temperature;
         set => SettingsService.SetStageTemperature(CycleStage.Day, value);
     }
 
-    // This value is used for slider bounds, but it's not an actual restriction
-    public double RecommendedMaximumEveningTemperature => Math.Max(6600, EveningTemperature);
-
-    // This value is used for slider bounds, but it's not an actual restriction
-    public double RecommendedMinimumEveningTemperature => Math.Min(2500, EveningTemperature);
+    // What its slider shows (a temperature typed in beyond the slider's range leaves it at its end)
+    public double DaySliderTemperature
+    {
+        get => SliderTemperature.ToSlider(DayTemperature);
+        set
+        {
+            if (SliderTemperature.IsChange(value, DayTemperature))
+                DayTemperature = value;
+        }
+    }
 
     public double EveningTemperature
     {
@@ -118,16 +213,32 @@ public partial class CycleSettingsTabViewModel : SettingsTabViewModelBase
         set => SettingsService.SetStageTemperature(CycleStage.Evening, value);
     }
 
-    // This value is used for slider bounds, but it's not an actual restriction
-    public double RecommendedMaximumNightTemperature => Math.Max(6600, NightTemperature);
-
-    // This value is used for slider bounds, but it's not an actual restriction
-    public double RecommendedMinimumNightTemperature => Math.Min(2500, NightTemperature);
+    // What its slider shows (a temperature typed in beyond the slider's range leaves it at its end)
+    public double EveningSliderTemperature
+    {
+        get => SliderTemperature.ToSlider(EveningTemperature);
+        set
+        {
+            if (SliderTemperature.IsChange(value, EveningTemperature))
+                EveningTemperature = value;
+        }
+    }
 
     public double NightTemperature
     {
         get => SettingsService.NightConfiguration.Temperature;
         set => SettingsService.SetStageTemperature(CycleStage.Night, value);
+    }
+
+    // What its slider shows (a temperature typed in beyond the slider's range leaves it at its end)
+    public double NightSliderTemperature
+    {
+        get => SliderTemperature.ToSlider(NightTemperature);
+        set
+        {
+            if (SliderTemperature.IsChange(value, NightTemperature))
+                NightTemperature = value;
+        }
     }
 
     public double DayBrightness

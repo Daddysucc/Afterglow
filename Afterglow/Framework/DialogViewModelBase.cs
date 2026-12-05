@@ -21,6 +21,8 @@ public abstract partial class DialogViewModelBase<T> : ViewModelBase
     }
 
     public async Task<T> WaitForCloseAsync() => await _closeTcs.Task;
+
+    public bool IsClosed => _closeTcs.Task.IsCompleted;
 }
 
 public abstract class DialogViewModelBase : DialogViewModelBase<bool?>;

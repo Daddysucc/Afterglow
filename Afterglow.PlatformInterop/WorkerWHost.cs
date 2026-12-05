@@ -48,19 +48,50 @@ public sealed partial class WorkerWHost : IDisposable
     private const uint RdwInvalidate = 0x0001;
     private const uint RdwErase = 0x0004;
     private const uint RdwAllChildren = 0x0080;
-    private const uint RdwUpdateNow = 0x0100;
     private const nint DpiAwarenessContextPerMonitorAwareV2 = -4;
     private const uint QsAllInput = 0x04FF;
     private const uint MwmoInputAvailable = 0x0004;
+
+    // (the range also covers EVENT_OBJECT_SHOW, 0x8002)
+    private const uint EventObjectDestroy = 0x8001;
+    private const uint EventObjectHide = 0x8003;
+
+    // Windows coming and going in front of the desktop: the foreground changing, a window moved
+    // or resized, and a window minimized (each hooked on its own, as the events between them, e.g.
+    // scrolling in any app, would only wake the render thread for nothing)
+    private const uint EventSystemForeground = 0x0003;
+    private const uint EventSystemMoveSizeEnd = 0x000B;
+    private const uint EventSystemMinimizeStart = 0x0016;
+    private const uint WinEventOutOfContext = 0x0000;
+    private const uint WinEventSkipOwnProcess = 0x0002;
+    private const int ObjIdWindow = 0;
+    private const int ChildIdSelf = 0;
 
     private static readonly nint HwndBottom = 1;
 
     private delegate nint WndProcDelegate(nint hWnd, uint msg, nint wParam, nint lParam);
 
+    private delegate void WinEventDelegate(
+        nint hWinEventHook,
+        uint eventType,
+        nint hwnd,
+        int idObject,
+        int idChild,
+        uint idEventThread,
+        uint dwmsEventTime
+    );
+
     private delegate bool EnumWindowsDelegate(nint hWnd, nint lParam);
 
     private readonly WndProcDelegate _wndProcDelegate;
+    private readonly WinEventDelegate _winEventDelegate;
     private readonly uint _taskbarCreatedMsg;
+    private nint _parentEventHook;
+    private readonly WinEventDelegate _revealEventDelegate;
+    private nint _foregroundEventHook;
+    private nint _moveSizeEventHook;
+    private nint _minimizeEventHook;
+    private uint _parentEventHookThread;
     private string? _className;
     private string? _watcherClassName;
     private nint _hwnd;
@@ -74,16 +105,74 @@ public sealed partial class WorkerWHost : IDisposable
 
     public event EventHandler? SurfaceInvalidated;
 
+    /// <summary>
+    /// A window in front of the desktop may have just moved out of the way (minimized, moved,
+    /// resized or sent behind another), showing the desktop. Raised on the thread that made the
+    /// host, while it pumps messages.
+    /// </summary>
+    public event EventHandler? DesktopMayBeRevealed;
+
     public WorkerWHost()
     {
         TrySetPerMonitorV2DpiAwareness();
         _wndProcDelegate = WindowProc;
+        _winEventDelegate = OnParentWinEvent;
         _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
         VirtualBounds = QueryVirtualBounds();
 
         CreateWatcherWindow();
         CreateHostWindow();
         SyncWithDesktop(forceReattach: true);
+
+        // (out of context, so delivered through this thread's message queue like the parent's)
+        _revealEventDelegate = OnRevealWinEvent;
+        _foregroundEventHook = SetWinEventHook(
+            EventSystemForeground,
+            EventSystemForeground,
+            0,
+            _revealEventDelegate,
+            0,
+            0,
+            WinEventOutOfContext | WinEventSkipOwnProcess
+        );
+        _moveSizeEventHook = SetWinEventHook(
+            EventSystemMoveSizeEnd,
+            EventSystemMoveSizeEnd,
+            0,
+            _revealEventDelegate,
+            0,
+            0,
+            WinEventOutOfContext | WinEventSkipOwnProcess
+        );
+        _minimizeEventHook = SetWinEventHook(
+            EventSystemMinimizeStart,
+            EventSystemMinimizeStart,
+            0,
+            _revealEventDelegate,
+            0,
+            0,
+            WinEventOutOfContext | WinEventSkipOwnProcess
+        );
+    }
+
+    private void OnRevealWinEvent(
+        nint hWinEventHook,
+        uint eventType,
+        nint hwnd,
+        int idObject,
+        int idChild,
+        uint idEventThread,
+        uint dwmsEventTime
+    )
+    {
+        if (
+            _disposed
+            || eventType
+                is not (EventSystemForeground or EventSystemMoveSizeEnd or EventSystemMinimizeStart)
+        )
+            return;
+
+        DesktopMayBeRevealed?.Invoke(this, EventArgs.Empty);
     }
 
     public bool ConsumePendingForceReattach() =>
@@ -193,11 +282,12 @@ public sealed partial class WorkerWHost : IDisposable
             if (expectedParent == 0)
                 expectedParent = progman;
 
+            // (only this window's own visibility counts here: IsWindowVisible is also false while
+            // Explorer has the layer it lives in hidden, which isn't something re-attaching fixes,
+            // and the sky's content survives until the layer is shown again)
+            var isReparented = handleChanged || GetParent(_hwnd) != expectedParent;
             var needsAttach =
-                handleChanged
-                || _parentHwnd != expectedParent
-                || GetParent(_hwnd) != expectedParent
-                || !IsWindowVisible(_hwnd);
+                isReparented || _parentHwnd != expectedParent || !HasVisibleStyle(_hwnd);
 
             if (needsAttach)
             {
@@ -205,9 +295,11 @@ public sealed partial class WorkerWHost : IDisposable
                 if (GetParent(_hwnd) != expectedParent)
                     SetParent(_hwnd, expectedParent);
 
+                parentChanged = isReparented || _parentHwnd != expectedParent;
                 _parentHwnd = expectedParent;
-                parentChanged = true;
             }
+
+            WatchParentThread();
         }
 
         if (_parentHwnd == 0 || !IsWindow(_parentHwnd))
@@ -248,6 +340,10 @@ public sealed partial class WorkerWHost : IDisposable
         return new DesktopSyncResult(handleChanged, parentChanged, boundsChanged, isParentAligned);
     }
 
+    /// <summary>
+    /// Whether the sky window is still where it was put, and shown. Explorer hiding the layer it
+    /// lives in doesn't count against it: that's waited out (see <see cref="SurfaceInvalidated" />).
+    /// </summary>
     public bool IsAttachedAndVisible() =>
         !_disposed
         && _hwnd != 0
@@ -255,7 +351,16 @@ public sealed partial class WorkerWHost : IDisposable
         && _parentHwnd != 0
         && IsWindow(_parentHwnd)
         && GetParent(_hwnd) == _parentHwnd
-        && IsWindowVisible(_hwnd);
+        && HasVisibleStyle(_hwnd);
+
+    private static bool HasVisibleStyle(nint hwnd)
+    {
+        var style =
+            IntPtr.Size == 8
+                ? unchecked((uint)(long)NativeMethods.GetWindowLongPtr(hwnd, GwlStyle))
+                : unchecked((uint)NativeMethods.GetWindowLong32(hwnd, GwlStyle));
+        return (style & WsVisible) != 0;
+    }
 
     public bool EnsureAttached()
     {
@@ -406,6 +511,74 @@ public sealed partial class WorkerWHost : IDisposable
         return childWorker != 0 ? childWorker : progman;
     }
 
+    /// <summary>
+    /// Explorer can hide or destroy the window the sky lives in (e.g. while rebuilding the desktop)
+    /// without broadcasting anything, which leaves the real wallpaper showing until the next
+    /// check. Watching the desktop thread's window events (destroyed, shown, hidden) catches that
+    /// the moment it happens, and the moment the layer comes back. Hooks only that one thread
+    /// (not all of Explorer), so it stays quiet while idle.
+    /// </summary>
+    private void WatchParentThread()
+    {
+        var thread =
+            _parentHwnd != 0 && IsWindow(_parentHwnd)
+                ? GetWindowThreadProcessId(_parentHwnd, out _)
+                : 0u;
+
+        if (thread == _parentEventHookThread && (_parentEventHook != 0 || thread == 0))
+            return;
+
+        UnwatchParentThread();
+        if (thread == 0)
+            return;
+
+        // Out-of-context events are delivered through this thread's message queue, so they
+        // wake the render loop's MsgWaitForMultipleObjectsEx and run inside PumpEvents.
+        _parentEventHook = SetWinEventHook(
+            EventObjectDestroy,
+            EventObjectHide,
+            0,
+            _winEventDelegate,
+            0,
+            thread,
+            WinEventOutOfContext | WinEventSkipOwnProcess
+        );
+        _parentEventHookThread = _parentEventHook != 0 ? thread : 0;
+    }
+
+    private void UnwatchParentThread()
+    {
+        if (_parentEventHook != 0)
+            UnhookWinEvent(_parentEventHook);
+
+        _parentEventHook = 0;
+        _parentEventHookThread = 0;
+    }
+
+    private void OnParentWinEvent(
+        nint hWinEventHook,
+        uint eventType,
+        nint hwnd,
+        int idObject,
+        int idChild,
+        uint idEventThread,
+        uint dwmsEventTime
+    )
+    {
+        if (
+            _disposed
+            || idObject != ObjIdWindow
+            || idChild != ChildIdSelf
+            || hwnd == 0
+            || hwnd != _parentHwnd
+        )
+            return;
+
+        // Hidden or destroyed: look for where the wallpaper went. Shown again: draw the sky anew,
+        // in case its content didn't survive.
+        SurfaceInvalidated?.Invoke(this, EventArgs.Empty);
+    }
+
     private nint WindowProc(nint hWnd, uint msg, nint wParam, nint lParam)
     {
         if (msg == WmEraseBkgnd && hWnd == _hwnd)
@@ -445,6 +618,16 @@ public sealed partial class WorkerWHost : IDisposable
             return;
 
         _disposed = true;
+        UnwatchParentThread();
+
+        foreach (var hook in (nint[])[_foregroundEventHook, _moveSizeEventHook, _minimizeEventHook])
+        {
+            if (hook != 0)
+                UnhookWinEvent(hook);
+        }
+        _foregroundEventHook = 0;
+        _moveSizeEventHook = 0;
+        _minimizeEventHook = 0;
         var hInstance = GetModuleHandle(null);
         var parent = _parentHwnd;
         _parentHwnd = 0;
@@ -461,8 +644,10 @@ public sealed partial class WorkerWHost : IDisposable
             _hwnd = 0;
         }
 
+        // (only invalidated: Explorer repaints it on its own, and painting it right away would wait
+        // on Explorer, which could hold up exiting if it's not responding)
         if (parent != 0 && IsWindow(parent))
-            RedrawWindow(parent, 0, 0, RdwInvalidate | RdwErase | RdwAllChildren | RdwUpdateNow);
+            RedrawWindow(parent, 0, 0, RdwInvalidate | RdwErase | RdwAllChildren);
 
         if (_watcherClassName is not null)
         {
@@ -608,6 +793,23 @@ public sealed partial class WorkerWHost : IDisposable
 
     [DllImport("user32.dll")]
     private static extern nint GetParent(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    private static extern nint SetWinEventHook(
+        uint eventMin,
+        uint eventMax,
+        nint hmodWinEventProc,
+        WinEventDelegate lpfnWinEventProc,
+        uint idProcess,
+        uint idThread,
+        uint dwFlags
+    );
+
+    [DllImport("user32.dll")]
+    private static extern bool UnhookWinEvent(nint hWinEventHook);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetWindowRect(nint hWnd, out Rect lpRect);

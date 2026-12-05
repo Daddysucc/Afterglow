@@ -2,24 +2,29 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.13.0
+
+- A fresh new look, with colors that follow the screen's warmth
+- Settings in their own window; the location can follow you
+- The sky wallpaper no longer fades out when Windows changes slides
+
 ## 3.12.8
 
-- Fixed settings changes (including **Span one sky across all monitors**) not being saved unless the Settings back button was clicked: live setting edits now auto-save after a short debounce and flush immediately on window hide, close, exit, and Windows sign-out/shutdown/reboot.
-- Switched settings persistence to atomic temp-file writes with disk flushing (`FlushFileBuffers`) so abrupt termination or power loss cannot corrupt `Settings.json`.
-- Added crash-time safe-bounds sanitization and automatic rollback of subsystem settings (`IsWallpaperSpanningMonitors`, lock-screen/accent sync, dynamic wallpaper, Philips Hue, grayscale) when a subsystem triggers an unhandled crash, while preserving all other settings.
+- Settings changes now save right away
+- Settings can no longer be corrupted by a crash or power cut
+- After a crash, only the feature that caused it is turned off
 
 ## 3.12.7
 
-- Fixed sleep/wake and lock/unlock recovery for gamma and grayscale, eliminated permanent 20 Hz CPU loops on HDR/virtual displays and idle open dashboards, and stopped unnecessary Win32 hotkey re-registration on settings saves.
-- Fixed first-time Philips Hue room loading on pairing, prevented 24h preview bridge request floods when lights are off, stopped smart plugs from being turned on automatically, and prevented unrelated settings saves from clearing Hue error states or triggering unnecessary updates.
-- Fixed updater GitHub API checks firing on every save, declining UAC on updates/registry switches causing repeated prompts or stuck failed states, Rules tab Refresh clearing whitelisted apps, Location input being cleared when switching modes, and cycle preview overwriting grayscale overrides.
-- Fixed Win32 P/Invoke crashes on Windows ARM64/x86 (`RegisterPowerSettingNotification`, `EnumMonitorsProc`), Unicode path corruption in whitelist matching, and disposal/handle-safety races across interop and services.
+- Fixed screen colors and grayscale after sleep, wake and unlock
+- Fixed Hue rooms not loading and smart plugs turning on
+- Fixed repeated UAC prompts, and crashes on ARM and 32-bit PCs
 
 ## 3.12.6
 
-- Made live sky and weather transitions visually imperceptible by gliding color shifts proportionally in perceptually uniform OKLab color space at a calm 2 Hz cadence.
-- Switched wallpaper swap-chain submission to non-blocking DWM presents (`Present(0)`) to avoid VRR/G-Sync VBlank stalls on multi-monitor setups.
-- Hardened wallpaper reliability across edge cases: smooth manual-schedule pre-dawn/night-shift azimuth, exact flat-stop shader monotonicity, lock-screen/accent sync thread safety and failure backoff, true 0-wakeup display-off/lock idling, immediate weather-ready startup/refresh updates, and safe abrupt-exit cleanup.
+- Sky and weather changes now fade in smoothly
+- Fixed sky stutter with G-Sync and multiple monitors
+- More reliable sky, accent color and lock screen
 
 ## 3.12.5
 

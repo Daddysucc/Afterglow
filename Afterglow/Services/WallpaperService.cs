@@ -60,6 +60,7 @@ public class WallpaperService : IDisposable
     private const string OriginalLockScreenFileName = "Original lock screen picture";
     private const string AppliedLockScreenFileName = "Applied lock screen.txt";
     private const string LockScreenImageFileName = "LockScreen.png";
+    private const string OriginalSlideshowIntervalFileName = "Original slideshow interval.txt";
 
     private sealed record RenderSnapshot(
         WallpaperTarget Target,
@@ -110,7 +111,9 @@ public class WallpaperService : IDisposable
     private bool _isLockScreenRequested;
     private bool _wasLockScreenMatched;
     private bool _isSyncBusy;
+    private bool _isSyncPendingWhileBusy;
     private bool _legacyWallpapersCleaned;
+    private bool _isSlideshowHeld;
 
     private SkyKind? _reachedKind;
     private volatile bool _isSkyTransitioning;
@@ -151,8 +154,10 @@ public class WallpaperService : IDisposable
         _isStarted = true;
 
         _sessionSubscription = PowerKit.Disposable.Merge(
+            // (the display of this session, rather than the console's: in a Remote Desktop session
+            // the console's monitor can turn off while the remote user is still looking)
             PowerSettingNotification.TryRegister(
-                PowerSettingNotification.Ids.ConsoleDisplayStateChanged,
+                PowerSettingNotification.Ids.SessionDisplayStatusChanged,
                 state =>
                 {
                     var isOff = state == 0;
@@ -165,6 +170,17 @@ public class WallpaperService : IDisposable
                         Interlocked.Exchange(ref _jumpOnNextSnapshot, 1);
                         _surfaceReattachRequested = true;
                         SignalRenderWorker();
+
+                        // The accent catches up with what changed while the display was off as it
+                        // comes back on (by the time this runs, it no longer counts as unseen)
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            if (IsAccentColorMatched)
+                                _isAccentRequested = true;
+
+                            OnSessionPowerStateChanged();
+                        });
+                        return;
                     }
                     Dispatcher.UIThread.Post(OnSessionPowerStateChanged);
                 }
@@ -233,6 +249,12 @@ public class WallpaperService : IDisposable
 
             StartRenderWorker();
 
+            if (!_isSlideshowHeld)
+            {
+                _isSlideshowHeld = true;
+                _ = RunLockedAsync(() => HoldSlideshow(_dirPath));
+            }
+
             if (spanChanged)
                 SignalRenderWorker();
 
@@ -298,11 +320,14 @@ public class WallpaperService : IDisposable
             _isLockScreenRequested = false;
             _wasLockScreenMatched = false;
 
+            _isSlideshowHeld = false;
+
             _ = RunLockedAsync(() =>
             {
                 RestoreAccentColor(_dirPath);
                 RestoreLockScreen(_dirPath);
                 RestoreWallpapers(_dirPath);
+                RestoreSlideshow(_dirPath);
             });
         }
     }
@@ -537,11 +562,21 @@ public class WallpaperService : IDisposable
     private void SyncAccentAndLockScreen(WallpaperTarget target)
     {
         if (_isSyncBusy)
+        {
+            // (looked at again once the current one is done)
+            _isSyncPendingWhileBusy = true;
             return;
+        }
 
         var accent = DynamicWallpaper.GetAccentColor(
             DynamicWallpaper.GetAccentTime(target.Stage, target.SunElevation)
         );
+
+        // A request is met when the accent is already right, so that it doesn't linger and let a
+        // later change through while the user is looking
+        if (IsAccentColorMatched && _appliedAccentColor == accent)
+            _isAccentRequested = false;
+
         var isAccentNeeded = IsAccentColorMatched && _appliedAccentColor != accent;
         if (isAccentNeeded)
         {
@@ -643,36 +678,27 @@ public class WallpaperService : IDisposable
                     var didLockScreen = false;
                     string? writtenLockPath = null;
 
-                    if (accent is { } accentColor && IsAccentColorMatched)
-                        didAccent = SetAccentColor(accentColor);
-
-                    if (lockScreenGradient is { } grad && IsLockScreenMatched)
+                    // Each part fails on its own (e.g. a file in use), and a failure counts as
+                    // done for now: it's tried again on the next regular update rather than
+                    // straight away, which would spin on a lasting error
+                    try
                     {
-                        var bounds =
-                            Afterglow
-                                .PlatformInterop.Monitor.GetAll()
-                                .Select(m => m.TryGetBounds())
-                                .FirstOrDefault(b => b is { Left: 0, Top: 0 })
-                            ?? Afterglow
-                                .PlatformInterop.Monitor.GetAll()
-                                .Select(m => m.TryGetBounds())
-                                .FirstOrDefault();
+                        if (accent is { } accentColor && IsAccentColorMatched)
+                            didAccent = SetAccentColor(accentColor);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogError("Accent color", ex);
+                    }
 
-                        var (w, h) = bounds is { } b
-                            ? D3D11SkyRenderer.ComputeBackBufferSize(
-                                b.Right - b.Left,
-                                b.Bottom - b.Top,
-                                maxDimension: 2560
-                            )
-                            : (1920, 1080);
-                        var path = Path.Combine(_dirPath, LockScreenImageFileName);
-
-                        RenderGradientToPng(grad, w, h, path);
-                        if (SetLockScreen(path))
-                        {
-                            didLockScreen = true;
-                            writtenLockPath = path;
-                        }
+                    try
+                    {
+                        if (lockScreenGradient is { } grad && IsLockScreenMatched)
+                            (didLockScreen, writtenLockPath) = ApplyLockScreen(grad);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogError("Lock screen", ex);
                     }
 
                     return (didAccent, didLockScreen, writtenLockPath);
@@ -707,14 +733,96 @@ public class WallpaperService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Dynamic wallpaper sync: {ex}");
+            LogError("Accent color and lock screen", ex);
         }
         finally
         {
             _isSyncBusy = false;
-            if (!IsDisposed && IsEnabled && (_isAccentRequested || _isLockScreenRequested))
-                SampleTargetAndSync();
+
+            // Only what came up while this one was running is looked at again right away (a
+            // request that this one didn't meet waits for the next regular update, rather than
+            // being retried back to back)
+            if (_isSyncPendingWhileBusy)
+            {
+                _isSyncPendingWhileBusy = false;
+                if (!IsDisposed && IsEnabled)
+                    SampleTargetAndSync();
+            }
         }
+    }
+
+    // Renders the sky for the primary display's size and sets it as the lock screen picture
+    private (bool IsDone, string? Path) ApplyLockScreen(SkyGradient gradient)
+    {
+        var monitorBounds = Afterglow
+            .PlatformInterop.Monitor.GetAll()
+            .Select(m => m.TryGetBounds())
+            .ToArray();
+        var bounds =
+            monitorBounds.FirstOrDefault(b => b is { Left: 0, Top: 0 })
+            ?? monitorBounds.FirstOrDefault();
+
+        var (w, h) = bounds is { } b
+            ? D3D11SkyRenderer.ComputeBackBufferSize(
+                b.Right - b.Left,
+                b.Bottom - b.Top,
+                maxDimension: 2560
+            )
+            : (1920, 1080);
+        var path = Path.Combine(_dirPath, LockScreenImageFileName);
+
+        RenderGradientToPng(gradient, w, h, path);
+        return SetLockScreen(path) ? (true, path) : (false, null);
+    }
+
+    private static readonly object LogGate = new();
+    private const long MaxLogSize = 256 * 1024;
+
+    /// <summary>
+    /// Notes an error of the dynamic wallpaper in a small log file next to the settings, so a
+    /// hiccup that shows for a moment on the desktop (like the sky dropping away for a few
+    /// seconds) can be traced afterwards. Kept small: it starts over once it's grown too big.
+    /// </summary>
+    internal static void LogError(string context, Exception ex)
+    {
+        Debug.WriteLine($"Dynamic wallpaper ({context}): {ex}");
+        WriteLog($"{context}: {ex}");
+    }
+
+    /// <summary>
+    /// Notes something the sky did that can show on the desktop (e.g. rebuilding its graphics, and
+    /// why), in the same log as the errors, so that a flicker can be traced to what caused it.
+    /// </summary>
+    internal static void LogNote(string message)
+    {
+        Debug.WriteLine($"Dynamic wallpaper: {message}");
+        WriteLog(message);
+    }
+
+    private static void WriteLog(string message)
+    {
+        try
+        {
+            var filePath = Path.Combine(
+                Path.GetDirectoryName(StartOptions.Current.SettingsPath)
+                    ?? AppContext.BaseDirectory,
+                "Wallpaper errors.log"
+            );
+            var line =
+                $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss.fff zzz}  {message}"
+                + Environment.NewLine
+                + Environment.NewLine;
+
+            lock (LogGate)
+            {
+                var info = new FileInfo(filePath);
+                if (info.Exists && info.Length > MaxLogSize)
+                    info.Delete();
+
+                File.AppendAllText(filePath, line);
+            }
+        }
+        catch (Exception logEx) when (logEx is IOException or UnauthorizedAccessException) { }
     }
 
     private static Rect[] QueryMonitorBounds()
@@ -776,7 +884,7 @@ public class WallpaperService : IDisposable
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Sky wallpaper render session recovered from error: {ex}");
+                LogError("Sky renderer (restarting)", ex);
                 if (sessionWatch.Elapsed >= TimeSpan.FromSeconds(30))
                     backoffSeconds = 5;
 
@@ -807,8 +915,15 @@ public class WallpaperService : IDisposable
         using var renderer = new D3D11SkyRenderer(
             host.Handle,
             virtualBounds.Width,
-            virtualBounds.Height
+            virtualBounds.Height,
+            (context, ex) => LogError($"Sky renderer: {context}", ex),
+            monitorBounds
         );
+
+        // Retrying a renderer that can't be set up gets slower each time (up to a minute), rather
+        // than re-creating the graphics device every 1.5 seconds for as long as it keeps failing
+        var notReadyRetries = 0;
+        var nextRendererRetryAt = TimeSpan.Zero;
 
         var surfaceInvalidated = true;
         var topologyCheckRequested = false;
@@ -821,12 +936,23 @@ public class WallpaperService : IDisposable
             wakeSignal.Set();
         };
 
+        // A window moving out of the way shows the desktop: the sky is presented again right away
+        // (cheap: the same frame), as Windows doesn't always keep a covered surface's content
+        // (e.g. on a hardware overlay plane of an HDR display), which would otherwise show the
+        // desktop's own picture until the next frame
+        // (and once more after a minimize's animation, by when the window is really gone)
+        var revealRequested = false;
+        TimeSpan? nextRevealPresentAt = null;
+        host.DesktopMayBeRevealed += (_, _) => revealRequested = true;
+
         var sceneState = new SkySceneState();
         var activityStopwatch = Stopwatch.StartNew();
         var frameStopwatch = Stopwatch.StartNew();
         var lastActivityCheck = TimeSpan.FromSeconds(-10);
         var lastFrameTime = TimeSpan.Zero;
         var cachedPaused = false;
+        var cachedCovered = false;
+        var lastPresentedAt = TimeSpan.FromDays(-1);
         var hasDeferredRender = false;
         SkyUniforms? lastPresentedUniforms = null;
         bool? lastPresentedSpanMonitors = null;
@@ -863,6 +989,26 @@ public class WallpaperService : IDisposable
         if (!initSync.IsParentAligned || virtualBounds != systemVirtual)
             ArmSettle(activityStopwatch.Elapsed, resetAnchor: true);
 
+        // When the sky stopped showing (to say how long it was gone once it's back)
+        TimeSpan? notShownSince = null;
+
+        // Notes why the sky's graphics are rebuilt (which blanks it for a moment), as it's the
+        // desktop changing under it rather than anything the app does
+        void LogRebuild(bool handleChanged, bool parentChanged, bool forceReattach)
+        {
+            if (!handleChanged && !parentChanged)
+                return;
+
+            LogNote(
+                "Rebuilding the sky's graphics: "
+                    + (
+                        handleChanged ? "Explorer re-created the desktop layer"
+                        : forceReattach ? "the sky was asked to re-attach to the desktop"
+                        : "Explorer moved the desktop layer"
+                    )
+            );
+        }
+
         while (!token.IsCancellationRequested)
         {
             host.PumpEvents();
@@ -881,6 +1027,10 @@ public class WallpaperService : IDisposable
                 {
                     settleStartedAt = nowLoop;
                     ArmSettle(nowLoop, resetAnchor: true);
+
+                    // (presented again, which is cheap, in case the desktop layer was hidden and
+                    // shown and didn't keep the sky's content)
+                    surfaceInvalidated = true;
                 }
 
                 topologyCheckRequested = false;
@@ -921,12 +1071,14 @@ public class WallpaperService : IDisposable
                         lastMonitorBounds = currentMonitors;
                         lastVirtualBounds = currentVirtual;
                         virtualBounds = currentVirtual;
+                        LogRebuild(sync.HandleChanged, sync.ParentChanged, forceReattach);
                         renderer.RebindTarget(
                             host.Handle,
                             currentVirtual.Width,
                             currentVirtual.Height,
                             forceRecreate: sync.HandleChanged || sync.ParentChanged,
-                            forceResize: sync.BoundsChanged || layoutChanged || forceReattach
+                            forceResize: sync.BoundsChanged || layoutChanged || forceReattach,
+                            monitorBounds: currentMonitors
                         );
                         surfaceInvalidated = true;
 
@@ -978,22 +1130,47 @@ public class WallpaperService : IDisposable
                         currentMonitors,
                         currentSystemVirtual
                     );
-                    host.SyncWithDesktop(forceReattach: false, targetVirtualBounds: currentVirtual);
+                    var sync = host.SyncWithDesktop(
+                        forceReattach: false,
+                        targetVirtualBounds: currentVirtual
+                    );
                     monitorBounds = currentMonitors;
                     lastMonitorBounds = currentMonitors;
                     lastVirtualBounds = currentVirtual;
                     virtualBounds = currentVirtual;
+
+                    // (the device is only rebuilt when the window itself was re-created or moved)
+                    LogRebuild(sync.HandleChanged, sync.ParentChanged, forceReattach: false);
                     renderer.RebindTarget(
                         host.Handle,
                         currentVirtual.Width,
                         currentVirtual.Height,
-                        forceRecreate: true,
-                        forceResize: true
+                        forceRecreate: sync.HandleChanged || sync.ParentChanged,
+                        forceResize: true,
+                        monitorBounds: currentMonitors
                     );
                     surfaceInvalidated = true;
                     settleStartedAt = nowLoop;
                     ArmSettle(nowLoop, resetAnchor: true);
                 }
+            }
+
+            if (nextRevealPresentAt is { } revealDue && activityStopwatch.Elapsed >= revealDue)
+            {
+                nextRevealPresentAt = null;
+                revealRequested = true;
+            }
+            else if (revealRequested)
+            {
+                nextRevealPresentAt = activityStopwatch.Elapsed + TimeSpan.FromMilliseconds(300);
+            }
+
+            if (revealRequested)
+            {
+                revealRequested = false;
+                surfaceInvalidated = true;
+                // (not held back for being covered: the window covering it is going)
+                lastPresentedAt = TimeSpan.FromDays(-1);
             }
 
             var snap = _snapshot;
@@ -1054,9 +1231,20 @@ public class WallpaperService : IDisposable
                 {
                     lastActivityCheck = elapsed;
                     cachedPaused = !immediate && ShouldPauseGpuRendering();
+                    cachedCovered = !immediate && !cachedPaused && IsDesktopCovered();
                 }
 
-                if (cachedPaused)
+                // While windows cover every display, the sky is still drawn now and then, so
+                // that it's up to date (rather than as it was minutes ago, e.g. during a sunset)
+                // the moment they're minimized
+                var isHeldWhileCovered =
+                    cachedCovered && elapsed - lastPresentedAt < CoveredPresentInterval;
+
+                if (
+                    cachedPaused
+                    || isHeldWhileCovered
+                    || (!renderer.IsReady && elapsed < nextRendererRetryAt)
+                )
                 {
                     hasDeferredRender = true;
                 }
@@ -1064,12 +1252,28 @@ public class WallpaperService : IDisposable
                 {
                     lastPresentedUniforms = uniforms;
                     lastPresentedSpanMonitors = spanMonitors;
+                    lastPresentedAt = elapsed;
                     surfaceInvalidated = false;
                     hasDeferredRender = false;
+                    notReadyRetries = 0;
+
+                    if (notShownSince is { } since)
+                    {
+                        LogNote(
+                            $"The sky is showing again (after {(elapsed - since).TotalMilliseconds:F0} ms)"
+                        );
+                        notShownSince = null;
+                    }
                 }
                 else
                 {
                     hasDeferredRender = true;
+                    notReadyRetries = renderer.IsReady ? 0 : notReadyRetries + 1;
+                    if (notReadyRetries > 0)
+                    {
+                        notShownSince ??= elapsed;
+                        nextRendererRetryAt = elapsed + GetRendererRetryDelay(notReadyRetries);
+                    }
                 }
             }
             else
@@ -1084,10 +1288,33 @@ public class WallpaperService : IDisposable
             var isDisplayOrSessionPaused = !immediate && (_isDisplayOff || _isSessionLocked);
             var waitTimeoutMs =
                 isDisplayOrSessionPaused ? Timeout.Infinite
-                : hasDeferredRender ? 1500
+                : hasDeferredRender
+                    ? (
+                        notReadyRetries > 0
+                            ? Math.Max(
+                                1,
+                                (int)
+                                    Math.Ceiling(
+                                        (
+                                            nextRendererRetryAt - activityStopwatch.Elapsed
+                                        ).TotalMilliseconds
+                                    )
+                            )
+                            : 1500
+                    )
                 : (snap.Target.IsPreviewPlaying || isPendingPresent) ? 33
                 : isAnimating ? 500
                 : Timeout.Infinite;
+
+            if (nextRevealPresentAt is { } nextReveal)
+            {
+                var revealMs = Math.Max(
+                    1,
+                    (int)Math.Ceiling((nextReveal - activityStopwatch.Elapsed).TotalMilliseconds)
+                );
+                if (waitTimeoutMs == Timeout.Infinite || revealMs < waitTimeoutMs)
+                    waitTimeoutMs = revealMs;
+            }
 
             if (nextSettleAt is { } nextCheck)
             {
@@ -1104,17 +1331,36 @@ public class WallpaperService : IDisposable
         }
     }
 
-    private bool ShouldPauseGpuRendering()
-    {
-        if (InputDesktop.IsLocked() || _isDisplayOff || UserActivity.IsScreenSaverRunning())
-            return true;
+    /// <summary>
+    /// How long to wait before trying again to draw the sky, after the given number of attempts
+    /// in a row that couldn't (1 for the first). A failure is usually a passing one (e.g. the
+    /// desktop layer being re-created), so the first retries come quickly, to keep the sky from
+    /// being gone for longer than a blink, and only then slow down (up to a minute), rather than
+    /// re-creating the graphics device over and over while something is really wrong.
+    /// </summary>
+    internal static TimeSpan GetRendererRetryDelay(int attempt) =>
+        attempt switch
+        {
+            <= 1 => TimeSpan.FromMilliseconds(100),
+            2 => TimeSpan.FromMilliseconds(400),
+            _ => TimeSpan.FromMilliseconds(Math.Min(60_000, 1500L << Math.Min(attempt - 3, 6))),
+        };
 
-        var monitorCount = Afterglow.PlatformInterop.Monitor.GetAll().Count;
-        if (monitorCount == 0 || DesktopCoverage.GetCoveredMonitorBounds().Count >= monitorCount)
-            return true;
+    // How often the sky is drawn while windows cover every display (it's not seen, but is
+    // there, up to date, as soon as they're minimized)
+    private static readonly TimeSpan CoveredPresentInterval = TimeSpan.FromSeconds(10);
 
-        return false;
-    }
+    // Whether the sky can't be seen at all, nor will be the moment anything changes on screen
+    private bool ShouldPauseGpuRendering() =>
+        InputDesktop.IsLocked()
+        || _isDisplayOff
+        || UserActivity.IsScreenSaverRunning()
+        || Afterglow.PlatformInterop.Monitor.GetAll().Count == 0;
+
+    // Whether windows cover every display (e.g. a maximized window on each)
+    private static bool IsDesktopCovered() =>
+        DesktopCoverage.GetCoveredMonitorBounds().Count
+        >= Afterglow.PlatformInterop.Monitor.GetAll().Count;
 
     private static SkyGradient ComputeGradientForSnapshot(RenderSnapshot snap)
     {
@@ -1386,7 +1632,7 @@ public class WallpaperService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Dynamic wallpaper: {ex}");
+            LogError("Restoring the desktop", ex);
         }
         finally
         {
@@ -1424,6 +1670,70 @@ public class WallpaperService : IDisposable
         {
             Debug.WriteLine($"Dynamic wallpaper: {ex}");
         }
+
+        try
+        {
+            RestoreSlideshow(dirPath);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Dynamic wallpaper: {ex}");
+        }
+    }
+
+    // Windows' slideshow (of the wallpaper under the sky) changes pictures by fading the next one
+    // in over the desktop, which shows through the sky for a moment until it's drawn again. While
+    // the sky is drawn, the slideshow is held on its picture (its interval stretched as far as it
+    // goes), and its own interval is kept to put back when the sky is turned off or the app exits.
+    // (A slideshow that isn't on is held too, which changes nothing.)
+    private static void HoldSlideshow(string dirPath)
+    {
+        using var desktop = DesktopWallpaper.TryCreate();
+        if (desktop?.SlideshowInterval is not { } interval)
+            return;
+
+        // (already held, e.g. by a run of the app that didn't get to put it back)
+        if (interval >= DesktopWallpaper.LongestSlideshowInterval)
+            return;
+
+        Directory.CreateDirectory(dirPath);
+        File.WriteAllText(
+            Path.Combine(dirPath, OriginalSlideshowIntervalFileName),
+            ((long)interval.TotalMilliseconds).ToString(CultureInfo.InvariantCulture)
+        );
+
+        desktop.SlideshowInterval = DesktopWallpaper.LongestSlideshowInterval;
+        LogNote($"Holding Windows' slideshow while the sky is drawn (it was every {interval})");
+    }
+
+    private static void RestoreSlideshow(string dirPath)
+    {
+        var filePath = Path.Combine(dirPath, OriginalSlideshowIntervalFileName);
+        if (!File.Exists(filePath))
+            return;
+
+        // (kept for later while Explorer isn't there to put it back)
+        using var desktop = DesktopWallpaper.TryCreate();
+        if (desktop?.SlideshowInterval is not { } interval)
+            return;
+
+        // The interval is only put back while it's still the one this app set: one the user has
+        // chosen since then is theirs to keep
+        if (
+            interval >= DesktopWallpaper.LongestSlideshowInterval
+            && long.TryParse(
+                File.ReadAllText(filePath).Trim(),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var milliseconds
+            )
+            && milliseconds > 0
+        )
+        {
+            desktop.SlideshowInterval = TimeSpan.FromMilliseconds(milliseconds);
+        }
+
+        File.Delete(filePath);
     }
 
     private bool SetLockScreen(string imagePath)
@@ -1516,6 +1826,11 @@ public class WallpaperService : IDisposable
             {
                 foreach (var (id, path) in images)
                 {
+                    // A display that wasn't recorded (e.g. connected since) still has its own
+                    // wallpaper, which is left alone
+                    if (path is null)
+                        continue;
+
                     var image =
                         !string.IsNullOrEmpty(path) && File.Exists(path)
                             ? path
@@ -1552,13 +1867,18 @@ public class WallpaperService : IDisposable
 
     private static void RestoreAccentColor(string dirPath)
     {
+        var applied = TryReadAppliedAccentColor(dirPath);
         TryDelete(Path.Combine(dirPath, AppliedAccentColorFileName));
 
         var filePath = Path.Combine(dirPath, OriginalAccentColorFileName);
         if (!File.Exists(filePath))
             return;
 
-        AccentColor.Restore(File.ReadAllText(filePath));
+        // The accent is only put back while it's still the one this app set: one the user has
+        // chosen since then is theirs to keep
+        if (applied is null || AccentColor.TryGetCurrent() is not { } current || current == applied)
+            AccentColor.Restore(File.ReadAllText(filePath));
+
         File.Delete(filePath);
     }
 
@@ -1659,5 +1979,26 @@ public class WallpaperService : IDisposable
 
         _settingsSubscription.Dispose();
         _sessionSubscription?.Dispose();
+
+        // (the slideshow goes on once the sky is no longer drawn over it; anything else restored
+        // stays as it is, as it's still the sky's when the app runs again)
+        if (_isSlideshowHeld)
+        {
+            // (after holding it, if that's still under way)
+            var isLocked = _syncLock.Wait(TimeSpan.FromSeconds(2));
+            try
+            {
+                RestoreSlideshow(_dirPath);
+            }
+            catch (Exception ex)
+            {
+                LogError("Restoring the slideshow", ex);
+            }
+            finally
+            {
+                if (isLocked)
+                    _syncLock.Release();
+            }
+        }
     }
 }

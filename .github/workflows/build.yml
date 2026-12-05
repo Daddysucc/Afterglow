@@ -1,6 +1,6 @@
 name: build
 
-# Tests run on every push and pull request. Pushing a version tag (e.g. 3.0.0 or v3.0.0) also
+# Tests run on every push and pull request. Pushing a version tag (vX.Y.Z, e.g. v3.0.0) also
 # builds the installer and the portable executable, has them signed by SignPath once that's set up
 # (see "Code signing policy" in the readme), and publishes them as a GitHub release. Until then,
 # releases are published unsigned. Running the workflow by hand builds the same packages,
@@ -68,13 +68,19 @@ jobs:
       number: ${{ steps.version.outputs.number }}
 
     steps:
-      # Tags may be written with or without a leading "v"; builds that aren't for a tag are
-      # marked as development builds. The number is the version without any label (as Windows
-      # shows it in the files' properties).
+      # Release tags must be exactly vX.Y.Z: the app reads the changelog at "v" + its version, and
+      # anything else (e.g. a "-beta" label) would be published as the latest release and offered
+      # to every copy as an update. Builds that aren't for a tag are marked as development builds.
+      # The number is the version without any label (as Windows shows it in the files' properties).
       - name: Determine version
         id: version
         shell: pwsh
         run: |
+          if ('${{ github.ref_type }}' -eq 'tag' -and '${{ github.ref_name }}' -cnotmatch '^v\d+\.\d+\.\d+$') {
+            Write-Error "Release tags must look like v1.2.3 (got '${{ github.ref_name }}')."
+            exit 1
+          }
+
           $version = if ('${{ github.ref_type }}' -eq 'tag') {
             '${{ github.ref_name }}'.TrimStart('v', 'V')
           } else {

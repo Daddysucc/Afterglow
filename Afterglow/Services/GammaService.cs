@@ -26,12 +26,37 @@ public partial class GammaService : IDisposable
     private IReadOnlyDictionary<string, DeviceContext> _deviceContexts =
         new Dictionary<string, DeviceContext>();
     private bool _areDeviceContextsValid;
+
+    // When some display's device context couldn't be created (e.g. right after it was plugged
+    // in), it's tried again, less often each time
+    private bool _isDeviceContextRetry;
+    private int _deviceContextRetryCount;
+    private DateTimeOffset _deviceContextRetryAt = DateTimeOffset.MinValue;
     private DateTimeOffset _lastGammaInvalidationTimestamp = DateTimeOffset.MinValue;
 
     private readonly GammaWriteTracker _writeTracker = new();
+
+    // Displays that gamma has been written to in this session (kept across device context
+    // rebuilds), and excluded displays that are left alone: they're either back to neutral after
+    // having been tinted, or were never tinted at all, so a calibration loader (or Windows' own
+    // display calibration) can own them. Copied on change, so it can be read while crashing.
+    private readonly HashSet<string> _writtenDevices = new(StringComparer.OrdinalIgnoreCase);
+    private volatile HashSet<string> _leftAloneDevices = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _lastUpdateTimestamp = DateTimeOffset.MinValue;
     private DateTimeOffset _lastStaleCheckTimestamp = DateTimeOffset.MinValue;
     private volatile bool _isForegroundCheckPending;
+    private IDisposable? _pendingFollowUpChecks;
+
+    // After something that may have changed gamma from the outside without saying so (focus
+    // moving to a game, a theme or settings change), gamma is checked right away and again a few
+    // times shortly after, since the change often comes a moment later
+    // https://github.com/Tyrrrz/LightBulb/issues/448
+    private static readonly TimeSpan[] FollowUpCheckDelays =
+    [
+        TimeSpan.FromMilliseconds(250),
+        TimeSpan.FromSeconds(1),
+        TimeSpan.FromSeconds(2),
+    ];
 
     public GammaService(SettingsService settingsService)
     {
@@ -75,9 +100,11 @@ public partial class GammaService : IDisposable
                     InvalidateGamma();
             }),
             SystemEvent.Register(SystemEvent.Ids.DisplayChanged, InvalidateDeviceContexts),
-            SystemEvent.Register(SystemEvent.Ids.PaletteChanged, InvalidateDeviceContexts),
-            SystemEvent.Register(SystemEvent.Ids.SettingsChanged, InvalidateDeviceContexts),
-            SystemEvent.Register(SystemEvent.Ids.SystemColorsChanged, InvalidateDeviceContexts)
+            // (these come often, e.g. on every accent color change: gamma is checked, and only
+            // written again if something actually changed it)
+            SystemEvent.Register(SystemEvent.Ids.PaletteChanged, RequestGammaCheck),
+            SystemEvent.Register(SystemEvent.Ids.SettingsChanged, RequestGammaCheck),
+            SystemEvent.Register(SystemEvent.Ids.SystemColorsChanged, RequestGammaCheck)
         );
 
         // Never leave the displays tinted, even if the app crashes or is terminated
@@ -91,13 +118,21 @@ public partial class GammaService : IDisposable
         if (_areDeviceContextsValid)
             return;
 
+        var now = DateTimeOffset.Now;
+        if (_isDeviceContextRetry && now < _deviceContextRetryAt)
+            return;
+
+        var isRetry = _isDeviceContextRetry;
         _areDeviceContextsValid = true;
 
         var deviceContexts = new Dictionary<string, DeviceContext>(
             StringComparer.OrdinalIgnoreCase
         );
+        var isAnyMissing = false;
+        var monitorCount = 0;
         foreach (var monitor in Monitor.GetAll())
         {
+            monitorCount++;
             var deviceName = monitor.TryGetDeviceName();
             if (string.IsNullOrWhiteSpace(deviceName) || deviceContexts.ContainsKey(deviceName))
                 continue;
@@ -105,16 +140,51 @@ public partial class GammaService : IDisposable
             var deviceContext = DeviceContext.TryCreate(deviceName);
             if (deviceContext is not null)
                 deviceContexts[deviceName] = deviceContext;
+            else
+                isAnyMissing = true;
         }
 
         var previous = Interlocked.Exchange<IReadOnlyDictionary<string, DeviceContext>>(
             ref _deviceContexts,
             deviceContexts
         );
+
+        if (isRetry)
+        {
+            // Displays that were already there keep what was written to them (re-creating their
+            // device context doesn't change their gamma), and only new ones get it written
+            foreach (var deviceName in deviceContexts.Keys)
+            {
+                if (!previous.ContainsKey(deviceName))
+                    _writeTracker.Forget(deviceName);
+            }
+        }
+        else
+        {
+            // Force gamma to be re-applied on all (possibly new) displays
+            _writeTracker.Reset();
+        }
+
         Disposable.Merge(previous.Values).Dispose();
 
-        // Force gamma to be re-applied on all (possibly new) displays
-        _writeTracker.Reset();
+        // A display without a device context (or none at all, e.g. in the middle of a mode
+        // change) is tried again: after 1 second, then less often, up to once a minute
+        if (isAnyMissing || monitorCount == 0)
+        {
+            _areDeviceContextsValid = false;
+            _isDeviceContextRetry = true;
+            _deviceContextRetryCount++;
+            _deviceContextRetryAt =
+                now
+                + TimeSpan.FromSeconds(
+                    Math.Min(60, 1 << Math.Min(_deviceContextRetryCount - 1, 6))
+                );
+        }
+        else
+        {
+            _isDeviceContextRetry = false;
+            _deviceContextRetryCount = 0;
+        }
     }
 
     // Assume gamma continues to be stale for some time after it has been invalidated.
@@ -188,9 +258,35 @@ public partial class GammaService : IDisposable
 
     // Window focus changes happen constantly (Alt-Tab): run a lightweight verification check on
     // the next update rather than triggering a 2-second 20 Hz gamma-write storm when nothing drifted.
-    private void OnForegroundWindowChanged()
+    private void OnForegroundWindowChanged() => RequestGammaCheck();
+
+    /// <summary>
+    /// Checks gamma against what was last written, now and a few more times shortly after, and
+    /// writes it again only on displays where something changed it.
+    /// </summary>
+    private void RequestGammaCheck()
     {
-        if (_isUpdatingGamma)
+        if (_isUpdatingGamma || IsDisposed)
+            return;
+
+        RunGammaCheck();
+
+        _pendingFollowUpChecks?.Dispose();
+        _pendingFollowUpChecks = Disposable.Merge(
+            FollowUpCheckDelays
+                .Select(delay =>
+                    Afterglow.PlatformInterop.Timer.QueueDelayedAction(
+                        delay,
+                        () => Dispatcher.UIThread.Post(RunGammaCheck)
+                    )
+                )
+                .ToArray()
+        );
+    }
+
+    private void RunGammaCheck()
+    {
+        if (_isUpdatingGamma || IsDisposed)
             return;
 
         _isForegroundCheckPending = true;
@@ -200,15 +296,37 @@ public partial class GammaService : IDisposable
     public void InvalidateDeviceContexts()
     {
         _areDeviceContextsValid = false;
+        _isDeviceContextRetry = false;
+        _deviceContextRetryCount = 0;
         Debug.WriteLine("Device contexts invalidated.");
 
         InvalidateGamma();
     }
 
+    private void SetLeftAlone(string deviceName, bool isLeftAlone)
+    {
+        var current = _leftAloneDevices;
+        if (current.Contains(deviceName) == isLeftAlone)
+            return;
+
+        var updated = new HashSet<string>(current, StringComparer.OrdinalIgnoreCase);
+        if (isLeftAlone)
+            updated.Add(deviceName);
+        else
+            updated.Remove(deviceName);
+
+        _leftAloneDevices = updated;
+    }
+
     /// <summary>
     /// Sets gamma on each display, using the configuration resolved for its GDI device name.
+    /// Displays that are excluded (see <paramref name="isExcluded" />) are brought back to neutral
+    /// if they were tinted, and then left alone.
     /// </summary>
-    public void SetGamma(Func<string, ColorConfiguration> getConfiguration)
+    public void SetGamma(
+        Func<string, ColorConfiguration> getConfiguration,
+        Func<string, bool>? isExcluded = null
+    )
     {
         if (IsDisposed)
             return;
@@ -235,41 +353,65 @@ public partial class GammaService : IDisposable
                 try
                 {
                     var configuration = getConfiguration(deviceName);
-                    var withinThreshold = _writeTracker.IsWithinThreshold(
-                        deviceName,
-                        configuration
-                    );
+
+                    var isExcludedDevice = isExcluded?.Invoke(deviceName) == true;
+                    if (isExcludedDevice)
+                    {
+                        if (_leftAloneDevices.Contains(deviceName))
+                            continue;
+
+                        // (never tinted in this session: there's nothing to undo)
+                        if (!_writtenDevices.Contains(deviceName))
+                        {
+                            SetLeftAlone(deviceName, true);
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        SetLeftAlone(deviceName, false);
+                    }
 
                     // Avoid unnecessary changes as updating too often will cause stuttering
-                    if (
-                        isForegroundCheck
-                            ? !_writeTracker.CanRetry(deviceName, instant)
-                            : !_writeTracker.ShouldWrite(
-                                deviceName,
-                                configuration,
-                                isStale,
-                                instant
+                    var shouldWrite = _writeTracker.ShouldWrite(
+                        deviceName,
+                        configuration,
+                        isStale,
+                        instant
+                    );
+
+                    // On a check, the display's gamma is compared with what was last written to
+                    // it (not with the target, which may have moved on by a little, e.g. during a
+                    // transition): only a mismatch means something else changed it
+                    var isOverridden = false;
+                    if (!shouldWrite)
+                    {
+                        if (
+                            !isForegroundCheck
+                            || !_writeTracker.TryGetLastConfiguration(deviceName, out var written)
+                        )
+                            continue;
+
+                        var (wr, wg, wb) = WhitePoint.GetRgb(written.Temperature);
+                        if (
+                            deviceContext.IsCurrentGammaApproxEqual(
+                                wr * written.Brightness,
+                                wg * written.Brightness,
+                                wb * written.Brightness
                             )
-                    )
-                        continue;
+                        )
+                        {
+                            isVerified = true;
+                            continue;
+                        }
+
+                        isOverridden = true;
+                    }
 
                     var (r, g, b) = WhitePoint.GetRgb(configuration.Temperature);
                     var red = r * configuration.Brightness;
                     var green = g * configuration.Brightness;
                     var blue = b * configuration.Brightness;
-
-                    // When triggered only by a foreground focus change and our target hasn't moved,
-                    // verify hardware LUT first and skip redundant SetDeviceGammaRamp writes
-                    if (
-                        withinThreshold
-                        && isForegroundCheck
-                        && !isStale
-                        && deviceContext.IsCurrentGammaApproxEqual(red, green, blue)
-                    )
-                    {
-                        isVerified = true;
-                        continue;
-                    }
 
                     var isWritten = deviceContext.SetGamma(red, green, blue);
 
@@ -281,11 +423,19 @@ public partial class GammaService : IDisposable
                         continue;
                     }
 
-                    if (withinThreshold && isForegroundCheck)
+                    if (isOverridden)
                         detectedExternalOverride = true;
 
                     _writeTracker.RecordSuccess(deviceName, configuration);
+                    _writtenDevices.Add(deviceName);
                     isUpdated = true;
+
+                    // An excluded display is left alone once it's back to neutral
+                    if (
+                        isExcludedDevice
+                        && configuration == MonitorColorResolver.NeutralConfiguration
+                    )
+                        SetLeftAlone(deviceName, true);
 
                     Debug.WriteLine($"Updated gamma on {deviceName} to {configuration}.");
                 }
@@ -318,8 +468,13 @@ public partial class GammaService : IDisposable
     /// </summary>
     public void RestoreDefaultGamma()
     {
-        foreach (var deviceContext in Volatile.Read(ref _deviceContexts).Values)
+        var leftAlone = _leftAloneDevices;
+        foreach (var (deviceName, deviceContext) in Volatile.Read(ref _deviceContexts))
         {
+            // (excluded displays that are left alone aren't this app's to reset)
+            if (leftAlone.Contains(deviceName))
+                continue;
+
             try
             {
                 deviceContext.ResetGamma();
@@ -361,6 +516,7 @@ public partial class GammaService : IDisposable
 
         RestoreDefaultGamma();
 
+        _pendingFollowUpChecks?.Dispose();
         _eventSubscription.Dispose();
         var previous = Interlocked.Exchange<IReadOnlyDictionary<string, DeviceContext>>(
             ref _deviceContexts,

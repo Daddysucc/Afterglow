@@ -2,117 +2,139 @@
     x:Class="Afterglow.Views.MainView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:dialogHostAvalonia="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
     xmlns:afterglow="clr-namespace:Afterglow"
+    xmlns:dialogHostAvalonia="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:viewModels="clr-namespace:Afterglow.ViewModels"
     x:Name="Window"
     Title="{x:Static afterglow:Program.DisplayName}"
-    Width="680"
-    Height="360"
+    Width="760"
     x:DataType="viewModels:MainViewModel"
-    Background="{DynamicResource AppBackgroundBrush}"
+    Background="{DynamicResource WindowBrush}"
     CanResize="False"
     Closing="Window_OnClosing"
     Icon="/favicon.ico"
     IsVisible="{Binding IsOpen, Mode=TwoWay}"
     RenderOptions.BitmapInterpolationMode="HighQuality"
-    WindowDecorations="None"
+    SizeToContent="Height"
+    ExtendClientAreaToDecorationsHint="True"
+    ExtendClientAreaTitleBarHeightHint="0"
+    WindowDecorations="BorderOnly"
     WindowStartupLocation="CenterScreen"
 >
-    <Border
-        Background="{DynamicResource AppBackgroundBrush}"
-        BorderBrush="{DynamicResource CardBorderBrush}"
-        BorderThickness="1"
-    >
-        <dialogHostAvalonia:DialogHost x:Name="DialogHost" CloseOnClickAway="False">
-            <Grid RowDefinitions="Auto,*">
-                <!--  Title bar  -->
-                <Border
-                    x:Name="HeaderBorder"
-                    Grid.Row="0"
-                    Height="46"
-                    Padding="4,0,6,0"
-                    Background="{DynamicResource AppHeaderBrush}"
-                    BorderBrush="{DynamicResource CardBorderBrush}"
-                    BorderThickness="0,0,0,1"
-                    PointerPressed="HeaderBorder_OnPointerPressed"
-                >
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4">
-                        <!--  Settings (hamburger menu)  -->
-                        <Button
-                            Grid.Column="0"
-                            Padding="6"
-                            VerticalAlignment="Center"
-                            Command="{Binding ShowSettingsCommand}"
-                            Foreground="{DynamicResource TextPrimaryBrush}"
-                            Theme="{DynamicResource MaterialFlatButton}"
-                            AutomationProperties.Name="{Binding LocalizationManager.OpenSettingsTooltip}"
-                            ToolTip.Tip="{Binding LocalizationManager.OpenSettingsTooltip}"
-                        >
-                            <materialIcons:MaterialIcon Width="24" Height="24" Kind="Menu" />
-                        </Button>
+    <dialogHostAvalonia:DialogHost x:Name="DialogHost" CloseOnClickAway="False">
+        <DockPanel>
+            <!--  Title bar: the app, whether it's on or paused, settings, and hiding to the tray  -->
+            <Border
+                x:Name="HeaderBorder"
+                Height="32"
+                Padding="12,0,0,0"
+                Background="{DynamicResource TitleBarBrush}"
+                BorderBrush="{DynamicResource TitleBorderBrush}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top"
+                PointerPressed="HeaderBorder_OnPointerPressed"
+            >
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
+                    <Image
+                        Grid.Column="0"
+                        Width="18"
+                        Height="18"
+                        VerticalAlignment="Center"
+                        Source="/favicon.png"
+                    />
+                    <TextBlock
+                        Grid.Column="1"
+                        Margin="8,0,10,0"
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Text="{x:Static afterglow:Program.Name}"
+                    />
 
-                        <!--  Plain-language status  -->
+                    <!--  Whether it's on or paused (as the settings window shows it)  -->
+                    <StackPanel
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                    >
+                        <Border Width="1" Height="14" Background="#2E3540" />
                         <TextBlock
-                            Grid.Column="1"
-                            Margin="4,0,8,0"
                             VerticalAlignment="Center"
-                            FontSize="14"
-                            Foreground="{DynamicResource TextPrimaryBrush}"
-                            Text="{Binding Dashboard.StatusSentence}"
-                            TextTrimming="CharacterEllipsis"
-                            ToolTip.Tip="{Binding Dashboard.StatusSentence}"
+                            FontSize="12"
+                            Foreground="{DynamicResource TextMutedBrush}"
+                            Text="{Binding Dashboard.StateText}"
                         />
+                    </StackPanel>
 
-                        <!--  On/off  -->
-                        <ToggleButton
-                            Grid.Column="2"
-                            Width="30"
-                            Height="30"
-                            Padding="0"
-                            VerticalAlignment="Center"
-                            Background="Transparent"
-                            IsChecked="{Binding Dashboard.IsEnabled}"
-                            Theme="{DynamicResource MaterialIconToggleButton}"
-                            AutomationProperties.Name="{Binding Dashboard.LocalizationManager.ToggleAfterglowTooltip}"
-                            ToolTip.Tip="{Binding Dashboard.LocalizationManager.ToggleAfterglowTooltip}"
-                        >
-                            <ToggleButton.Content>
-                                <Image Width="26" Height="26" Source="/favicon.png">
-                                    <Image.Styles>
-                                        <Style Selector="ToggleButton:unchecked Image">
-                                            <Setter Property="Opacity" Value="0.4" />
-                                        </Style>
-                                    </Image.Styles>
-                                </Image>
-                            </ToggleButton.Content>
-                        </ToggleButton>
-
-                        <!--  Hide to tray  -->
-                        <Button
-                            x:Name="HideButton"
-                            Grid.Column="3"
-                            Padding="4"
-                            VerticalAlignment="Center"
-                            Click="HideButton_OnClick"
-                            Foreground="{DynamicResource TextPrimaryBrush}"
-                            Theme="{DynamicResource MaterialFlatButton}"
-                            AutomationProperties.Name="{Binding Dashboard.LocalizationManager.HideToTrayTooltip}"
-                            ToolTip.Tip="{Binding Dashboard.LocalizationManager.HideToTrayTooltip}"
-                        >
+                    <!--  A newer version is ready  -->
+                    <Button
+                        Grid.Column="4"
+                        Margin="0,0,6,0"
+                        Padding="9,2"
+                        Command="{Binding Dashboard.InstallUpdateCommand}"
+                        CornerRadius="999"
+                        IsVisible="{Binding Dashboard.IsUpdateAvailable}"
+                        Theme="{StaticResource AccentButton}"
+                        AutomationProperties.Name="{Binding Dashboard.UpdateAvailableTooltip}"
+                        ToolTip.Tip="{Binding Dashboard.UpdateAvailableTooltip}"
+                    >
+                        <StackPanel Orientation="Horizontal" Spacing="6">
                             <materialIcons:MaterialIcon
-                                Width="22"
-                                Height="22"
-                                Kind="WindowMinimize"
+                                Width="14"
+                                Height="14"
+                                Kind="TrayArrowDown"
                             />
-                        </Button>
-                    </Grid>
-                </Border>
+                            <TextBlock FontSize="12" Text="{Binding Dashboard.UpdateButtonText}" />
+                        </StackPanel>
+                    </Button>
 
-                <!--  Dashboard  -->
-                <ContentControl Grid.Row="1" Content="{Binding Dashboard}" />
-            </Grid>
-        </dialogHostAvalonia:DialogHost>
-    </Border>
+                    <!--  Settings  -->
+                    <Button
+                        Grid.Column="5"
+                        Margin="0,0,4,0"
+                        Command="{Binding ShowSettingsCommand}"
+                        Theme="{StaticResource IconButton}"
+                        AutomationProperties.Name="{Binding LocalizationManager.OpenSettingsTooltip}"
+                        ToolTip.Tip="{Binding LocalizationManager.OpenSettingsTooltip}"
+                    >
+                        <!--  (drawn with the same weight as the other lines of the title bar)  -->
+                        <Viewbox Width="17" Height="17">
+                            <Canvas Width="24" Height="24">
+                                <Path
+                                    Data="M 15 12 A 3 3 0 1 1 9 12 A 3 3 0 1 1 15 12 Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                                    Stroke="{Binding $parent[Button].Foreground}"
+                                    StrokeJoin="Round"
+                                    StrokeLineCap="Round"
+                                    StrokeThickness="1.75"
+                                />
+                            </Canvas>
+                        </Viewbox>
+                    </Button>
+
+                    <!--  Hide to tray  -->
+                    <Button
+                        x:Name="HideButton"
+                        Grid.Column="6"
+                        Click="HideButton_OnClick"
+                        Theme="{StaticResource CaptionButton}"
+                        AutomationProperties.Name="{Binding Dashboard.LocalizationManager.HideToTrayTooltip}"
+                        ToolTip.Tip="{Binding Dashboard.LocalizationManager.HideToTrayTooltip}"
+                    >
+                        <Path
+                            Width="10"
+                            Height="1"
+                            Data="M 0 0 L 10 0"
+                            Stroke="{Binding $parent[Button].Foreground}"
+                            StrokeThickness="1"
+                        />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!--  Dashboard  -->
+            <ContentControl Content="{Binding Dashboard}" />
+        </DockPanel>
+    </dialogHostAvalonia:DialogHost>
 </Window>

@@ -8,6 +8,7 @@ using Afterglow.Framework;
 using Afterglow.Localization;
 using Afterglow.PlatformInterop;
 using Afterglow.Services;
+using Afterglow.Utils;
 using Afterglow.Utils.Extensions;
 using Afterglow.ViewModels;
 using Afterglow.ViewModels.Components;
@@ -62,6 +63,7 @@ public partial class App : Application, IDisposable
         services.AddSingleton<HueService>();
         services.AddSingleton<WallpaperService>();
         services.AddSingleton<WeatherService>();
+        services.AddSingleton<LocationService>();
 
         // View models
         services.AddTransient<MainViewModel>();
@@ -72,6 +74,7 @@ public partial class App : Application, IDisposable
         services.AddTransient<SettingsTabViewModelBase, ScheduleSettingsTabViewModel>();
         services.AddTransient<SettingsTabViewModelBase, RulesSettingsTabViewModel>();
         services.AddTransient<SettingsTabViewModelBase, ControlsSettingsTabViewModel>();
+        services.AddTransient<SettingsTabViewModelBase, WallpaperSettingsTabViewModel>();
         services.AddTransient<SettingsTabViewModelBase, SmartLightsSettingsTabViewModel>();
 
         _services = services.BuildServiceProvider(true);
@@ -97,22 +100,22 @@ public partial class App : Application, IDisposable
         var accent = Color.Parse("#6C8CD5");
         var theme = Theme.Create(Theme.Dark, accent, accent);
 
-        theme.Background = Color.Parse("#22262A");
-        theme.Paper = Color.Parse("#22262A");
-        theme.CardBackground = Color.Parse("#2B3037");
-        theme.ToolBarBackground = Color.Parse("#1B1E22");
+        theme.Background = Color.Parse("#1C2026");
+        theme.Paper = Color.Parse("#1C2026");
+        theme.CardBackground = Color.Parse("#242932");
+        theme.ToolBarBackground = Color.Parse("#181B21");
         theme.Body = Color.Parse("#F0F2F5");
         theme.BodyLight = Color.Parse("#9AA4B2");
-        theme.Divider = Color.Parse("#383F48");
+        theme.Divider = Color.Parse("#2F3642");
         theme.Selection = Color.Parse("#3A4660");
         theme.CheckBoxOff = Color.Parse("#9AA4B2");
         theme.CheckBoxDisabled = Color.Parse("#4A525D");
-        theme.ToolTipBackground = Color.Parse("#1E2226");
+        theme.ToolTipBackground = Color.Parse("#1B1F25");
         theme.ChipBackground = Color.Parse("#383F48");
         theme.TextBoxBorder = Color.Parse("#4A525D");
         theme.TextAreaBorder = Color.Parse("#4A525D");
         theme.TextAreaInactiveBorder = Color.Parse("#383F48");
-        theme.TextFieldBoxBackground = Color.Parse("#2B3037");
+        theme.TextFieldBoxBackground = Color.Parse("#1B1F25");
         theme.TextFieldBoxHoverBackground = Color.Parse("#323840");
         theme.TextFieldBoxDisabledBackground = Color.Parse("#262A2F");
         theme.FlatButtonClick = Color.Parse("#3A414B");
@@ -187,19 +190,31 @@ public partial class App : Application, IDisposable
 
         // The tray menu says what the weather is now: as the sky names it (so that it says the
         // same as the dashboard), unless the sky shows another time of day
+        // (named as the sky is drawn for it now, with the latest observation blended in, rather
+        // than from what the sky shows, which catches up a moment later after the location or the
+        // weather changes)
         dashboard.CurrentWeatherSource = () =>
             !weatherService.IsWaiting
             && weatherService.GetForecastAt(DateTimeOffset.Now) is { } forecast
                 ? (
-                    !dashboard.IsCyclePreviewEnabled && wallpaperService.Status is { } status
-                        ? status.To
-                        : forecast.Conditions.Kind,
+                    weatherService.GetAt(DateTimeOffset.Now)?.Kind ?? forecast.Conditions.Kind,
                     forecast.Temperature
                 )
                 : null;
 
+        // Everything that says what the weather is shows the new weather (or that it's loading)
+        // together, as soon as it changes
+        weatherService.Updated += (_, _) =>
+            Dispatcher.UIThread.Post(dashboard.NotifyWeatherChanged);
+        weatherService.ShowRequested += (_, _) =>
+            Dispatcher.UIThread.Post(dashboard.NotifyWeatherChanged);
+
         void OnDashboardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
         {
+            // The interface's accent color follows what the screen shows
+            if (args.PropertyName == nameof(DashboardViewModel.CurrentConfiguration))
+                UpdateAccent(dashboard.CurrentConfiguration.Temperature);
+
             switch (args.PropertyName)
             {
                 case nameof(DashboardViewModel.IsEnabled):
@@ -234,12 +249,14 @@ public partial class App : Application, IDisposable
         }
 
         dashboard.PropertyChanged += OnDashboardChanged;
+        UpdateAccent(dashboard.CurrentConfiguration.Temperature);
         _hueSubscription = PowerKit.Disposable.Create(() =>
             dashboard.PropertyChanged -= OnDashboardChanged
         );
         hueService.Start();
         wallpaperService.Start();
         weatherService.Start();
+        _services.GetRequiredService<LocationService>().Start();
 
         // The cycle runs whether or not the window is ever shown
         _ = dashboard.InitializeAsync();
@@ -280,6 +297,38 @@ public partial class App : Application, IDisposable
         Dispatcher.UIThread.Post(InitializeTheme, DispatcherPriority.Background);
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private double _accentTemperature = double.NaN;
+
+    // Recolors the accent brushes (in place, so that everything using them follows) for the color
+    // temperature the screen is at: amber at night, blue in the day
+    private void UpdateAccent(double temperature)
+    {
+        // Steps smaller than this can't be seen, and it spares redrawing on every tick of a
+        // transition
+        var rounded = Math.Round(temperature / 25) * 25;
+        if (rounded.Equals(_accentTemperature))
+            return;
+
+        _accentTemperature = rounded;
+
+        var accent = TemperatureColors.GetAccent(rounded);
+
+        void SetBrushColor(string key, byte alpha)
+        {
+            if (
+                Resources.TryGetResource(key, null, out var resource)
+                && resource is SolidColorBrush brush
+            )
+                brush.Color = Color.FromArgb(alpha, accent.R, accent.G, accent.B);
+        }
+
+        SetBrushColor("AccentBrush", 0xFF);
+        SetBrushColor("AccentTextBrush", 0xFF);
+        SetBrushColor("AccentSoftBrush", 0x24);
+        SetBrushColor("AccentTrackBrush", 0x73);
+        SetBrushColor("AccentBorderBrush", 0x8C);
     }
 
     // The Material theme rebuilds its palette from the base settings whenever the theme variant
@@ -374,6 +423,8 @@ public partial class App : Application, IDisposable
             && fullScreenMonitor is not null
         )
         {
+            _isUpdateAnnouncementPending = true;
+
             if (
                 string.Equals(
                     _settingsService.NotifiedUpdateVersion,
@@ -397,6 +448,7 @@ public partial class App : Application, IDisposable
             return;
         }
 
+        _isUpdateAnnouncementPending = false;
         await ShowMainWindowAsync();
         await _mainViewModel.ShowUpdateAsync();
     }
@@ -433,7 +485,84 @@ public partial class App : Application, IDisposable
     /// to show a dialog (a new window takes a moment to load).
     /// </summary>
     public static Task ShowMainWindowAsync() =>
-        (Current as App)?.ShowMainWindowCoreAsync() ?? Task.CompletedTask;
+        (Current as App)?.ShowMainWindowAndPendingUpdateAsync() ?? Task.CompletedTask;
+
+    // An update found while something was fullscreen, still to be shown when the window is next
+    // opened (by any means, not only the first time it's created)
+    private bool _isUpdateAnnouncementPending;
+
+    private async Task ShowMainWindowAndPendingUpdateAsync()
+    {
+        await ShowMainWindowCoreAsync();
+
+        if (_isUpdateAnnouncementPending)
+        {
+            _isUpdateAnnouncementPending = false;
+            await _mainViewModel.ShowUpdateAsync();
+        }
+    }
+
+    // The settings' own window, while they're open (made each time they're opened, and let go of
+    // once closed)
+    private SettingsWindow? _settingsWindow;
+
+    /// <summary>
+    /// Shows the settings in their own window (or brings that window to the front, if it's open).
+    /// </summary>
+    public static void ShowSettingsWindow(SettingsViewModel settings) =>
+        (Current as App)?.ShowSettingsWindowCore(settings);
+
+    /// <summary>
+    /// Closes the settings window, if it's open, remembering its size.
+    /// </summary>
+    public static void CloseSettingsWindow() => (Current as App)?.CloseSettingsWindowCore();
+
+    private void ShowSettingsWindowCore(SettingsViewModel settings)
+    {
+        if (_settingsWindow is null)
+        {
+            var window = new SettingsWindow
+            {
+                DataContext = settings,
+                Width = _settingsService.SettingsWindowWidth,
+                Height = _settingsService.SettingsWindowHeight,
+            };
+
+            window.Closing += (_, _) => RememberSettingsWindowSize(window);
+            window.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_settingsWindow, window))
+                    _settingsWindow = null;
+            };
+
+            _settingsWindow = window;
+            window.Show();
+        }
+
+        if (_settingsWindow.WindowState == WindowState.Minimized)
+            _settingsWindow.WindowState = WindowState.Normal;
+
+        _settingsWindow.Activate();
+    }
+
+    private void RememberSettingsWindowSize(Avalonia.Controls.Window window)
+    {
+        // (a maximized or minimized window's size isn't the one to open it with next time)
+        if (window.WindowState != WindowState.Normal)
+            return;
+
+        _settingsService.SettingsWindowWidth = window.ClientSize.Width;
+        _settingsService.SettingsWindowHeight = window.ClientSize.Height;
+    }
+
+    private void CloseSettingsWindowCore()
+    {
+        if (_settingsWindow is not { } window)
+            return;
+
+        _settingsWindow = null;
+        window.Close();
+    }
 
     /// <summary>
     /// Hides the main window to the tray. Once created, it's kept (releasing it again wouldn't
@@ -454,7 +583,11 @@ public partial class App : Application, IDisposable
 
     public static void ToggleMainWindow()
     {
-        if (Current?.ApplicationLifetime?.TryGetMainWindow() is { IsVisible: true })
+        // (a minimized window counts as hidden: clicking the tray icon brings it back)
+        if (
+            Current?.ApplicationLifetime?.TryGetMainWindow() is
+            { IsVisible: true, WindowState: not Avalonia.Controls.WindowState.Minimized }
+        )
             HideMainWindow();
         else
             ShowMainWindow();

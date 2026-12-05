@@ -27,10 +27,6 @@ public class GammaWriteTracker
         StringComparer.OrdinalIgnoreCase
     );
 
-    public bool CanRetry(string deviceName, DateTimeOffset instant) =>
-        !_lastFailureTimestamps.TryGetValue(deviceName, out var lastFailureTimestamp)
-        || (instant - lastFailureTimestamp).Duration() >= RetryDelay;
-
     /// <summary>
     /// Whether gamma should be written to the given display.
     /// </summary>
@@ -66,15 +62,11 @@ public class GammaWriteTracker
     public bool HasPendingRetries => _lastFailureTimestamps.Count > 0;
 
     /// <summary>
-    /// Returns true if the display already has a recorded configuration matching <paramref name="configuration"/>
-    /// within the write threshold and no failed write is pending retry.
+    /// Gets the configuration last written to the display, if it's known (it isn't after a failed
+    /// write, or before the first one).
     /// </summary>
-    public bool IsWithinThreshold(string deviceName, ColorConfiguration configuration) =>
-        !_lastFailureTimestamps.ContainsKey(deviceName)
-        && _lastConfigurations.TryGetValue(deviceName, out var lastConfiguration)
-        && Math.Abs(configuration.Temperature - lastConfiguration.Temperature)
-            <= TemperatureThreshold
-        && Math.Abs(configuration.Brightness - lastConfiguration.Brightness) <= BrightnessThreshold;
+    public bool TryGetLastConfiguration(string deviceName, out ColorConfiguration configuration) =>
+        _lastConfigurations.TryGetValue(deviceName, out configuration);
 
     public void RecordSuccess(string deviceName, ColorConfiguration configuration)
     {
@@ -87,6 +79,16 @@ public class GammaWriteTracker
         // What the display shows now is unknown
         _lastConfigurations.Remove(deviceName);
         _lastFailureTimestamps[deviceName] = instant;
+    }
+
+    /// <summary>
+    /// Forgets what was written to the given display, so that gamma is written to it on the next
+    /// update.
+    /// </summary>
+    public void Forget(string deviceName)
+    {
+        _lastConfigurations.Remove(deviceName);
+        _lastFailureTimestamps.Remove(deviceName);
     }
 
     /// <summary>
