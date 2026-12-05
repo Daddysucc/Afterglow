@@ -282,16 +282,9 @@
                                     <Border
                                         Width="54"
                                         Height="32"
-                                        ClipToBounds="True"
+                                        Background="{Binding SpannedSkyRightBrush}"
                                         Classes="monitor"
-                                    >
-                                        <Border
-                                            Height="44"
-                                            Margin="0,-12,0,0"
-                                            VerticalAlignment="Bottom"
-                                            Background="{Binding SpannedSkyRightBrush}"
-                                        />
-                                    </Border>
+                                    />
                                 </StackPanel>
                                 <TextBlock
                                     HorizontalAlignment="Center"

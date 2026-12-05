@@ -98,6 +98,14 @@ Rendered on the GPU with Direct3D 11, Afterglow's optional sky wallpaper updates
 
 ## Screenshots
 
+### Light & Dark
+
+Afterglow follows Windows' light or dark mode as it changes, or you can pick either one, with the same screen-warmth accent in both.
+
+<p align="center">
+    <img src=".assets/screenshot-dashboard-light.png" width="720" alt="Afterglow dashboard in light mode" />
+</p>
+
 ### Quick Tray Menu
 
 Check the current cycle phase, weather, and color temperature at a glance, pause displays or Hue lights for 15 minutes / 1 hour / 3 hours / until sunrise, toggle grayscale, or light up chosen rooms in one click.
@@ -166,11 +174,11 @@ Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) an
 |---|---|---|---|---|
 | **Color schedule** | Sunset to sunrise or manual hours | Daytime, Sunset & Bedtime, timed to your location and wake time | Day & Night (sunrise/sunset or manual) | **Day, Evening & Night** (sunrise/sunset, bedtime, or manual) |
 | **Warmth & dimming** | Color warmth slider (OS-native, works in HDR) | Color temperature per stage, plus color presets and effects like Darkroom | Color temperature & brightness | Color temperature & brightness, plus **per-monitor offsets** with perceptual mired scaling |
-| **Auto-pause** | Manual toggle only | Fullscreen apps & per-app exceptions (all monitors) | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
-| **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray toggle & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
+| **Auto-pause** | Manual toggle only | Fullscreen apps & per-app exceptions | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
+| **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray menu to disable until sunrise or for 1 min – 1 day, & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
 | **Grayscale** | Separate OS Color Filters | On-demand grayscale effect (menu or hotkey) | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
 | **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
-| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; Light & Dark themes | Light & dark themes that follow Windows, tinted by the screen's warmth; optional extras off by default; UI window isn't created until opened |
+| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; light & dark themes that can follow Windows | Light & dark themes that follow Windows, tinted by the screen's warmth; optional extras off by default; UI window isn't created until opened |
 
 ---
 
@@ -203,7 +211,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 - **Your changes win:** Adjust a bulb from a Hue wall switch, app, scene, or voice assistant and Afterglow yields automatically (for 1 hour by default, configurable from 5 minutes to 6 hours, or until toggled).
 - **Clean restoration:** Disabling Hue, unticking a room, pausing lights, or exiting Afterglow restores lights cleanly — lights that were off stay off, and bulbs you adjusted keep your settings.
 - **Perceptually matched & smart-plug safe:** **Warmth** and **Dimming** scale bulbs to match a tinted display, and smart plugs/relays are never switched on by accident.
-- **Independent pause & bedtime shutdown:** Fullscreen apps only pause displays unless **Pause with the screen** is enabled, and PC sleep/shutdown leaves rooms warm and dim by default.
+- **Independent pause & bedtime shutdown:** Fullscreen apps only pause displays unless **Pause with the screen** is enabled, and when the PC sleeps or shuts down, lights stay as they are by default or take a look you choose (such as warm and dim for bed).
 
 ---
 
@@ -212,7 +220,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 With the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
-dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.14.0
+dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.14.1
 ```
 
 This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-windows/win-x64/publish/`.

@@ -211,20 +211,22 @@ public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
                 return brushes;
 
             var bitmap = RenderSky(PreviewGradient, 402, 132);
-            IBrush At(double left) =>
+            // (the smaller monitor is 32 high, lined up with the bigger one's bottom, so it shows
+            // the lower part of the sky)
+            IBrush At(double left, double top) =>
                 new ImageBrush(bitmap)
                 {
                     Stretch = Stretch.Fill,
                     DestinationRect = new RelativeRect(
                         left,
-                        0,
+                        top,
                         SpannedWidth,
                         SpannedHeight,
                         RelativeUnit.Absolute
                     ),
                 };
 
-            brushes = (At(0), At(-(78 + 2)));
+            brushes = (At(0, 0), At(-(78 + 2), -(44 - 32)));
             _spannedSkyBrushes = brushes;
             return brushes;
         }

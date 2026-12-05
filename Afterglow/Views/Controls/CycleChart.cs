@@ -596,18 +596,16 @@ public class CycleChart : UserControl
 
         if (IsLight)
         {
-            // The same glow as on the dark palette, but stronger, as a faint glow vanishes on
-            // white, and with its middle softened too, as a sharp edge there looks gray on white
+            // The same disc and glow as on the dark palette, in the curve's lighter color (which
+            // stays clean on white) and a little stronger, with a white sun or moon on it
             var glow = TemperatureColors.GetAccent(temperature);
-            _markerMiddle.Effect = LightMiddleBlur;
-            _markerMiddle.Fill = new SolidColorBrush(glow, 0.9);
-            _markerOuter.Fill = new SolidColorBrush(glow, 0.6);
+            _markerMiddle.Fill = new SolidColorBrush(glow, 0.6);
+            _markerOuter.Fill = new SolidColorBrush(glow, 0.3);
             _sun.Fill = Brushes.White;
             _moon.Fill = Brushes.White;
         }
         else
         {
-            _markerMiddle.Effect = null;
             _markerMiddle.Fill = new SolidColorBrush(halo, 0.34);
             _markerOuter.Fill = new SolidColorBrush(halo, 0.28);
             _sun.Fill = new SolidColorBrush(TemperatureColors.Mix(Colors.White, halo, 0.45));
@@ -616,7 +614,6 @@ public class CycleChart : UserControl
     }
 
     private static readonly IBrush MoonBrush = new SolidColorBrush(Color.Parse("#F6DCB0"));
-    private static readonly BlurEffect LightMiddleBlur = new() { Radius = 3 };
 
     /// <summary>
     /// How much the marker is the moon rather than the sun (from 0 to 1) at an hour of the day:

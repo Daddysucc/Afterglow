@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.14.1
+
+- A softer sun and moon on the light-mode chart
+- The span picture on the Sky page shows its full border
+
 ## 3.14.0
 
 - A light mode that follows Windows, or pick light or dark
