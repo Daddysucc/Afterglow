@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.16.0
+
+- Pauses automatically while you play a game
+- Paused monitors stay paused while you work on another
+
 ## 3.15.1
 
 - Mica also with the sky wallpaper off, tinted by your wallpaper
