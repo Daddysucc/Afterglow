@@ -79,9 +79,9 @@
         <!--  ==== Shared design system ====  -->
 
         <!--
-            The app's windows, title bars and settings sidebar: solid, or on Windows 11 see-through
-            onto the Mica backdrop (a faint tint of the wallpaper, or of the sky), as native apps
-            are, while the cards stay solid (see MicaBackdrop)
+            The app's windows, title bars and settings sidebar: see-through onto the Mica backdrop
+            (a faint tint of the wallpaper picture, or of the sky), as native apps are, while the
+            cards stay solid (see MicaBackdrop, which always sets the "mica" class)
         -->
         <Style Selector=":is(Window).app-window">
             <Setter Property="Background" Value="{DynamicResource WindowBrush}" />

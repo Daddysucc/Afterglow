@@ -105,10 +105,12 @@ public partial class LocalizationManager
             [nameof(HueAllLightsFilterTooltip)] = "Show all the lights in the chosen rooms",
             [nameof(HueAttentionFilterTooltip)] = "Show only the lights that need attention",
             [nameof(ThemeLabel)] = "Theme",
-            [nameof(ThemeTooltip)] = "Dark or light windows, or the same as Windows",
+            [nameof(ThemeTooltip)] =
+                "Dark or light windows, the same as Windows, or light by day and dark after sunset",
             [nameof(ThemeSystemOption)] = "Same as Windows",
             [nameof(ThemeLightOption)] = "Light",
             [nameof(ThemeDarkOption)] = "Dark",
+            [nameof(ThemeSunOption)] = "With the sun",
             [nameof(StartWithWindowsLabel)] = "Start with Windows",
             [nameof(StartWithWindowsTooltip)] = "Launch Afterglow at Windows startup",
             [nameof(DefaultToDayConfigLabel)] = "Use day colors while off or paused",

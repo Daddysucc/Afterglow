@@ -33,10 +33,12 @@ public partial class LocalizationManager
             [nameof(HueAllLightsFilterTooltip)] = "Показати всі лампи у вибраних кімнатах",
             [nameof(HueAttentionFilterTooltip)] = "Показати лише лампи, що потребують уваги",
             [nameof(ThemeLabel)] = "Тема",
-            [nameof(ThemeTooltip)] = "Темні чи світлі вікна, або як у Windows",
+            [nameof(ThemeTooltip)] =
+                "Темні чи світлі вікна, як у Windows, або світлі вдень і темні після заходу сонця",
             [nameof(ThemeSystemOption)] = "Як у Windows",
             [nameof(ThemeLightOption)] = "Світла",
             [nameof(ThemeDarkOption)] = "Темна",
+            [nameof(ThemeSunOption)] = "За сонцем",
             [nameof(StartWithWindowsLabel)] = "Запускати з Windows",
             [nameof(StartWithWindowsTooltip)] = "Запускати Afterglow при старті Windows",
             [nameof(DefaultToDayConfigLabel)] = "Денні кольори, коли вимкнено або призупинено",

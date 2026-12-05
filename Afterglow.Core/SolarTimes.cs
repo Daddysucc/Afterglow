@@ -17,6 +17,20 @@ public readonly record struct SolarTimes(
     SolarDayKind Kind = SolarDayKind.Normal
 )
 {
+    /// <summary>
+    /// Whether the sun is up at the given time of day (all day under the midnight sun, and not
+    /// at all in the polar night).
+    /// </summary>
+    public bool IsSunUpAt(TimeOnly time) =>
+        Kind switch
+        {
+            SolarDayKind.MidnightSun => true,
+            SolarDayKind.PolarNight => false,
+            // (sunset can come before sunrise on the clock, e.g. far to the west of a time zone)
+            _ when Sunrise <= Sunset => time >= Sunrise && time < Sunset,
+            _ => time >= Sunrise || time < Sunset,
+        };
+
     private static double DegreesToRadians(double degree) => degree * (Math.PI / 180);
 
     private static double RadiansToDegrees(double radians) => radians * 180 / Math.PI;

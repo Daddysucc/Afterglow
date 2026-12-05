@@ -186,7 +186,14 @@ public sealed partial class DesktopWallpaper : IDisposable
     public static TimeSpan LongestSlideshowInterval { get; } =
         TimeSpan.FromMilliseconds(int.MaxValue);
 
-    // How images are fitted to the displays (for all of them at once)
+    /// <summary>
+    /// The background color, as Windows' COLORREF (0x00BBGGRR): shown where there's no image, or
+    /// around one that doesn't fill the display.
+    /// </summary>
+    public uint BackgroundColor => _wallpaper.GetBackgroundColor();
+
+    // How images are fitted to the displays (for all of them at once); DESKTOP_WALLPAPER_POSITION:
+    // center 0, tile 1, stretch 2, fit 3, fill 4, span 5
     public int Position
     {
         get => _wallpaper.GetPosition();

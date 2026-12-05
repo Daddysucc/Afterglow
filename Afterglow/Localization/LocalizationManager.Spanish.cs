@@ -34,10 +34,12 @@ public partial class LocalizationManager
                 "Mostrar todas las luces de las habitaciones elegidas",
             [nameof(HueAttentionFilterTooltip)] = "Mostrar solo las luces que requieren atención",
             [nameof(ThemeLabel)] = "Tema",
-            [nameof(ThemeTooltip)] = "Ventanas oscuras o claras, o igual que Windows",
+            [nameof(ThemeTooltip)] =
+                "Ventanas oscuras o claras, igual que Windows, o claras de día y oscuras tras la puesta de sol",
             [nameof(ThemeSystemOption)] = "Igual que Windows",
             [nameof(ThemeLightOption)] = "Claro",
             [nameof(ThemeDarkOption)] = "Oscuro",
+            [nameof(ThemeSunOption)] = "Según el sol",
             [nameof(StartWithWindowsLabel)] = "Iniciar con Windows",
             [nameof(StartWithWindowsTooltip)] = "Iniciar Afterglow al arrancar Windows",
             [nameof(DefaultToDayConfigLabel)] = "Colores de día al estar apagado o en pausa",

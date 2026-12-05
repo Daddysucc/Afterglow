@@ -142,7 +142,7 @@ public partial class ControlsSettingsTabViewModel : SettingsTabViewModelBase
         set => SettingsService.IsStartMinimizedEnabled = value;
     }
 
-    // The choice of dark or light: the same as Windows (0), light (1) or dark (2)
+    // The choice of dark or light: the same as Windows (0), light (1), dark (2), or with the sun (3)
     public int ThemeIndex
     {
         get => (int)SettingsService.Theme;

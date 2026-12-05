@@ -11,4 +11,7 @@ public enum AppTheme
     Light,
 
     Dark,
+
+    /// <summary>Light while the sun is up, dark from sunset to sunrise.</summary>
+    Sun,
 }

@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.15.1
+
+- Mica also with the sky wallpaper off, tinted by your wallpaper
+- A theme that turns light at sunrise and dark at sunset
+
 ## 3.15.0
 
 - A native Windows 11 look, with Mica tinted by the live sky

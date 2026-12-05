@@ -97,14 +97,45 @@ public partial class App : Application, IDisposable
     // Whether the app is shown in its light palette (rather than the dark one) now
     private bool IsLightTheme => ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light;
 
-    // Dark or light, as set (or as Windows' app mode is, which the app then follows as it changes)
-    private void ApplyThemeSetting() =>
-        RequestedThemeVariant = _settingsService.Theme switch
+    // Dark or light, as set: or as Windows' app mode is (which the app then follows as it
+    // changes), or light while the sun is up and dark from sunset (checked once a minute)
+    private void ApplyThemeSetting()
+    {
+        var theme = _settingsService.Theme;
+        RequestedThemeVariant = theme switch
         {
             AppTheme.Light => Avalonia.Styling.ThemeVariant.Light,
             AppTheme.Dark => Avalonia.Styling.ThemeVariant.Dark,
+            AppTheme.Sun => IsSunUp()
+                ? Avalonia.Styling.ThemeVariant.Light
+                : Avalonia.Styling.ThemeVariant.Dark,
             _ => Avalonia.Styling.ThemeVariant.Default,
         };
+
+        if (theme == AppTheme.Sun)
+        {
+            _sunThemeTimer ??= new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMinutes(1),
+            };
+            _sunThemeTimer.Tick -= OnSunThemeTimerTick;
+            _sunThemeTimer.Tick += OnSunThemeTimerTick;
+            _sunThemeTimer.Start();
+        }
+        else
+        {
+            _sunThemeTimer?.Stop();
+        }
+    }
+
+    private DispatcherTimer? _sunThemeTimer;
+
+    private void OnSunThemeTimerTick(object? sender, EventArgs args) => ApplyThemeSetting();
+
+    // (by the real time of day, not the one the 24-hour preview or stepping through the day is
+    // at, so that the windows don't flicker between light and dark while it plays)
+    private bool IsSunUp() =>
+        _mainViewModel.Dashboard.SolarTimes.IsSunUpAt(TimeOnly.FromDateTime(DateTime.Now));
 
     // The app's palette (dark or light, in neutral grays as Windows 11's are), applied on top of
     // the Material theme so that standard controls (text boxes, drop-downs, scroll bars, sliders,
@@ -239,10 +270,10 @@ public partial class App : Application, IDisposable
         MicaBackdrop.SkySource = wallpaperService.ComputeCurrentGradient;
         _skyBackdropSubscription = _settingsService.WatchProperty(
             o => o.IsDynamicWallpaperEnabled,
-            _ => MicaBackdrop.NotifySkyChanged()
+            _ => MicaBackdrop.NotifyDesktopChanged()
         );
         weatherService.Updated += (_, _) => wallpaperService.NotifyTargetChanged();
-        weatherService.Updated += (_, _) => MicaBackdrop.NotifySkyChanged();
+        weatherService.Updated += (_, _) => MicaBackdrop.NotifyDesktopChanged();
 
         // The dashboard says what the wallpaper shows (and when it's waiting for the weather)
         dashboard.WallpaperStatusSource = () =>
@@ -288,7 +319,7 @@ public partial class App : Application, IDisposable
                 )
                 && !dashboard.IsCyclePreviewEnabled
             )
-                MicaBackdrop.NotifySkyChanged();
+                MicaBackdrop.NotifyDesktopChanged();
 
             switch (args.PropertyName)
             {
@@ -769,6 +800,7 @@ public partial class App : Application, IDisposable
         TryRun(() => _hueSubscription?.Dispose());
         TryRun(() => _themeSubscription?.Dispose());
         TryRun(() => _skyBackdropSubscription?.Dispose());
+        TryRun(() => _sunThemeTimer?.Stop());
         TryRun(() => _sessionEndingSubscription?.Dispose());
         TryRun(() =>
             _settingsService.FlushPendingSaves(

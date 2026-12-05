@@ -36,10 +36,12 @@ public partial class LocalizationManager
         [nameof(HueAttentionFilterTooltip)] =
             "Afficher seulement les lampes qui demandent votre attention",
         [nameof(ThemeLabel)] = "Thème",
-        [nameof(ThemeTooltip)] = "Fenêtres sombres ou claires, ou comme Windows",
+        [nameof(ThemeTooltip)] =
+            "Fenêtres sombres ou claires, comme Windows, ou claires le jour et sombres après le coucher du soleil",
         [nameof(ThemeSystemOption)] = "Comme Windows",
         [nameof(ThemeLightOption)] = "Clair",
         [nameof(ThemeDarkOption)] = "Sombre",
+        [nameof(ThemeSunOption)] = "Selon le soleil",
         [nameof(StartWithWindowsLabel)] = "Démarrer avec Windows",
         [nameof(StartWithWindowsTooltip)] = "Lancer Afterglow au démarrage de Windows",
         [nameof(DefaultToDayConfigLabel)] = "Couleurs de jour à l'arrêt ou en pause",

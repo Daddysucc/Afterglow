@@ -67,6 +67,7 @@
                                 <ComboBoxItem Content="{Binding LocalizationManager.ThemeSystemOption}" />
                                 <ComboBoxItem Content="{Binding LocalizationManager.ThemeLightOption}" />
                                 <ComboBoxItem Content="{Binding LocalizationManager.ThemeDarkOption}" />
+                                <ComboBoxItem Content="{Binding LocalizationManager.ThemeSunOption}" />
                             </controls:TextComboBox>
                         </Grid>
                     </Border>

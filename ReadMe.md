@@ -82,7 +82,7 @@ See the current stage and weather from the tray, and pause the screen, grayscale
 </tr>
 </table>
 
-Also included: a native Windows 11 look in **light or dark** that follows Windows, with Mica tinted by the sky and colors that follow your screen's warmth, **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
+Also included: a native Windows 11 look in **light or dark**, following Windows or the sun, on a Mica backdrop tinted by your wallpaper or the live sky, with colors that follow your screen's warmth, **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
 
 ---
 
@@ -100,7 +100,7 @@ The sky moves smoothly through the day and the weather, and rests whenever there
 
 ### Light & Dark
 
-Afterglow follows Windows' light or dark mode as it changes, or you can pick either one, with the same screen-warmth accent in both.
+Afterglow follows Windows' light or dark mode as it changes, turns light at sunrise and dark at sunset, or stays the one you pick, with the same screen-warmth accent in both.
 
 <p align="center">
     <img src=".assets/screenshot-dashboard-light.png" width="720" alt="Afterglow dashboard in light mode" />
@@ -157,7 +157,7 @@ Check the current cycle phase, weather, and color temperature at a glance, pause
 </details>
 
 <details>
-<summary><strong>App & controls</strong> — language, startup, update checks, extended gamma range, gamma polling, and global hotkeys</summary>
+<summary><strong>App & controls</strong> — language, light or dark theme, startup, update checks, warmer and dimmer colors, keeping colors applied, and global hotkeys</summary>
 <br />
 <p align="center">
     <img src=".assets/screenshot-tab-app.png" width="720" alt="App & controls settings" />
@@ -178,7 +178,7 @@ Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) an
 | **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray menu to disable until sunrise or for 1 min – 1 day, & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
 | **Grayscale** | Separate OS Color Filters | On-demand grayscale effect (menu or hotkey) | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
 | **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
-| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; light & dark themes that can follow Windows | Light & dark themes that follow Windows, tinted by the screen's warmth; extras off by default; UI window isn't created until opened |
+| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; light & dark themes that can follow Windows | Light & dark themes that follow Windows or the sun, on Mica, tinted by the screen's warmth; extras off by default; UI window isn't created until opened |
 
 ---
 
@@ -220,7 +220,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 With the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
-dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.15.0
+dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.15.1
 ```
 
 This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-windows/win-x64/publish/`.

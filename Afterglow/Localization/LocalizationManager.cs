@@ -196,6 +196,7 @@ public partial class LocalizationManager
     public string ThemeSystemOption => Get();
     public string ThemeLightOption => Get();
     public string ThemeDarkOption => Get();
+    public string ThemeSunOption => Get();
     public string StartWithWindowsLabel => Get();
     public string StartWithWindowsTooltip => Get();
     public string DefaultToDayConfigLabel => Get();
