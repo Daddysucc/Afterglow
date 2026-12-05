@@ -61,7 +61,7 @@ Normal colors return automatically per monitor for fullscreen apps, while the sc
 </td>
 <td width="50%" valign="top">
 
-### 🌌 Live Atmospheric Sky *(optional)*
+### 🌌 Live Atmospheric Sky
 A Direct3D 11 shader renders a real-time sky driven by solar elevation, weather, moonlight, solar eclipses, light pollution, and aurora — smoothly interpolated in **OKLab** color space. Span one sky continuously across all monitors or render per display, with matching lock-screen and Windows accent colors.
 
 </td>
@@ -69,7 +69,7 @@ A Direct3D 11 shader renders a real-time sky driven by solar elevation, weather,
 <tr>
 <td width="50%" valign="top">
 
-### 💡 Local Philips Hue *(optional)*
+### 💡 Local Philips Hue
 Control Philips Hue rooms directly over your local network with certificate pinning and Zigbee ZCL-aware pacing — no cloud account required. Smart plugs are left alone, manual changes from switches or apps are respected automatically, and shutdown/pause looks keep your room ready for bed.
 
 </td>
@@ -88,7 +88,7 @@ Also included: a **light or dark** interface that follows Windows and whose colo
 
 ## Live Atmospheric Sky
 
-Rendered on the GPU with Direct3D 11, Afterglow's optional sky wallpaper updates smoothly through the day and weather, rests while the sky is steady or the screen is locked or off, draws only now and then while windows cover it, and submits frames without blocking VRR (G-Sync / FreeSync) refresh rates.
+Rendered on the GPU with Direct3D 11, Afterglow's sky wallpaper updates smoothly through the day and weather, rests while the sky is steady or the screen is locked or off, draws only now and then while windows cover it, and submits frames without blocking VRR (G-Sync / FreeSync) refresh rates.
 
 <p align="center">
     <img src=".assets/screenshot-skies.png" width="780" alt="Afterglow live sky palette across Midday, Golden hour, Sunset, Twilight, Night, weather states, smoke, full moon, eclipse, aurora, and city glow" />
@@ -177,8 +177,8 @@ Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) an
 | **Auto-pause** | Manual toggle only | Fullscreen apps & per-app exceptions | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
 | **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray menu to disable until sunrise or for 1 min – 1 day, & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
 | **Grayscale** | Separate OS Color Filters | On-demand grayscale effect (menu or hotkey) | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
-| **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
-| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; light & dark themes that can follow Windows | Light & dark themes that follow Windows, tinted by the screen's warmth; optional extras off by default; UI window isn't created until opened |
+| **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
+| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; light & dark themes that can follow Windows | Light & dark themes that follow Windows, tinted by the screen's warmth; extras off by default; UI window isn't created until opened |
 
 ---
 
