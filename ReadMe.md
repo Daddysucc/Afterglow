@@ -56,7 +56,9 @@ Different screens show warmth differently, so you can leave any display out or n
 <td width="50%" valign="top">
 
 ### 🎮 Smart Auto-Pause
-Normal colors come back on their own when you need them: for fullscreen games and videos (on just that monitor), while the screen is locked, while streaming with **Sunshine / Moonlight** or using **Remote Desktop**, or whenever apps or windows you choose (such as *Lightroom* or *Netflix*) are in front.
+Normal colors come back on their own when you need them: while you **play a game**, fullscreen or in a window, for fullscreen videos, while the screen is locked, while streaming with **Sunshine / Moonlight** or using **Remote Desktop**, or whenever apps or windows you choose (such as *Lightroom* or *Netflix*) are in front, Microsoft Store apps included.
+
+Games are recognized from Game Bar, your **Steam, Epic, EA, Ubisoft, GOG, Riot, and Xbox** libraries, and their launchers, using only what Windows already shows (no hooks or memory reads, so it's safe with anti-cheat). Anything that isn't a game is one click away in **Recent detections**. Only the monitor with the game or app pauses, and it stays paused while you work on another, until other windows cover at least three quarters of it (see-through overlays don't count).
 
 </td>
 <td width="50%" valign="top">
@@ -116,53 +118,53 @@ Check the current cycle phase, weather, and color temperature at a glance, pause
 
 ### Settings
 
-<details>
-<summary><strong>Cycle & colors</strong> — Day, Evening, and Night targets, transitions, grayscale schedule, and per-display perceptual offsets</summary>
-<br />
+#### Cycle & colors
+
+Day, Evening, and Night targets, transitions, grayscale schedule, and per-display perceptual offsets.
+
 <p align="center">
     <img src=".assets/screenshot-tab-cycle.png" width="720" alt="Cycle & colors settings" />
 </p>
-</details>
 
-<details>
-<summary><strong>Schedule & location</strong> — sunrise and sunset from a place search, coordinates, or your connection (optionally following you as you travel), or hours you set</summary>
-<br />
+#### Schedule & location
+
+Sunrise and sunset from a place search, coordinates, or your connection (optionally following you as you travel), or hours you set.
+
 <p align="center">
     <img src=".assets/screenshot-tab-schedule.png" width="720" alt="Schedule & location settings" />
 </p>
-</details>
 
-<details>
-<summary><strong>Pausing</strong> — per-monitor fullscreen pause, lock-screen pause, Sunshine/RDP streaming pause, and app/title whitelist</summary>
-<br />
+#### Pausing
+
+Pausing for games (with recent detections and apps marked as not games), fullscreen windows, the lock screen, Sunshine/RDP streaming, and chosen apps or window titles.
+
 <p align="center">
     <img src=".assets/screenshot-tab-rules.png" width="720" alt="Pausing settings" />
 </p>
-</details>
 
-<details>
-<summary><strong>Sky wallpaper</strong> — the live sky with a preview, one sky across all monitors or one on each, and matching lock screen and accent color</summary>
-<br />
+#### Sky wallpaper
+
+The live sky with a preview, one sky across all monitors or one on each, and matching lock screen and accent color.
+
 <p align="center">
     <img src=".assets/screenshot-tab-sky.png" width="720" alt="Sky wallpaper settings" />
 </p>
-</details>
 
-<details>
-<summary><strong>Philips Hue</strong> — connecting a bridge, the rooms and lights that follow, warmth and dimming, and what lights do while paused or at shutdown</summary>
-<br />
+#### Philips Hue
+
+Connecting a bridge, the rooms and lights that follow, warmth and dimming, and what lights do while paused or at shutdown.
+
 <p align="center">
     <img src=".assets/screenshot-tab-hue.png" width="720" alt="Philips Hue settings" />
 </p>
-</details>
 
-<details>
-<summary><strong>App & controls</strong> — language, light or dark theme, startup, update checks, warmer and dimmer colors, keeping colors applied, and global hotkeys</summary>
-<br />
+#### App & controls
+
+Language, light or dark theme, startup, update checks, warmer and dimmer colors, keeping colors applied, and global hotkeys.
+
 <p align="center">
     <img src=".assets/screenshot-tab-app.png" width="720" alt="App & controls settings" />
 </p>
-</details>
 
 ---
 
@@ -174,7 +176,7 @@ Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) an
 |---|---|---|---|---|
 | **Color schedule** | Sunset to sunrise or manual hours | Daytime, Sunset & Bedtime, timed to your location and wake time | Day & Night (sunrise/sunset or manual) | **Day, Evening & Night** (sunrise/sunset, bedtime, or manual) |
 | **Warmth & dimming** | Color warmth slider (OS-native, works in HDR) | Color temperature per stage, plus color presets and effects like Darkroom | Color temperature & brightness | Color temperature & brightness, plus **per-monitor offsets** with perceptual mired scaling |
-| **Auto-pause** | Manual toggle only | Fullscreen apps & per-app exceptions | Fullscreen apps & app whitelist (all monitors) | **Per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
+| **Auto-pause** | Manual toggle only | Fullscreen apps & per-app exceptions | Fullscreen apps & app whitelist (all monitors) | **Automatic game detection**, **per-monitor** fullscreen & whitelist, window-title keywords, lock screen, and **Sunshine / RDP streaming** |
 | **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray menu to disable until sunrise or for 1 min – 1 day, & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
 | **Grayscale** | Separate OS Color Filters | On-demand grayscale effect (menu or hotkey) | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
 | **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
