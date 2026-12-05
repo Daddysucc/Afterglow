@@ -39,6 +39,7 @@ public partial class App : Application, IDisposable
     private IDisposable? _notifyIconSubscription;
     private IDisposable? _hueSubscription;
     private IDisposable? _themeSubscription;
+    private IDisposable? _skyBackdropSubscription;
     private IDisposable? _sessionEndingSubscription;
     private TrayMenuWindow? _trayMenu;
     private TaskCompletionSource? _mainWindowLoaded;
@@ -105,9 +106,9 @@ public partial class App : Application, IDisposable
             _ => Avalonia.Styling.ThemeVariant.Default,
         };
 
-    // The app's palette (dark slate, or its light counterpart), applied on top of the Material
-    // theme so that standard controls (text boxes, drop-downs, scroll bars, sliders, etc.) match it
-    // too
+    // The app's palette (dark or light, in neutral grays as Windows 11's are), applied on top of
+    // the Material theme so that standard controls (text boxes, drop-downs, scroll bars, sliders,
+    // etc.) match it too
     private void InitializeTheme()
     {
         var theme = IsLightTheme ? CreateLightMaterialTheme() : CreateDarkMaterialTheme();
@@ -119,26 +120,26 @@ public partial class App : Application, IDisposable
         var accent = Color.Parse("#6C8CD5");
         var theme = Theme.Create(Theme.Dark, accent, accent);
 
-        theme.Background = Color.Parse("#1C2026");
-        theme.Paper = Color.Parse("#1C2026");
-        theme.CardBackground = Color.Parse("#242932");
-        theme.ToolBarBackground = Color.Parse("#181B21");
-        theme.Body = Color.Parse("#F0F2F5");
-        theme.BodyLight = Color.Parse("#9AA4B2");
-        theme.Divider = Color.Parse("#2F3642");
+        theme.Background = Color.Parse("#202020");
+        theme.Paper = Color.Parse("#202020");
+        theme.CardBackground = Color.Parse("#292929");
+        theme.ToolBarBackground = Color.Parse("#1B1B1B");
+        theme.Body = Color.Parse("#F2F2F2");
+        theme.BodyLight = Color.Parse("#A3A3A3");
+        theme.Divider = Color.Parse("#353535");
         theme.Selection = Color.Parse("#3A4660");
-        theme.CheckBoxOff = Color.Parse("#9AA4B2");
-        theme.CheckBoxDisabled = Color.Parse("#4A525D");
-        theme.ToolTipBackground = Color.Parse("#1B1F25");
-        theme.ChipBackground = Color.Parse("#383F48");
-        theme.TextBoxBorder = Color.Parse("#4A525D");
-        theme.TextAreaBorder = Color.Parse("#4A525D");
-        theme.TextAreaInactiveBorder = Color.Parse("#383F48");
-        theme.TextFieldBoxBackground = Color.Parse("#1B1F25");
-        theme.TextFieldBoxHoverBackground = Color.Parse("#323840");
-        theme.TextFieldBoxDisabledBackground = Color.Parse("#262A2F");
-        theme.FlatButtonClick = Color.Parse("#3A414B");
-        theme.FlatButtonRipple = Color.Parse("#4A525D");
+        theme.CheckBoxOff = Color.Parse("#A3A3A3");
+        theme.CheckBoxDisabled = Color.Parse("#515151");
+        theme.ToolTipBackground = Color.Parse("#1F1F1F");
+        theme.ChipBackground = Color.Parse("#3E3E3E");
+        theme.TextBoxBorder = Color.Parse("#515151");
+        theme.TextAreaBorder = Color.Parse("#515151");
+        theme.TextAreaInactiveBorder = Color.Parse("#3E3E3E");
+        theme.TextFieldBoxBackground = Color.Parse("#1F1F1F");
+        theme.TextFieldBoxHoverBackground = Color.Parse("#373737");
+        theme.TextFieldBoxDisabledBackground = Color.Parse("#2A2A2A");
+        theme.FlatButtonClick = Color.Parse("#404040");
+        theme.FlatButtonRipple = Color.Parse("#515151");
 
         return theme;
     }
@@ -148,26 +149,26 @@ public partial class App : Application, IDisposable
         var accent = Color.Parse("#4E6FBF");
         var theme = Theme.Create(Theme.Light, accent, accent);
 
-        theme.Background = Color.Parse("#F3F4F7");
-        theme.Paper = Color.Parse("#F3F4F7");
+        theme.Background = Color.Parse("#F3F3F3");
+        theme.Paper = Color.Parse("#F3F3F3");
         theme.CardBackground = Color.Parse("#FFFFFF");
-        theme.ToolBarBackground = Color.Parse("#ECEEF2");
-        theme.Body = Color.Parse("#1A1F27");
-        theme.BodyLight = Color.Parse("#5A6370");
-        theme.Divider = Color.Parse("#E2E6EC");
+        theme.ToolBarBackground = Color.Parse("#EEEEEE");
+        theme.Body = Color.Parse("#1F1F1F");
+        theme.BodyLight = Color.Parse("#626262");
+        theme.Divider = Color.Parse("#E6E6E6");
         theme.Selection = Color.Parse("#C9D6EE");
-        theme.CheckBoxOff = Color.Parse("#8A929D");
-        theme.CheckBoxDisabled = Color.Parse("#C7CDD6");
+        theme.CheckBoxOff = Color.Parse("#919191");
+        theme.CheckBoxDisabled = Color.Parse("#CCCCCC");
         theme.ToolTipBackground = Color.Parse("#FFFFFF");
-        theme.ChipBackground = Color.Parse("#E4E8EF");
-        theme.TextBoxBorder = Color.Parse("#C7CDD6");
-        theme.TextAreaBorder = Color.Parse("#C7CDD6");
-        theme.TextAreaInactiveBorder = Color.Parse("#DCE0E7");
-        theme.TextFieldBoxBackground = Color.Parse("#F5F6F8");
-        theme.TextFieldBoxHoverBackground = Color.Parse("#EEF1F5");
-        theme.TextFieldBoxDisabledBackground = Color.Parse("#F0F2F5");
-        theme.FlatButtonClick = Color.Parse("#DCE0E7");
-        theme.FlatButtonRipple = Color.Parse("#C7CDD6");
+        theme.ChipBackground = Color.Parse("#E8E8E8");
+        theme.TextBoxBorder = Color.Parse("#CCCCCC");
+        theme.TextAreaBorder = Color.Parse("#CCCCCC");
+        theme.TextAreaInactiveBorder = Color.Parse("#E0E0E0");
+        theme.TextFieldBoxBackground = Color.Parse("#F6F6F6");
+        theme.TextFieldBoxHoverBackground = Color.Parse("#F1F1F1");
+        theme.TextFieldBoxDisabledBackground = Color.Parse("#F2F2F2");
+        theme.FlatButtonClick = Color.Parse("#E0E0E0");
+        theme.FlatButtonRipple = Color.Parse("#CCCCCC");
 
         return theme;
     }
@@ -232,7 +233,16 @@ public partial class App : Application, IDisposable
                 )
         );
         weatherService.ShowRequested += (_, _) => wallpaperService.ShowNow();
+
+        // The windows' backdrop is tinted with the sky while it's drawn (see MicaBackdrop)
+        MicaBackdrop.IsSkyDrawn = () => _settingsService.IsDynamicWallpaperEnabled;
+        MicaBackdrop.SkySource = wallpaperService.ComputeCurrentGradient;
+        _skyBackdropSubscription = _settingsService.WatchProperty(
+            o => o.IsDynamicWallpaperEnabled,
+            _ => MicaBackdrop.NotifySkyChanged()
+        );
         weatherService.Updated += (_, _) => wallpaperService.NotifyTargetChanged();
+        weatherService.Updated += (_, _) => MicaBackdrop.NotifySkyChanged();
 
         // The dashboard says what the wallpaper shows (and when it's waiting for the weather)
         dashboard.WallpaperStatusSource = () =>
@@ -266,6 +276,19 @@ public partial class App : Application, IDisposable
             // The interface's accent color follows what the screen shows
             if (args.PropertyName == nameof(DashboardViewModel.CurrentConfiguration))
                 UpdateAccent(dashboard.CurrentConfiguration.Temperature);
+
+            // (and the windows' backdrop, the sky stepped to)
+            if (
+                args.PropertyName
+                    is nameof(DashboardViewModel.IsSteppingThroughDay)
+                        or nameof(DashboardViewModel.Instant)
+                && (
+                    dashboard.IsSteppingThroughDay
+                    || args.PropertyName != nameof(DashboardViewModel.Instant)
+                )
+                && !dashboard.IsCyclePreviewEnabled
+            )
+                MicaBackdrop.NotifySkyChanged();
 
             switch (args.PropertyName)
             {
@@ -387,7 +410,7 @@ public partial class App : Application, IDisposable
         SetBrushColor("AccentSoftBrush", fill, isLight ? (byte)0x22 : (byte)0x24);
         SetBrushColor("AccentTrackBrush", fill, isLight ? (byte)0x66 : (byte)0x73);
         SetBrushColor("AccentBorderBrush", fill, isLight ? (byte)0xA6 : (byte)0x8C);
-        SetBrushColor("OnAccentBrush", isLight ? Colors.White : Color.Parse("#14181E"), 0xFF);
+        SetBrushColor("OnAccentBrush", isLight ? Colors.White : Color.Parse("#181818"), 0xFF);
     }
 
     // The Material theme rebuilds its palette from the base settings whenever the theme variant
@@ -745,6 +768,7 @@ public partial class App : Application, IDisposable
         TryRun(() => _notifyIconSubscription?.Dispose());
         TryRun(() => _hueSubscription?.Dispose());
         TryRun(() => _themeSubscription?.Dispose());
+        TryRun(() => _skyBackdropSubscription?.Dispose());
         TryRun(() => _sessionEndingSubscription?.Dispose());
         TryRun(() =>
             _settingsService.FlushPendingSaves(

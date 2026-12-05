@@ -42,16 +42,16 @@ public partial class LocalizationManager
             [nameof(StartWithWindowsTooltip)] = "Iniciar Afterglow al arrancar Windows",
             [nameof(DefaultToDayConfigLabel)] = "Colores de día al estar apagado o en pausa",
             [nameof(DefaultToDayConfigTooltip)] =
-                "Cuando Afterglow está desactivado o en pausa, restaurar la temperatura y el brillo diurnos configurados en lugar del gamma predeterminado del monitor",
+                "Cuando Afterglow está desactivado o en pausa, usar la temperatura y el brillo de día en lugar de los colores normales de la pantalla",
             [nameof(PauseWhenFullscreenLabel)] = "Pausar en pantalla completa",
             [nameof(PauseWhenFullscreenTooltip)] =
                 "Pausar Afterglow cuando alguna ventana a pantalla completa esté en primer plano",
-            [nameof(GammaSmoothingLabel)] = "Suavizado de gamma",
+            [nameof(GammaSmoothingLabel)] = "Transición suave",
             [nameof(GammaSmoothingTooltip)] =
-                "Transicionar lentamente al activar o desactivar Afterglow para dar tiempo a los ojos a adaptarse",
-            [nameof(GammaPollingLabel)] = "Sondeo de gamma",
+                "Hacer una transición suave al activar o desactivar Afterglow, para que tus ojos se adapten",
+            [nameof(GammaPollingLabel)] = "Mantener los colores",
             [nameof(GammaPollingTooltip)] =
-                "Actualizar forzosamente el gamma del monitor a intervalos regulares para evitar que otros programas lo sobreescriban",
+                "Volver a aplicar los colores con regularidad, por si otro programa o un juego los restablece",
             [nameof(DayTemperatureTooltip)] = "Temperatura de color durante el día",
             [nameof(NightTemperatureTooltip)] = "Temperatura de color durante la noche",
             [nameof(DayBrightnessTooltip)] = """
@@ -498,8 +498,8 @@ public partial class LocalizationManager
             [nameof(OffsetScalingLabel)] = "Escalado del desplazamiento",
             [nameof(OffsetScalingTooltip)] =
                 "Cómo se aplica el desplazamiento de temperatura de cada pantalla a medida que el ciclo pasa del día a la noche",
-            [nameof(PerceptualOffsetScalingOption)] = "Mireds (perceptual)",
-            [nameof(FixedOffsetScalingOption)] = "Kelvin (fijo)",
+            [nameof(PerceptualOffsetScalingOption)] = "Perceptual",
+            [nameof(FixedOffsetScalingOption)] = "Fija",
             [nameof(PerceptualOffsetScalingDescription)] =
                 "Los desplazamientos de temperatura son exactos a tu temperatura de día y se escalan de forma perceptual hacia la tarde y la noche, para que distintos tipos de pantalla sigan visualmente igualados.",
             [nameof(FixedOffsetScalingDescription)] =
@@ -533,12 +533,11 @@ public partial class LocalizationManager
             [nameof(StartMinimizedLabel)] = "Iniciar minimizado",
             [nameof(StartMinimizedTooltip)] =
                 "Ocultar Afterglow en la bandeja del sistema al iniciarse, incluso cuando se abre manualmente",
-            [nameof(ExtendedGammaRangeLabel)] = "Rango de gamma ampliado",
+            [nameof(ExtendedGammaRangeLabel)] = "Permitir colores más cálidos y tenues",
             [nameof(ExtendedGammaRangeTooltip)] =
-                "Desbloquear el rango completo de gamma en Windows, lo que permite temperaturas de color más cálidas y un brillo más bajo. Este cambio requiere privilegios de administrador.",
-            [nameof(GammaPollingIntervalLabel)] = "Actualizar cada",
-            [nameof(GammaPollingIntervalTooltip)] =
-                "Con qué frecuencia se fuerza la actualización de la gamma cuando el sondeo de gamma está activado",
+                "Permite que Windows vaya más cálido y tenue que su límite habitual. Cambiarlo requiere permisos de administrador.",
+            [nameof(GammaPollingIntervalLabel)] = "Volver a aplicar cada",
+            [nameof(GammaPollingIntervalTooltip)] = "Cada cuánto se vuelven a aplicar los colores",
             [nameof(SecondsValueText)] = "{0} s",
             // Tray menu
             [nameof(TrayOpenMenuItem)] = "Abrir Afterglow",

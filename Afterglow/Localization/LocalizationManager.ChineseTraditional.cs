@@ -43,15 +43,13 @@ public partial class LocalizationManager
             [nameof(StartWithWindowsTooltip)] = "在 Windows 啟動時自動執行 Afterglow",
             [nameof(DefaultToDayConfigLabel)] = "關閉或暫停時使用白天色彩",
             [nameof(DefaultToDayConfigTooltip)] =
-                "當 Afterglow 停用或暫停時，還原為設定的白天色溫與亮度，而非預設的顯示器 Gamma 值",
+                "Afterglow 關閉或暫停時，使用白天的色溫和亮度，而非螢幕的正常顏色",
             [nameof(PauseWhenFullscreenLabel)] = "全螢幕時暫停",
             [nameof(PauseWhenFullscreenTooltip)] = "當前景有任何全螢幕視窗時暫停 Afterglow",
-            [nameof(GammaSmoothingLabel)] = "Gamma 平滑化",
-            [nameof(GammaSmoothingTooltip)] =
-                "在啟用或停用 Afterglow 時緩慢過渡，以便讓眼睛有時間適應",
-            [nameof(GammaPollingLabel)] = "Gamma 輪詢",
-            [nameof(GammaPollingTooltip)] =
-                "定期強制重新整理顯示器 Gamma 值，以防止其他程式覆蓋此設定",
+            [nameof(GammaSmoothingLabel)] = "淡入淡出",
+            [nameof(GammaSmoothingTooltip)] = "在 Afterglow 開啟或關閉時柔和過渡，讓眼睛有時間適應",
+            [nameof(GammaPollingLabel)] = "保持顏色生效",
+            [nameof(GammaPollingTooltip)] = "定期重新套用顏色，以防其他程式或遊戲將其重設",
             // General settings tab
             [nameof(DayTemperatureTooltip)] = "白天時的色溫",
             [nameof(NightTemperatureTooltip)] = "夜晚時的色溫",
@@ -450,8 +448,8 @@ public partial class LocalizationManager
             [nameof(IdentifyTooltip)] = "在每台顯示器的螢幕上顯示其編號",
             [nameof(OffsetScalingLabel)] = "微調縮放",
             [nameof(OffsetScalingTooltip)] = "隨著週期從白天進入夜間，每台顯示器的色溫微調如何套用",
-            [nameof(PerceptualOffsetScalingOption)] = "Mired（感知）",
-            [nameof(FixedOffsetScalingOption)] = "克耳文（固定）",
+            [nameof(PerceptualOffsetScalingOption)] = "感知",
+            [nameof(FixedOffsetScalingOption)] = "固定",
             [nameof(PerceptualOffsetScalingDescription)] =
                 "色溫微調在您的白天色溫下精確生效，並在傍晚與夜間依感知比例縮放，讓不同類型的面板在視覺上保持一致。",
             [nameof(FixedOffsetScalingDescription)] =
@@ -480,11 +478,11 @@ public partial class LocalizationManager
             [nameof(BedtimeSummaryTooltip)] = "就寢時間與傍晚色彩一起在「週期與色彩」分頁中設定。",
             [nameof(StartMinimizedLabel)] = "啟動時最小化",
             [nameof(StartMinimizedTooltip)] = "啟動時將 Afterglow 隱藏到系統匣，即使是手動啟動",
-            [nameof(ExtendedGammaRangeLabel)] = "延伸 Gamma 範圍",
+            [nameof(ExtendedGammaRangeLabel)] = "允許更暖、更暗的顏色",
             [nameof(ExtendedGammaRangeTooltip)] =
-                "解除 Windows 中的完整 Gamma 範圍，以支援更暖的色溫與更低的亮度。變更此項需要系統管理員權限。",
-            [nameof(GammaPollingIntervalLabel)] = "重新整理間隔",
-            [nameof(GammaPollingIntervalTooltip)] = "啟用 Gamma 輪詢時，強制重新整理 Gamma 的頻率",
+                "讓 Windows 顯示比平常更暖、更暗的顏色。變更此項需要系統管理員權限。",
+            [nameof(GammaPollingIntervalLabel)] = "重新套用間隔",
+            [nameof(GammaPollingIntervalTooltip)] = "重新套用顏色的頻率",
             [nameof(SecondsValueText)] = "{0} 秒",
             // Tray menu
             [nameof(TrayOpenMenuItem)] = "開啟 Afterglow",

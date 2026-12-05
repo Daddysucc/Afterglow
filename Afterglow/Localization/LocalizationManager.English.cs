@@ -113,16 +113,16 @@ public partial class LocalizationManager
             [nameof(StartWithWindowsTooltip)] = "Launch Afterglow at Windows startup",
             [nameof(DefaultToDayConfigLabel)] = "Use day colors while off or paused",
             [nameof(DefaultToDayConfigTooltip)] =
-                "When Afterglow is disabled or paused, restore the configured day-time temperature and brightness instead of the default monitor gamma",
+                "When Afterglow is off or paused, use your day temperature and brightness instead of the screen's normal colors",
             [nameof(PauseWhenFullscreenLabel)] = "Pause when fullscreen",
             [nameof(PauseWhenFullscreenTooltip)] =
                 "Pause Afterglow when any fullscreen window is in the foreground",
-            [nameof(GammaSmoothingLabel)] = "Gamma smoothing",
+            [nameof(GammaSmoothingLabel)] = "Fade in and out",
             [nameof(GammaSmoothingTooltip)] =
-                "Transition slowly when enabling or disabling Afterglow to give time for eyes to adjust",
-            [nameof(GammaPollingLabel)] = "Gamma polling",
+                "Fade gently when Afterglow turns on or off, so your eyes can adjust",
+            [nameof(GammaPollingLabel)] = "Keep colors applied",
             [nameof(GammaPollingTooltip)] =
-                "Force-refresh monitor gamma at regular intervals to prevent other programs from overriding it",
+                "Reapply the colors regularly, in case another program or a game resets them",
             // General settings tab
             [nameof(DayTemperatureTooltip)] = "Color temperature during the day",
             [nameof(NightTemperatureTooltip)] = "Color temperature during the night",
@@ -495,8 +495,8 @@ public partial class LocalizationManager
             [nameof(OffsetScalingLabel)] = "Offset scaling",
             [nameof(OffsetScalingTooltip)] =
                 "How each display's temperature offset is applied as the cycle moves from day to night",
-            [nameof(PerceptualOffsetScalingOption)] = "Mireds (Perceptual)",
-            [nameof(FixedOffsetScalingOption)] = "Kelvin (Fixed)",
+            [nameof(PerceptualOffsetScalingOption)] = "Perceptual",
+            [nameof(FixedOffsetScalingOption)] = "Fixed",
             [nameof(PerceptualOffsetScalingDescription)] =
                 "Temperature offsets are exact at your day temperature and scale perceptually toward evening and night, so different panel types stay visually matched.",
             [nameof(FixedOffsetScalingDescription)] =
@@ -530,12 +530,11 @@ public partial class LocalizationManager
             [nameof(StartMinimizedLabel)] = "Start minimized",
             [nameof(StartMinimizedTooltip)] =
                 "Hide Afterglow to the system tray when it starts, even when launched manually",
-            [nameof(ExtendedGammaRangeLabel)] = "Extended gamma range",
+            [nameof(ExtendedGammaRangeLabel)] = "Allow warmer and dimmer colors",
             [nameof(ExtendedGammaRangeTooltip)] =
-                "Unlock the full gamma range in Windows, which allows warmer color temperatures and lower brightness. Changing this requires administrator privileges.",
-            [nameof(GammaPollingIntervalLabel)] = "Refresh every",
-            [nameof(GammaPollingIntervalTooltip)] =
-                "How often gamma is force-refreshed when gamma polling is enabled",
+                "Lets Windows go warmer and dimmer than its usual limit. Changing this needs administrator rights.",
+            [nameof(GammaPollingIntervalLabel)] = "Reapply every",
+            [nameof(GammaPollingIntervalTooltip)] = "How often the colors are reapplied",
             [nameof(SecondsValueText)] = "{0} s",
             // Tray menu
             [nameof(TrayOpenMenuItem)] = "Open Afterglow",

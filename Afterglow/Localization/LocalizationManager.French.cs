@@ -44,16 +44,16 @@ public partial class LocalizationManager
         [nameof(StartWithWindowsTooltip)] = "Lancer Afterglow au démarrage de Windows",
         [nameof(DefaultToDayConfigLabel)] = "Couleurs de jour à l'arrêt ou en pause",
         [nameof(DefaultToDayConfigTooltip)] =
-            "Quand Afterglow est désactivé ou en pause, restaurer la température et la luminosité diurnes configurées au lieu du gamma par défaut du moniteur",
+            "Quand Afterglow est désactivé ou en pause, utiliser la température et la luminosité de jour au lieu des couleurs normales de l'écran",
         [nameof(PauseWhenFullscreenLabel)] = "Pause en plein écran",
         [nameof(PauseWhenFullscreenTooltip)] =
             "Mettre Afterglow en pause quand une fenêtre plein écran est au premier plan",
-        [nameof(GammaSmoothingLabel)] = "Lissage gamma",
+        [nameof(GammaSmoothingLabel)] = "Fondu à l'activation",
         [nameof(GammaSmoothingTooltip)] =
-            "Transition en douceur lors de l'activation ou désactivation de Afterglow pour laisser le temps aux yeux de s'adapter",
-        [nameof(GammaPollingLabel)] = "Interrogation gamma",
+            "Faire un fondu doux quand Afterglow s'active ou se désactive, pour laisser vos yeux s'adapter",
+        [nameof(GammaPollingLabel)] = "Maintenir les couleurs",
         [nameof(GammaPollingTooltip)] =
-            "Forcer le rafraîchissement du gamma du moniteur à intervalles réguliers pour empêcher d'autres programmes de le remplacer",
+            "Réappliquer régulièrement les couleurs, au cas où un autre programme ou un jeu les réinitialise",
         [nameof(DayTemperatureTooltip)] = "Température de couleur pendant la journée",
         [nameof(NightTemperatureTooltip)] = "Température de couleur pendant la nuit",
         [nameof(DayBrightnessTooltip)] = """
@@ -494,8 +494,8 @@ public partial class LocalizationManager
         [nameof(OffsetScalingLabel)] = "Mise à l'échelle du décalage",
         [nameof(OffsetScalingTooltip)] =
             "Manière dont le décalage de température de chaque écran est appliqué lorsque le cycle passe du jour à la nuit",
-        [nameof(PerceptualOffsetScalingOption)] = "Mireds (perceptuel)",
-        [nameof(FixedOffsetScalingOption)] = "Kelvin (fixe)",
+        [nameof(PerceptualOffsetScalingOption)] = "Perceptuelle",
+        [nameof(FixedOffsetScalingOption)] = "Fixe",
         [nameof(PerceptualOffsetScalingDescription)] =
             "Les décalages de température sont exacts à votre température de jour et s'ajustent de manière perceptuelle vers le soir et la nuit, afin que des écrans de types différents restent visuellement assortis.",
         [nameof(FixedOffsetScalingDescription)] =
@@ -529,12 +529,12 @@ public partial class LocalizationManager
         [nameof(StartMinimizedLabel)] = "Démarrer réduit",
         [nameof(StartMinimizedTooltip)] =
             "Réduire Afterglow dans la zone de notification au démarrage, même lorsqu'il est lancé manuellement",
-        [nameof(ExtendedGammaRangeLabel)] = "Plage gamma étendue",
+        [nameof(ExtendedGammaRangeLabel)] = "Autoriser des couleurs plus chaudes et plus sombres",
         [nameof(ExtendedGammaRangeTooltip)] =
-            "Déverrouiller toute la plage gamma de Windows, ce qui permet des températures de couleur plus chaudes et une luminosité plus faible. Cette modification nécessite des privilèges d'administrateur.",
-        [nameof(GammaPollingIntervalLabel)] = "Actualiser toutes les",
+            "Permet à Windows d'aller plus chaud et plus sombre que sa limite habituelle. Ce changement nécessite les droits d'administrateur.",
+        [nameof(GammaPollingIntervalLabel)] = "Réappliquer toutes les",
         [nameof(GammaPollingIntervalTooltip)] =
-            "Fréquence à laquelle le gamma est réappliqué lorsque l'interrogation gamma est activée",
+            "Fréquence à laquelle les couleurs sont réappliquées",
         [nameof(SecondsValueText)] = "{0} s",
         // Tray menu
         [nameof(TrayOpenMenuItem)] = "Ouvrir Afterglow",

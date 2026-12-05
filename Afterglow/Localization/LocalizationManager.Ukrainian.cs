@@ -41,16 +41,16 @@ public partial class LocalizationManager
             [nameof(StartWithWindowsTooltip)] = "Запускати Afterglow при старті Windows",
             [nameof(DefaultToDayConfigLabel)] = "Денні кольори, коли вимкнено або призупинено",
             [nameof(DefaultToDayConfigTooltip)] =
-                "Коли Afterglow вимкнено або призупинено, відновлювати налаштовану денну температуру та яскравість замість гами монітора за замовчуванням",
+                "Коли Afterglow вимкнено чи призупинено, використовувати денну температуру й яскравість замість звичайних кольорів екрана",
             [nameof(PauseWhenFullscreenLabel)] = "Призупиняти при повноекранному режимі",
             [nameof(PauseWhenFullscreenTooltip)] =
                 "Призупиняти Afterglow, коли будь-яке повноекранне вікно знаходиться на передньому плані",
-            [nameof(GammaSmoothingLabel)] = "Згладжування гами",
+            [nameof(GammaSmoothingLabel)] = "Плавне ввімкнення й вимкнення",
             [nameof(GammaSmoothingTooltip)] =
-                "Повільно перемикати гаму при вмиканні або вимиканні Afterglow, щоб очі мали час адаптуватись",
-            [nameof(GammaPollingLabel)] = "Оновлення гами",
+                "Плавно змінювати кольори, коли Afterglow вмикається чи вимикається, щоб очі встигли звикнути",
+            [nameof(GammaPollingLabel)] = "Утримувати кольори",
             [nameof(GammaPollingTooltip)] =
-                "Примусово оновлювати гаму монітора через регулярні проміжки часу, щоб інші програми не могли її перевизначити",
+                "Регулярно повторно застосовувати кольори, якщо інша програма чи гра їх скине",
             [nameof(DayTemperatureTooltip)] = "Колірна температура протягом дня",
             [nameof(NightTemperatureTooltip)] = "Колірна температура протягом ночі",
             [nameof(DayBrightnessTooltip)] = """
@@ -490,8 +490,8 @@ public partial class LocalizationManager
             [nameof(OffsetScalingLabel)] = "Масштабування зміщення",
             [nameof(OffsetScalingTooltip)] =
                 "Як застосовується зміщення температури кожного дисплея, коли цикл переходить від дня до ночі",
-            [nameof(PerceptualOffsetScalingOption)] = "Міреди (перцептивно)",
-            [nameof(FixedOffsetScalingOption)] = "Кельвіни (фіксовано)",
+            [nameof(PerceptualOffsetScalingOption)] = "Перцептивне",
+            [nameof(FixedOffsetScalingOption)] = "Фіксоване",
             [nameof(PerceptualOffsetScalingDescription)] =
                 "Зміщення температури точні при вашій денній температурі та перцептивно масштабуються ввечері й уночі, тож різні типи панелей залишаються візуально узгодженими.",
             [nameof(FixedOffsetScalingDescription)] =
@@ -525,12 +525,11 @@ public partial class LocalizationManager
             [nameof(StartMinimizedLabel)] = "Запускати згорнутим",
             [nameof(StartMinimizedTooltip)] =
                 "Ховати Afterglow в системний трей під час запуску, навіть якщо його запущено вручну",
-            [nameof(ExtendedGammaRangeLabel)] = "Розширений діапазон гами",
+            [nameof(ExtendedGammaRangeLabel)] = "Дозволити тепліші й тьмяніші кольори",
             [nameof(ExtendedGammaRangeTooltip)] =
-                "Розблокувати повний діапазон гами в Windows, що дозволяє тепліші колірні температури та нижчу яскравість. Для зміни потрібні права адміністратора.",
-            [nameof(GammaPollingIntervalLabel)] = "Оновлювати кожні",
-            [nameof(GammaPollingIntervalTooltip)] =
-                "Як часто гама примусово оновлюється, коли увімкнено оновлення гами",
+                "Дозволяє Windows робити кольори теплішими й тьмянішими, ніж зазвичай. Для зміни потрібні права адміністратора.",
+            [nameof(GammaPollingIntervalLabel)] = "Повторювати кожні",
+            [nameof(GammaPollingIntervalTooltip)] = "Як часто кольори застосовуються повторно",
             [nameof(SecondsValueText)] = "{0} с",
             // Tray menu
             [nameof(TrayOpenMenuItem)] = "Відкрити Afterglow",

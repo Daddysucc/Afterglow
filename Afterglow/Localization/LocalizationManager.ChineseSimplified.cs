@@ -47,13 +47,13 @@ public partial class LocalizationManager
             [nameof(StartWithWindowsTooltip)] = "在 Windows 启动时运行 Afterglow",
             [nameof(DefaultToDayConfigLabel)] = "关闭或暂停时使用白天颜色",
             [nameof(DefaultToDayConfigTooltip)] =
-                "当 Afterglow 被禁用或暂停时，恢复配置的日间色温和亮度，而不是默认的显示器伽马值",
+                "Afterglow 关闭或暂停时，使用白天的色温和亮度，而不是屏幕的正常颜色",
             [nameof(PauseWhenFullscreenLabel)] = "全屏时暂停",
             [nameof(PauseWhenFullscreenTooltip)] = "当任何全屏窗口处于前台时暂停 Afterglow",
-            [nameof(GammaSmoothingLabel)] = "伽马平滑",
-            [nameof(GammaSmoothingTooltip)] = "在启用或禁用 Afterglow 时缓慢过渡，给眼睛适应的时间",
-            [nameof(GammaPollingLabel)] = "伽马轮询",
-            [nameof(GammaPollingTooltip)] = "定期强制刷新显示器伽马值，防止其他程序覆盖它",
+            [nameof(GammaSmoothingLabel)] = "淡入淡出",
+            [nameof(GammaSmoothingTooltip)] = "在 Afterglow 开启或关闭时柔和过渡，让眼睛有时间适应",
+            [nameof(GammaPollingLabel)] = "保持颜色生效",
+            [nameof(GammaPollingTooltip)] = "定期重新应用颜色，以防其他程序或游戏将其重置",
 
             // General settings tab (常规设置选项卡)
             [nameof(DayTemperatureTooltip)] = "白天的色温",
@@ -456,8 +456,8 @@ public partial class LocalizationManager
             [nameof(IdentifyTooltip)] = "在每台显示器的屏幕上显示其编号",
             [nameof(OffsetScalingLabel)] = "偏移缩放",
             [nameof(OffsetScalingTooltip)] = "随着周期从白天进入夜间，每台显示器的色温偏移如何应用",
-            [nameof(PerceptualOffsetScalingOption)] = "Mired（感知）",
-            [nameof(FixedOffsetScalingOption)] = "开尔文（固定）",
+            [nameof(PerceptualOffsetScalingOption)] = "感知",
+            [nameof(FixedOffsetScalingOption)] = "固定",
             [nameof(PerceptualOffsetScalingDescription)] =
                 "色温偏移在您的白天色温下精确生效，并在傍晚和夜间按感知比例缩放，使不同类型的面板在视觉上保持一致。",
             [nameof(FixedOffsetScalingDescription)] =
@@ -486,11 +486,11 @@ public partial class LocalizationManager
             [nameof(BedtimeSummaryTooltip)] = "就寝时间与傍晚颜色一起在“周期与色彩”选项卡中设置。",
             [nameof(StartMinimizedLabel)] = "启动时最小化",
             [nameof(StartMinimizedTooltip)] = "启动时将 Afterglow 隐藏到系统托盘，即使是手动启动",
-            [nameof(ExtendedGammaRangeLabel)] = "扩展伽马范围",
+            [nameof(ExtendedGammaRangeLabel)] = "允许更暖、更暗的颜色",
             [nameof(ExtendedGammaRangeTooltip)] =
-                "解锁 Windows 中的完整伽马范围，以支持更暖的色温和更低的亮度。更改此项需要管理员权限。",
-            [nameof(GammaPollingIntervalLabel)] = "刷新间隔",
-            [nameof(GammaPollingIntervalTooltip)] = "启用伽马轮询时，强制刷新伽马的频率",
+                "让 Windows 显示比平常更暖、更暗的颜色。更改此项需要管理员权限。",
+            [nameof(GammaPollingIntervalLabel)] = "重新应用间隔",
+            [nameof(GammaPollingIntervalTooltip)] = "重新应用颜色的频率",
             [nameof(SecondsValueText)] = "{0} 秒",
             // Tray menu
             [nameof(TrayOpenMenuItem)] = "打开 Afterglow",

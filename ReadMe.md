@@ -5,7 +5,7 @@
 <h1 align="center">Afterglow</h1>
 
 <p align="center">
-    <strong>Circadian screen warmth, per-monitor calibration, live weather sky wallpaper, and local Philips Hue for Windows.</strong>
+    <strong>Your screen warms gently from sunset to bedtime, under a live sky wallpaper, with Philips Hue lights that follow along. For Windows.</strong>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-    <img src=".assets/screenshot-dashboard-icon.png" width="720" alt="Afterglow dashboard showing the 24-hour cycle, the weather, and quick controls" />
+    <img src=".assets/screenshot-preview.gif" width="720" alt="Afterglow's dashboard previewing the next 24 hours: the screen warms from day into evening and night, with the sun and moon moving along the cycle" />
 </p>
 
 <p align="center">
@@ -41,14 +41,14 @@
 <tr>
 <td width="50%" valign="top">
 
-### 🌅 3-Stage Circadian Cycle
-Ease smoothly through **Day**, **Evening**, and **Night**, timed to real sunrise and sunset where you are (found by name, or followed automatically as you travel) or to hours you choose, and to your bedtime. The dashboard charts the whole day and can **preview the next 24 hours** in seconds.
+### 🌅 Day, Evening, and Night
+Your screen eases from cool daylight to a warm evening and a warmer, dimmer night, timed to real sunrise and sunset where you are and to your bedtime. Find your town by name, let it follow you as you travel, or set your own hours. The dashboard charts the whole day and can **preview the next 24 hours** in seconds.
 
 </td>
 <td width="50%" valign="top">
 
-### 🖥️ Per-Monitor Perceptual Calibration
-Exclude any display or dial in per-monitor temperature and brightness offsets matched to its persistent hardware ID (surviving GPU driver updates). Offsets scale perceptually in **mireds**, so mismatched OLED, IPS, and VA panels stay visually matched at night.
+### 🖥️ Every Monitor Matched
+Different screens show warmth differently, so you can leave any display out or nudge its warmth and brightness until they all look alike. Each display is remembered by its hardware ID, even across driver updates, and adjustments scale perceptually (in mireds), so OLED, IPS, and VA panels stay matched from day to night.
 
 </td>
 </tr>
@@ -56,39 +56,39 @@ Exclude any display or dial in per-monitor temperature and brightness offsets ma
 <td width="50%" valign="top">
 
 ### 🎮 Smart Auto-Pause
-Normal colors return automatically per monitor for fullscreen apps, while the screen is locked, during **Sunshine / Moonlight / RDP** remote streaming sessions, or whenever chosen apps or window-title keywords (such as *Netflix* or *Lightroom*) are in front.
+Normal colors come back on their own when you need them: for fullscreen games and videos (on just that monitor), while the screen is locked, while streaming with **Sunshine / Moonlight** or using **Remote Desktop**, or whenever apps or windows you choose (such as *Lightroom* or *Netflix*) are in front.
 
 </td>
 <td width="50%" valign="top">
 
-### 🌌 Live Atmospheric Sky
-A Direct3D 11 shader renders a real-time sky driven by solar elevation, weather, moonlight, solar eclipses, light pollution, and aurora — smoothly interpolated in **OKLab** color space. Span one sky continuously across all monitors or render per display, with matching lock-screen and Windows accent colors.
+### 🌌 Live Sky Wallpaper
+Your desktop becomes a live sky that follows the sun, the moon, and the real weather where you are: clouds, rain, snow, fog, haze, eclipses, the glow of nearby towns, even the northern lights. Span one sky across all your monitors or give each its own, with a matching lock screen and Windows accent color. It's drawn on the GPU with Direct3D 11 and blended in **OKLab**, at virtually no cost.
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### 💡 Local Philips Hue
-Control Philips Hue rooms directly over your local network with certificate pinning and Zigbee ZCL-aware pacing — no cloud account required. Smart plugs are left alone, manual changes from switches or apps are respected automatically, and shutdown/pause looks keep your room ready for bed.
+### 💡 Philips Hue, Kept Local
+Your Hue lights warm and dim along with your screen, entirely over your home network, with no cloud account. Change a light from a switch, the Hue app, or a voice assistant and Afterglow lets it be; smart plugs are never switched on, and lights can settle into a warm, dim look at bedtime. The bridge's certificate is pinned, and commands are paced to keep your Zigbee network responsive.
 
 </td>
 <td width="50%" valign="top">
 
-### 🎛️ Tray Controls & Grayscale
-See the active phase and local weather from the tray, toggle **scheduled or on-demand grayscale** (neutral or warmth-tinted), or pause displays, grayscale, and lights for **15 min**, **1 hr**, **3 hrs**, or **until sunrise** in one click. Full global hotkey support covers the rest.
+### 🎛️ Quick Controls & Grayscale
+See the current stage and weather from the tray, and pause the screen, grayscale, or your lights for **15 min**, **1 hr**, **3 hrs**, or **until sunrise** in one click. Turn the screen **grayscale** whenever you like or on a schedule, neutral or warm-tinted. Global hotkeys cover the rest.
 
 </td>
 </tr>
 </table>
 
-Also included: a **light or dark** interface that follows Windows and whose colors follow your screen's warmth, **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
+Also included: a native Windows 11 look in **light or dark** that follows Windows, with Mica tinted by the sky and colors that follow your screen's warmth, **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
 
 ---
 
 ## Live Atmospheric Sky
 
-Rendered on the GPU with Direct3D 11, Afterglow's sky wallpaper updates smoothly through the day and weather, rests while the sky is steady or the screen is locked or off, draws only now and then while windows cover it, and submits frames without blocking VRR (G-Sync / FreeSync) refresh rates.
+The sky moves smoothly through the day and the weather, and rests whenever there's nothing to see: while it holds still, while the screen is locked or off, and mostly while windows cover it. It's rendered on the GPU with Direct3D 11 and never holds back VRR (G-Sync / FreeSync) refresh rates.
 
 <p align="center">
     <img src=".assets/screenshot-skies.png" width="780" alt="Afterglow live sky palette across Midday, Golden hour, Sunset, Twilight, Night, weather states, smoke, full moon, eclipse, aurora, and city glow" />
@@ -220,7 +220,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 With the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
-dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.14.1
+dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.15.0
 ```
 
 This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-windows/win-x64/publish/`.

@@ -8,7 +8,7 @@
     MinWidth="{x:Static services:SettingsService.MinimumSettingsWindowWidth}"
     MinHeight="{x:Static services:SettingsService.MinimumSettingsWindowHeight}"
     x:DataType="dialogs:SettingsViewModel"
-    Background="{DynamicResource WindowBrush}"
+    Classes="app-window"
     Icon="/favicon.ico"
     RenderOptions.BitmapInterpolationMode="HighQuality"
     ExtendClientAreaToDecorationsHint="True"
@@ -28,7 +28,7 @@
         <Border
             Height="32"
             Padding="12,0,0,0"
-            Background="{DynamicResource TitleBarBrush}"
+            Classes="title-surface"
             BorderBrush="{DynamicResource TitleBorderBrush}"
             BorderThickness="0,0,0,1"
             DockPanel.Dock="Top"

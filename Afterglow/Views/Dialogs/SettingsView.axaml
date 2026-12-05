@@ -8,7 +8,7 @@
     xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:settings="clr-namespace:Afterglow.ViewModels.Components.Settings"
     x:DataType="dialogs:SettingsViewModel"
-    Background="{DynamicResource WindowBrush}"
+    Classes="window-surface"
 >
     <UserControl.KeyBindings>
         <KeyBinding Command="{Binding BackCommand}" Gesture="Escape" />
@@ -19,7 +19,7 @@
         <Border
             Grid.Column="0"
             Padding="10,10,10,12"
-            Background="{DynamicResource SidebarBrush}"
+            Classes="sidebar-surface"
             BorderBrush="{DynamicResource TitleBorderBrush}"
             BorderThickness="0,0,1,0"
         >

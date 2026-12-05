@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.15.0
+
+- A native Windows 11 look, with Mica tinted by the live sky
+- Plainer setting names, and hotkeys shown as on the keyboard
+
 ## 3.14.1
 
 - A softer sun and moon on the light-mode chart

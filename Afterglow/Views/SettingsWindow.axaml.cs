@@ -12,7 +12,11 @@ namespace Afterglow.Views;
 /// </summary>
 public partial class SettingsWindow : Window<SettingsViewModel>
 {
-    public SettingsWindow() => InitializeComponent();
+    public SettingsWindow()
+    {
+        InitializeComponent();
+        MicaBackdrop.Apply(this);
+    }
 
     // (Windows 11 doesn't round the corners of a window without a title bar by itself)
     protected override void OnOpened(System.EventArgs args)

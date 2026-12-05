@@ -35,7 +35,7 @@ public static class TemperatureColors
     ];
 
     // Near black, which brightness tracks start from
-    private static readonly Color Dark = Color.Parse("#111316");
+    private static readonly Color Dark = Color.Parse("#131313");
 
     public static Color Mix(Color from, Color to, double amount)
     {

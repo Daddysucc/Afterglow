@@ -98,6 +98,8 @@ public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
     // ---- Preview ----
 
     private DateTimeOffset _lastRefresh = DateTimeOffset.MinValue;
+    private readonly System.Diagnostics.Stopwatch _previewRefreshWatch = new();
+    private static readonly TimeSpan MinimumPreviewRefreshInterval = TimeSpan.FromMilliseconds(250);
     private double _lastElevation = double.NaN;
 
     private void OnDashboardChanged()
@@ -111,7 +113,13 @@ public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
         var isDue = (dashboard.Instant - _lastRefresh).Duration() >= TimeSpan.FromMinutes(1);
         var elevation =
             isDue || dashboard.IsSteppingThroughDay ? dashboard.SunElevation : double.NaN;
-        if (!isDue && !(Math.Abs(elevation - _lastElevation) >= 0.5))
+        // (and while the 24-hour preview plays, the sun moves so fast that it's drawn at most a
+        // few times a second, as drawing the sky takes a moment)
+        var isThrottled =
+            dashboard.IsCyclePreviewEnabled
+            && _previewRefreshWatch.IsRunning
+            && _previewRefreshWatch.Elapsed < MinimumPreviewRefreshInterval;
+        if (isThrottled || (!isDue && !(Math.Abs(elevation - _lastElevation) >= 0.5)))
         {
             // (the weather changing changes the sky too)
             if (NotifySkyStatusTextIfChanged())
@@ -121,10 +129,12 @@ public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
 
         _lastRefresh = dashboard.Instant;
         _lastElevation = elevation;
+        _previewRefreshWatch.Restart();
 
         RefreshSky();
         NotifySkyStatusTextIfChanged();
         OnPropertyChanged(nameof(AccentNowBrush));
+        TaskbarLook = PlatformInterop.AccentColor.GetTaskbarLook();
         OnPropertyChanged(nameof(AccentNowTaskbarBrush));
         OnPropertyChanged(nameof(AccentNowTaskbarBorderBrush));
         OnPropertyChanged(nameof(AccentNowTaskbarIconBrush));
@@ -282,21 +292,22 @@ public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
     // The taskbar in the preview looks as Windows' does: light or dark (as Windows is set, which
     // may differ from this app), and in dark mode tinted with the accent color a little, if
     // Windows is set to show it there
-    private static (bool IsLight, bool IsAccentShown) TaskbarLook =>
+    // (read once per refresh of the preview, rather than for each of its colors)
+    private (bool IsLight, bool IsAccentShown) TaskbarLook { get; set; } =
         PlatformInterop.AccentColor.GetTaskbarLook();
 
     public IBrush AccentNowTaskbarBrush =>
         TaskbarLook switch
         {
-            { IsLight: true } => new SolidColorBrush(Color.Parse("#EEF0F3")),
+            { IsLight: true } => new SolidColorBrush(Color.Parse("#F0F0F0")),
             { IsAccentShown: true } => new SolidColorBrush(
-                Utils.TemperatureColors.Mix(Color.Parse("#1A1D22"), ToColor(GetAccentAt(Now)), 0.3)
+                Utils.TemperatureColors.Mix(Color.Parse("#1D1D1D"), ToColor(GetAccentAt(Now)), 0.3)
             ),
-            _ => new SolidColorBrush(Color.Parse("#202226")),
+            _ => new SolidColorBrush(Color.Parse("#222222")),
         };
 
     public IBrush AccentNowTaskbarBorderBrush =>
-        new SolidColorBrush(Color.Parse(TaskbarLook.IsLight ? "#D3D8DF" : "#2C323B"));
+        new SolidColorBrush(Color.Parse(TaskbarLook.IsLight ? "#D7D7D7" : "#313131"));
 
     // (the app icons on it)
     public IBrush AccentNowTaskbarIconBrush =>

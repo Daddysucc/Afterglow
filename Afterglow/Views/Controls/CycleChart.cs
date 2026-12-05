@@ -715,11 +715,11 @@ public class CycleChart : UserControl
         return stages.Where(s => s.End - s.Start > 0.0001).OrderBy(s => s.Start).ToArray();
     }
 
-    private static readonly Color SegmentBase = Color.Parse("#1F232A");
-    private static readonly Color SegmentText = Color.Parse("#9AA4B2");
-    private static readonly Color LightSegmentBase = Color.Parse("#F4F6F9");
-    private static readonly Color LightSegmentText = Color.Parse("#5A6370");
-    private static readonly Color LightSegmentActiveText = Color.Parse("#1A1F27");
+    private static readonly Color SegmentBase = Color.Parse("#232323");
+    private static readonly Color SegmentText = Color.Parse("#A3A3A3");
+    private static readonly Color LightSegmentBase = Color.Parse("#F6F6F6");
+    private static readonly Color LightSegmentText = Color.Parse("#626262");
+    private static readonly Color LightSegmentActiveText = Color.Parse("#1F1F1F");
     private static readonly Typeface SegmentTypeface = new(
         "Segoe UI Variable Text, Segoe UI",
         FontStyle.Normal,

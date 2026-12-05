@@ -184,7 +184,7 @@
         <Style Selector="Border.paused-badge > TextBlock">
             <Setter Property="FontSize" Value="10" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#22262A" />
+            <Setter Property="Foreground" Value="#252525" />
         </Style>
 
         <!--  Paused along with something else (e.g. while Afterglow is off), rather than by the

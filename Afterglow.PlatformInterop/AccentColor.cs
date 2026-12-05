@@ -54,6 +54,16 @@ public static partial class AccentColor
         @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
     /// <summary>
+    /// Whether Windows' transparency effects are on (Settings > Personalization > Colors), which
+    /// Mica and other see-through materials follow.
+    /// </summary>
+    public static bool AreTransparencyEffectsEnabled()
+    {
+        using var personalize = Registry.CurrentUser.OpenSubKey(PersonalizeKey);
+        return personalize?.GetValue("EnableTransparency") is not int value || value != 0;
+    }
+
+    /// <summary>
     /// How Windows shows the taskbar: light or dark (Windows' own mode, which may differ from the
     /// mode apps are in), and whether it's tinted with the accent color ("Show accent color on
     /// Start and taskbar", which Windows only offers in dark mode).

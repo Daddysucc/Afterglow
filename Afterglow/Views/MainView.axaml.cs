@@ -9,7 +9,11 @@ namespace Afterglow.Views;
 
 public partial class MainView : Window<MainViewModel>
 {
-    public MainView() => InitializeComponent();
+    public MainView()
+    {
+        InitializeComponent();
+        MicaBackdrop.Apply(this);
+    }
 
     // (Windows 11 doesn't round the corners of a window without a title bar by itself)
     protected override void OnOpened(System.EventArgs args)

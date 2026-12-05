@@ -268,7 +268,7 @@ public class LocalizationSpecs : IDisposable
         // Assert
         localization.EveningStateLabel.Should().Be("Abend");
         localization.DisplaysCardTitle.Should().Be("Verbundene Bildschirme");
-        localization.PerceptualOffsetScalingOption.Should().Be("Mired (Wahrnehmung)");
+        localization.PerceptualOffsetScalingOption.Should().Be("Wahrnehmungsbasiert");
 
         // Act
         settings.Language = Language.English;

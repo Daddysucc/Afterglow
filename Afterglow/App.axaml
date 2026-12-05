@@ -78,6 +78,36 @@
 
         <!--  ==== Shared design system ====  -->
 
+        <!--
+            The app's windows, title bars and settings sidebar: solid, or on Windows 11 see-through
+            onto the Mica backdrop (a faint tint of the wallpaper, or of the sky), as native apps
+            are, while the cards stay solid (see MicaBackdrop)
+        -->
+        <Style Selector=":is(Window).app-window">
+            <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
+        </Style>
+        <Style Selector="Border.title-surface">
+            <Setter Property="Background" Value="{DynamicResource TitleBarBrush}" />
+        </Style>
+        <Style Selector="UserControl.window-surface">
+            <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
+        </Style>
+        <Style Selector="Border.sidebar-surface">
+            <Setter Property="Background" Value="{DynamicResource SidebarBrush}" />
+        </Style>
+        <Style Selector=":is(Window).app-window.mica">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector=":is(Window).mica Border.title-surface">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector=":is(Window).mica UserControl.window-surface">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector=":is(Window).mica Border.sidebar-surface">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
         <!--  Card surface (a section of a page)  -->
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
