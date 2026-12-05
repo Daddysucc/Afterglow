@@ -229,14 +229,14 @@ This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-win
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Releases aren't code-signed yet. Signing is coming through the free program of [SignPath.io](https://about.signpath.io) for open-source projects, with a certificate by [SignPath Foundation](https://signpath.org), once the project is accepted. Once it is:
 
 - Committers and reviewers: [Daddysucc](https://github.com/Daddysucc)
 - Approvers: [Daddysucc](https://github.com/Daddysucc)
 
-Releases are built from this repository by GitHub Actions, and each one is signed only after it has been approved.
-Only Afterglow's own files are signed: the libraries it comes with are signed (or not) by their own authors.
-Windows shows the publisher of signed releases as SignPath Foundation.
+Releases will be built from this repository by GitHub Actions, and each one signed only after it has been approved.
+Only Afterglow's own files will be signed: the libraries it comes with are signed (or not) by their own authors.
+Windows will show the publisher of signed releases as SignPath Foundation.
 
 ### Privacy
 
