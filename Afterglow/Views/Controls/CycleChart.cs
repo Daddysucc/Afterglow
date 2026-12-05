@@ -11,6 +11,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Styling;
 
 namespace Afterglow.Views.Controls;
 
@@ -258,29 +259,34 @@ public class CycleChart : UserControl
         canvas.Children.Add(_stroke);
 
         // Baseline, ticks every 2 hours (longer every 6), and the hours under them
-        var axisBrush = new SolidColorBrush(Color.Parse("#394250"));
-        var tickBrush = new SolidColorBrush(Color.Parse("#556070"));
+        // (in the palette's colors, dark or light, as are the labels and guides)
         canvas.Children.Add(
-            new Line
-            {
-                StartPoint = new Point(PlotLeft, Baseline),
-                EndPoint = new Point(PlotLeft + PlotWidth, Baseline),
-                Stroke = axisBrush,
-                StrokeThickness = 1,
-            }
+            WithBrush(
+                new Line
+                {
+                    StartPoint = new Point(PlotLeft, Baseline),
+                    EndPoint = new Point(PlotLeft + PlotWidth, Baseline),
+                    StrokeThickness = 1,
+                },
+                Shape.StrokeProperty,
+                "ChartAxisBrush"
+            )
         );
 
         for (var hour = 0; hour <= 24; hour += 2)
         {
             var x = Math.Round(PlotLeft + hour / 24.0 * PlotWidth);
             canvas.Children.Add(
-                new Line
-                {
-                    StartPoint = new Point(x, Baseline),
-                    EndPoint = new Point(x, Baseline + (hour % 6 == 0 ? 7 : 4)),
-                    Stroke = tickBrush,
-                    StrokeThickness = 1,
-                }
+                WithBrush(
+                    new Line
+                    {
+                        StartPoint = new Point(x, Baseline),
+                        EndPoint = new Point(x, Baseline + (hour % 6 == 0 ? 7 : 4)),
+                        StrokeThickness = 1,
+                    },
+                    Shape.StrokeProperty,
+                    "ChartTickBrush"
+                )
             );
 
             if (hour % 6 == 0)
@@ -292,7 +298,7 @@ public class CycleChart : UserControl
                             .Replace("00:00", hour == 24 ? "24:00" : "00:00"),
                         x,
                         157,
-                        "#9AA4B2"
+                        "ChartLabelBrush"
                     )
                 );
             }
@@ -310,7 +316,6 @@ public class CycleChart : UserControl
         _moon = new Path
         {
             Data = Geometry.Parse("M 1.5 -5.8 A 6 6 0 1 0 1.5 5.8 A 5.9 5.9 0 0 1 1.5 -5.8 Z"),
-            Fill = new SolidColorBrush(Color.Parse("#F6DCB0")),
             RenderTransform = new RotateTransform(-20),
             RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute),
         };
@@ -340,6 +345,34 @@ public class CycleChart : UserControl
 
         IsHitTestVisible = false;
         UpdateAll();
+
+        // The colors drawn from the temperatures are deeper on the light palette
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            _builtStages = null;
+            _markerTemperature = double.NaN;
+            UpdateGradients();
+            UpdateMarker();
+            UpdateStageBar();
+        };
+    }
+
+    // Whether the chart is on the light palette (rather than the dark one)
+    private bool IsLight => ActualThemeVariant == ThemeVariant.Light;
+
+    // The color a temperature is drawn in on the palette the chart is on
+    private Color GetColor(double temperature)
+    {
+        var color = TemperatureColors.GetAccent(temperature);
+        return IsLight ? TemperatureColors.ForLightBackground(color) : color;
+    }
+
+    // Has a brush of the control follow a brush of the palette (dark or light)
+    private static T WithBrush<T>(T control, AvaloniaProperty property, string key)
+        where T : Control
+    {
+        control.Bind(property, control.GetResourceObservable(key));
+        return control;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -492,7 +525,7 @@ public class CycleChart : UserControl
         {
             var fraction = (double)i / GradientSteps;
             var temperature = GetTemperatureAt(fraction);
-            var color = TemperatureColors.GetAccent(temperature);
+            var color = GetColor(temperature);
 
             // (0 while it's warm, 1 once it's cool: the blue of the day fills a little more
             // strongly, and the warm wash behind the curve fades out)
@@ -507,7 +540,10 @@ public class CycleChart : UserControl
                 0.06
             );
             fill.GradientStops.Add(
-                new GradientStop(WithOpacity(fillColor, 0.56 + 0.15 * coolness), fraction)
+                new GradientStop(
+                    WithOpacity(fillColor, (IsLight ? 0.4 : 0.56) + 0.15 * coolness),
+                    fraction
+                )
             );
             ambient.GradientStops.Add(
                 new GradientStop(WithOpacity(color, 0.18 - 0.15 * coolness), fraction)
@@ -555,11 +591,32 @@ public class CycleChart : UserControl
             return;
 
         _markerTemperature = temperature;
-        var halo = TemperatureColors.GetAccent(temperature);
-        _sun.Fill = new SolidColorBrush(TemperatureColors.Mix(Colors.White, halo, 0.45));
-        _markerMiddle.Fill = new SolidColorBrush(halo, 0.34);
-        _markerOuter.Fill = new SolidColorBrush(halo, 0.28);
+
+        var halo = GetColor(temperature);
+
+        if (IsLight)
+        {
+            // The same glow as on the dark palette, but stronger, as a faint glow vanishes on
+            // white, and with its middle softened too, as a sharp edge there looks gray on white
+            var glow = TemperatureColors.GetAccent(temperature);
+            _markerMiddle.Effect = LightMiddleBlur;
+            _markerMiddle.Fill = new SolidColorBrush(glow, 0.9);
+            _markerOuter.Fill = new SolidColorBrush(glow, 0.6);
+            _sun.Fill = Brushes.White;
+            _moon.Fill = Brushes.White;
+        }
+        else
+        {
+            _markerMiddle.Effect = null;
+            _markerMiddle.Fill = new SolidColorBrush(halo, 0.34);
+            _markerOuter.Fill = new SolidColorBrush(halo, 0.28);
+            _sun.Fill = new SolidColorBrush(TemperatureColors.Mix(Colors.White, halo, 0.45));
+            _moon.Fill = MoonBrush;
+        }
     }
+
+    private static readonly IBrush MoonBrush = new SolidColorBrush(Color.Parse("#F6DCB0"));
+    private static readonly BlurEffect LightMiddleBlur = new() { Radius = 3 };
 
     /// <summary>
     /// How much the marker is the moon rather than the sun (from 0 to 1) at an hour of the day:
@@ -663,6 +720,9 @@ public class CycleChart : UserControl
 
     private static readonly Color SegmentBase = Color.Parse("#1F232A");
     private static readonly Color SegmentText = Color.Parse("#9AA4B2");
+    private static readonly Color LightSegmentBase = Color.Parse("#F4F6F9");
+    private static readonly Color LightSegmentText = Color.Parse("#5A6370");
+    private static readonly Color LightSegmentActiveText = Color.Parse("#1A1F27");
     private static readonly Typeface SegmentTypeface = new(
         "Segoe UI Variable Text, Segoe UI",
         FontStyle.Normal,
@@ -718,7 +778,7 @@ public class CycleChart : UserControl
 
             // Colored by the stage's temperature, as the curve above it is (e.g. blue for a 6600 K
             // day, amber for a warm night)
-            var stageColor = TemperatureColors.GetAccent(
+            var stageColor = GetColor(
                 stage.Kind switch
                 {
                     CycleStageKind.Day => DayTemperature,
@@ -726,11 +786,17 @@ public class CycleChart : UserControl
                     _ => NightTemperature,
                 }
             );
-            var background = TemperatureColors.Mix(SegmentBase, stageColor, isActive ? 0.28 : 0.17);
-            var border = TemperatureColors.Mix(SegmentBase, stageColor, isActive ? 0.9 : 0.42);
-            var foreground = isActive
-                ? TemperatureColors.Mix(Colors.White, stageColor, 0.45)
-                : TemperatureColors.Mix(SegmentText, stageColor, 0.7);
+            var isLight = IsLight;
+            var segmentBase = isLight ? LightSegmentBase : SegmentBase;
+            var background = TemperatureColors.Mix(segmentBase, stageColor, isActive ? 0.28 : 0.17);
+            var border = TemperatureColors.Mix(segmentBase, stageColor, isActive ? 0.9 : 0.42);
+            var foreground = isLight
+                ? isActive
+                    ? TemperatureColors.Mix(LightSegmentActiveText, stageColor, 0.3)
+                    : TemperatureColors.Mix(LightSegmentText, stageColor, 0.45)
+                : isActive
+                    ? TemperatureColors.Mix(Colors.White, stageColor, 0.45)
+                    : TemperatureColors.Mix(SegmentText, stageColor, 0.7);
 
             // A name that doesn't fit is left out (rather than cut short), as the colors already
             // tell the stages apart
@@ -789,16 +855,20 @@ public class CycleChart : UserControl
         }
     }
 
-    private static TextBlock CreateLabel(string text, double centerX, double top, string color)
+    // (colored by a brush of the palette)
+    private static TextBlock CreateLabel(string text, double centerX, double top, string brushKey)
     {
-        var label = new TextBlock
-        {
-            Text = text,
-            Width = 90,
-            FontSize = 12,
-            TextAlignment = TextAlignment.Center,
-            Foreground = new SolidColorBrush(Color.Parse(color)),
-        };
+        var label = WithBrush(
+            new TextBlock
+            {
+                Text = text,
+                Width = 90,
+                FontSize = 12,
+                TextAlignment = TextAlignment.Center,
+            },
+            TextBlock.ForegroundProperty,
+            brushKey
+        );
 
         Canvas.SetLeft(label, centerX - 45);
         Canvas.SetTop(label, top);
@@ -846,14 +916,13 @@ public class CycleChart : UserControl
 
         public Guide(Canvas canvas)
         {
-            _line = new Line
-            {
-                Stroke = new SolidColorBrush(Color.Parse("#424B59")),
-                StrokeThickness = 1,
-                StrokeDashArray = [3, 3],
-            };
-            _name = CreateLabel(string.Empty, 0, 1, "#B5BECD");
-            _time = CreateLabel(string.Empty, 0, 14, "#8C96A5");
+            _line = WithBrush(
+                new Line { StrokeThickness = 1, StrokeDashArray = [3, 3] },
+                Shape.StrokeProperty,
+                "ChartGuideBrush"
+            );
+            _name = CreateLabel(string.Empty, 0, 1, "ChartGuideNameBrush");
+            _time = CreateLabel(string.Empty, 0, 14, "ChartGuideTimeBrush");
 
             canvas.Children.Add(_line);
             canvas.Children.Add(_name);

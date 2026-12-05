@@ -33,6 +33,16 @@ public partial class LocalizationManager
             // Advanced settings tab (高级设置选项卡)
             [nameof(LanguageLabel)] = "语言",
             [nameof(LanguageTooltip)] = "首选用户界面语言",
+            [nameof(WallpaperSeparateMonitorsTooltip)] =
+                "在每个显示器上绘制单独的天空，各有自己的地平线",
+            [nameof(DynamicWallpaperStopTooltip)] = "停止逐段浏览一天，回到实时天空",
+            [nameof(HueAllLightsFilterTooltip)] = "显示所选房间中的所有灯",
+            [nameof(HueAttentionFilterTooltip)] = "仅显示需要注意的灯",
+            [nameof(ThemeLabel)] = "主题",
+            [nameof(ThemeTooltip)] = "深色或浅色窗口，或与 Windows 相同",
+            [nameof(ThemeSystemOption)] = "与 Windows 相同",
+            [nameof(ThemeLightOption)] = "浅色",
+            [nameof(ThemeDarkOption)] = "深色",
             [nameof(StartWithWindowsLabel)] = "随 Windows 启动",
             [nameof(StartWithWindowsTooltip)] = "在 Windows 启动时运行 Afterglow",
             [nameof(DefaultToDayConfigLabel)] = "关闭或暂停时使用白天颜色",

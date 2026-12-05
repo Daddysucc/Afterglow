@@ -32,7 +32,7 @@
             </Setter>
         </Style>
         <Style Selector="CheckBox.room:pointerover /template/ Border#Chip">
-            <Setter Property="Background" Value="#232831" />
+            <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
         </Style>
         <Style Selector="CheckBox.room:checked /template/ Border#Chip">
             <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
@@ -174,12 +174,14 @@
                                             Command="{Binding ShowAllLightsCommand}"
                                             Content="{Binding LocalizationManager.HueAllLightsFilter}"
                                             Theme="{StaticResource SegmentButton}"
+                                            ToolTip.Tip="{Binding LocalizationManager.HueAllLightsFilterTooltip}"
                                         />
                                         <Button
                                             Classes.on="{Binding IsShowingLightsNeedingAttention}"
                                             Command="{Binding ShowLightsNeedingAttentionCommand}"
                                             Content="{Binding LightsNeedingAttentionText}"
                                             Theme="{StaticResource SegmentButton}"
+                                            ToolTip.Tip="{Binding LocalizationManager.HueAttentionFilterTooltip}"
                                         />
                                     </StackPanel>
                                 </Border>
@@ -445,6 +447,7 @@
                                     SmallChange="5"
                                     Value="{Binding HueReclaimMinutes}"
                                     AutomationProperties.Name="{Binding LocalizationManager.HueReclaimAfterLabel}"
+                                    ToolTip.Tip="{Binding LocalizationManager.HueReclaimTooltip}"
                                 />
                                 <controls:ValueTextBox
                                     Grid.Column="2"
@@ -526,6 +529,7 @@
                                     SmallChange="100"
                                     Value="{Binding HuePauseTemperature}"
                                     AutomationProperties.Name="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                                    ToolTip.Tip="{Binding LocalizationManager.HueLookTemperatureTooltip}"
                                 />
                                 <controls:ValueTextBox
                                     Grid.Column="2"
@@ -552,6 +556,7 @@
                                     SmallChange="0.01"
                                     Value="{Binding HuePauseBrightness}"
                                     AutomationProperties.Name="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                                    ToolTip.Tip="{Binding LocalizationManager.HueLookBrightnessTooltip}"
                                 />
                                 <controls:ValueTextBox
                                     Grid.Column="2"
@@ -633,6 +638,7 @@
                                 SmallChange="100"
                                 Value="{Binding HueShutdownTemperature}"
                                 AutomationProperties.Name="{Binding LocalizationManager.HueLookTemperatureLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.HueLookTemperatureTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="2"
@@ -659,6 +665,7 @@
                                 SmallChange="0.01"
                                 Value="{Binding HueShutdownBrightness}"
                                 AutomationProperties.Name="{Binding LocalizationManager.HueLookBrightnessLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.HueLookBrightnessTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="2"

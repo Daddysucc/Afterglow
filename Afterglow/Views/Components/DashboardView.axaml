@@ -43,7 +43,6 @@
                     Foreground="{DynamicResource TextMutedBrush}"
                     Text="{Binding StatusSentence}"
                     TextTrimming="CharacterEllipsis"
-                    ToolTip.Tip="{Binding StatusSentence}"
                 />
             </StackPanel>
 
@@ -62,7 +61,6 @@
                     IsVisible="{Binding IsOffsetEnabled}"
                     Theme="{StaticResource SecondaryButton}"
                     AutomationProperties.Name="{Binding LocalizationManager.ResetOffsetLabel}"
-                    ToolTip.Tip="{Binding LocalizationManager.ClickToResetLabel}"
                 >
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <materialIcons:MaterialIcon
@@ -85,7 +83,6 @@
                     CornerRadius="999"
                     Theme="{StaticResource SecondaryButton}"
                     AutomationProperties.Name="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
-                    ToolTip.Tip="{Binding LocalizationManager.OpenLocationSettingsTooltip}"
                 >
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <materialIcons:MaterialIcon
@@ -154,7 +151,6 @@
                         Command="{Binding TogglePreviewCommand}"
                         AutomationProperties.Name="{Binding LocalizationManager.TrayPreviewMenuItem}"
                         Theme="{StaticResource SecondaryButton}"
-                        ToolTip.Tip="{Binding LocalizationManager.TrayPreviewMenuItem}"
                     >
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Panel Width="10" Height="10" VerticalAlignment="Center">
@@ -397,7 +393,6 @@
                                     CornerRadius="0"
                                     Foreground="{DynamicResource TextPrimaryBrush}"
                                     Theme="{StaticResource BaseButton}"
-                                    ToolTip.Tip="{Binding LocalizationManager.ToggleLightsPauseHotkeyLabel}"
                                 >
                                     <Button.Styles>
                                         <Style Selector="Button.paused">
@@ -436,7 +431,6 @@
                                     CornerRadius="0"
                                     IsEnabled="{Binding Hue.CanTurnOnLights}"
                                     Theme="{StaticResource GhostButton}"
-                                    ToolTip.Tip="{Binding TurnOnLightsText}"
                                 >
                                     <Button.Styles>
                                         <Style Selector="Button:disabled">
@@ -455,7 +449,7 @@
                         <Border
                             Width="1"
                             Height="14"
-                            Background="#2E3540"
+                            Background="{DynamicResource SeparatorBrush}"
                             IsVisible="{Binding Hue.IsAvailable}"
                         />
 

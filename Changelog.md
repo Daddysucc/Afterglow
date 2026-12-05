@@ -2,6 +2,12 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.14.0
+
+- A light mode that follows Windows, or pick light or dark
+- The sky preview now matches the wallpaper, weather and all
+- Hover tips explain each setting
+
 ## 3.13.0
 
 - A fresh new look, with colors that follow the screen's warmth

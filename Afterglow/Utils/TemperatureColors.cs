@@ -70,6 +70,67 @@ public static class TemperatureColors
     }
 
     /// <summary>
+    /// An accent color made deeper for the light palette, so that it stands out on white (e.g.
+    /// a switch that's on, or the 24-hour curve). It's darkened rather than mixed with black, so
+    /// that it keeps its hue and stays as vivid (amber stays amber, rather than turning brown).
+    /// </summary>
+    public static Color ForLightBackground(Color accent) => WithLightness(accent, 0.82, 0.55);
+
+    /// <summary>
+    /// An accent color made deep enough for text in it to be read on the light palette.
+    /// </summary>
+    public static Color ForLightBackgroundText(Color accent) => WithLightness(accent, 0.62, 0.4);
+
+    // The color with its lightness scaled (and kept at most the given one), and its hue and
+    // saturation kept
+    private static Color WithLightness(Color color, double factor, double maximum)
+    {
+        var (hue, saturation, lightness) = ToHsl(color);
+        return FromHsl(hue, saturation, Math.Min(lightness * factor, maximum), color.A);
+    }
+
+    private static (double Hue, double Saturation, double Lightness) ToHsl(Color color)
+    {
+        var r = color.R / 255.0;
+        var g = color.G / 255.0;
+        var b = color.B / 255.0;
+        var max = Math.Max(r, Math.Max(g, b));
+        var min = Math.Min(r, Math.Min(g, b));
+        var lightness = (max + min) / 2;
+        var delta = max - min;
+        if (delta < 1e-9)
+            return (0, 0, lightness);
+
+        var saturation = delta / (1 - Math.Abs(2 * lightness - 1));
+        var hue =
+            max == r ? (g - b) / delta % 6
+            : max == g ? (b - r) / delta + 2
+            : (r - g) / delta + 4;
+
+        return ((hue * 60 + 360) % 360, saturation, lightness);
+    }
+
+    private static Color FromHsl(double hue, double saturation, double lightness, byte alpha)
+    {
+        var chroma = (1 - Math.Abs(2 * lightness - 1)) * saturation;
+        var x = chroma * (1 - Math.Abs(hue / 60 % 2 - 1));
+        var m = lightness - chroma / 2;
+        var (r, g, b) = hue switch
+        {
+            < 60 => (chroma, x, 0.0),
+            < 120 => (x, chroma, 0.0),
+            < 180 => (0.0, chroma, x),
+            < 240 => (0.0, x, chroma),
+            < 300 => (x, 0.0, chroma),
+            _ => (chroma, 0.0, x),
+        };
+
+        static byte ToByte(double value) => (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
+
+        return Color.FromArgb(alpha, ToByte(r + m), ToByte(g + m), ToByte(b + m));
+    }
+
+    /// <summary>
     /// The color under a temperature slider's thumb at the given value, for a slider whose track
     /// runs from <paramref name="minimum" /> to <paramref name="maximum" />.
     /// </summary>

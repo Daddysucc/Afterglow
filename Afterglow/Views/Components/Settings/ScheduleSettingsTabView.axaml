@@ -28,7 +28,7 @@
             <Setter Property="MinWidth" Value="104" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="TextAlignment" Value="Left" />
-            <Setter Property="Background" Value="#20252D" />
+            <Setter Property="Background" Value="{DynamicResource HintBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -220,13 +220,13 @@
                             </Grid>
                             <TextBlock
                                 Classes="tile-time"
-                                Foreground="#8CB0F0"
+                                Foreground="{DynamicResource SunriseTextBrush}"
                                 IsVisible="{Binding !IsManualSunriseSunsetEnabled}"
                                 Text="{Binding SunriseSummaryText}"
                             />
                             <controls:ValueTextBox
                                 Classes="tile-time"
-                                Foreground="#8CB0F0"
+                                Foreground="{DynamicResource SunriseTextBrush}"
                                 IsVisible="{Binding IsManualSunriseSunsetEnabled}"
                                 Text="{Binding ManualSunrise, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
                                 AutomationProperties.Name="{Binding LocalizationManager.SunriseLabel}"
@@ -255,13 +255,13 @@
                             </Grid>
                             <TextBlock
                                 Classes="tile-time"
-                                Foreground="#F0B46C"
+                                Foreground="{DynamicResource SunsetTextBrush}"
                                 IsVisible="{Binding !IsManualSunriseSunsetEnabled}"
                                 Text="{Binding SunsetSummaryText}"
                             />
                             <controls:ValueTextBox
                                 Classes="tile-time"
-                                Foreground="#F0B46C"
+                                Foreground="{DynamicResource SunsetTextBrush}"
                                 IsVisible="{Binding IsManualSunriseSunsetEnabled}"
                                 Text="{Binding ManualSunset, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
                                 AutomationProperties.Name="{Binding LocalizationManager.SunsetLabel}"
@@ -291,7 +291,7 @@
                             <controls:ValueTextBox
                                 Classes="tile-time"
                                 Classes.dimmed="{Binding !IsEveningConfigurationEnabled}"
-                                Foreground="#F09060"
+                                Foreground="{DynamicResource BedtimeTextBrush}"
                                 IsEnabled="{Binding IsEveningConfigurationEnabled}"
                                 Text="{Binding NightStartTime, Converter={x:Static converters:TimeOnlyToStringConverter.Instance}, UpdateSourceTrigger=LostFocus}"
                                 AutomationProperties.Name="{Binding LocalizationManager.BedtimeLabel}"

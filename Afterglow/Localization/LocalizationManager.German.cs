@@ -28,6 +28,18 @@ public partial class LocalizationManager
         [nameof(ResetTabSettingsButton)] = "Einstellungen „{0}“ zurücksetzen",
         [nameof(LanguageLabel)] = "Sprache",
         [nameof(LanguageTooltip)] = "Bevorzugte Sprache der Benutzeroberfläche",
+        [nameof(WallpaperSeparateMonitorsTooltip)] =
+            "Zeichnet auf jedem Bildschirm einen eigenen Himmel mit eigenem Horizont",
+        [nameof(DynamicWallpaperStopTooltip)] =
+            "Das Durchgehen des Tages beenden und zum Live-Himmel zurückkehren",
+        [nameof(HueAllLightsFilterTooltip)] = "Alle Lampen in den gewählten Räumen anzeigen",
+        [nameof(HueAttentionFilterTooltip)] =
+            "Nur die Lampen anzeigen, die Aufmerksamkeit brauchen",
+        [nameof(ThemeLabel)] = "Design",
+        [nameof(ThemeTooltip)] = "Dunkle oder helle Fenster, oder wie Windows",
+        [nameof(ThemeSystemOption)] = "Wie Windows",
+        [nameof(ThemeLightOption)] = "Hell",
+        [nameof(ThemeDarkOption)] = "Dunkel",
         [nameof(StartWithWindowsLabel)] = "Mit Windows starten",
         [nameof(StartWithWindowsTooltip)] = "Afterglow beim Windows-Start automatisch starten",
         [nameof(DefaultToDayConfigLabel)] = "Tagesfarben, wenn aus oder pausiert",

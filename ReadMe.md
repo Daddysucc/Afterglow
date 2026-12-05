@@ -82,7 +82,7 @@ See the active phase and local weather from the tray, toggle **scheduled or on-d
 </tr>
 </table>
 
-Also included: an interface whose colors follow your screen's warmth, **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
+Also included: a **light or dark** interface that follows Windows and whose colors follow your screen's warmth, **automatic in-app updates**, **settings saved live as you edit**, and full translations in **English, Ukrainian, German, French, Spanish, Simplified Chinese, and Traditional Chinese**.
 
 ---
 
@@ -170,7 +170,7 @@ Afterglow began as a fork of [LightBulb](https://github.com/Tyrrrz/LightBulb) an
 | **Quick controls** | Quick Settings toggle | Tray menu with 1h / until-sunrise disable & global hotkeys | Tray toggle & global hotkeys | Tray popup with **15m / 1h / 3h / Sunrise** snoozes, live weather, and global hotkeys |
 | **Grayscale** | Separate OS Color Filters | On-demand grayscale effect (menu or hotkey) | — | Built-in **scheduled & on-demand grayscale** (neutral or warmth-tinted) with snooze |
 | **Sky & room sync** | — | Connected lighting (Philips Hue and others) | — | Optional **D3D11 weather sky wallpaper** (per-monitor or spanned), lock screen, accent color & **local Philips Hue** |
-| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; Light & Dark themes | Dark theme tinted by the screen's warmth; optional extras off by default; UI window isn't created until opened |
+| **Install & themes** | Built into Windows (no install) | Free installer; single-window classic UI | Minimal single-purpose utility; Light & Dark themes | Light & dark themes that follow Windows, tinted by the screen's warmth; optional extras off by default; UI window isn't created until opened |
 
 ---
 
@@ -212,7 +212,7 @@ Afterglow drives Philips Hue lights (square Bridge or Bridge Pro) directly over 
 With the [.NET 11 SDK](https://dotnet.microsoft.com/download) installed:
 
 ```bash
-dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.13.0
+dotnet publish Afterglow/Afterglow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=3.14.0
 ```
 
 This produces a standalone `Afterglow.exe` in `Afterglow/bin/Release/net11.0-windows/win-x64/publish/`.

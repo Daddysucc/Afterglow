@@ -26,6 +26,17 @@ public partial class LocalizationManager
             [nameof(ResetTabSettingsButton)] = "Скинути налаштування «{0}»",
             [nameof(LanguageLabel)] = "Мова",
             [nameof(LanguageTooltip)] = "Бажана мова інтерфейсу",
+            [nameof(WallpaperSeparateMonitorsTooltip)] =
+                "Малює окреме небо на кожному екрані, кожне зі своїм горизонтом",
+            [nameof(DynamicWallpaperStopTooltip)] =
+                "Зупинити перегляд дня й повернутися до живого неба",
+            [nameof(HueAllLightsFilterTooltip)] = "Показати всі лампи у вибраних кімнатах",
+            [nameof(HueAttentionFilterTooltip)] = "Показати лише лампи, що потребують уваги",
+            [nameof(ThemeLabel)] = "Тема",
+            [nameof(ThemeTooltip)] = "Темні чи світлі вікна, або як у Windows",
+            [nameof(ThemeSystemOption)] = "Як у Windows",
+            [nameof(ThemeLightOption)] = "Світла",
+            [nameof(ThemeDarkOption)] = "Темна",
             [nameof(StartWithWindowsLabel)] = "Запускати з Windows",
             [nameof(StartWithWindowsTooltip)] = "Запускати Afterglow при старті Windows",
             [nameof(DefaultToDayConfigLabel)] = "Денні кольори, коли вимкнено або призупинено",

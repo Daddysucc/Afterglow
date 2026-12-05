@@ -50,6 +50,7 @@ public partial class ControlsSettingsTabViewModel : SettingsTabViewModelBase
         SettingsService.IsUpdateCheckEnabled = defaults.IsUpdateCheckEnabled;
         SettingsService.UpdateCheckFrequency = defaults.UpdateCheckFrequency;
         SettingsService.Language = defaults.Language;
+        SettingsService.Theme = defaults.Theme;
         SettingsService.IsGammaPollingEnabled = defaults.IsGammaPollingEnabled;
         SettingsService.GammaPollingInterval = defaults.GammaPollingInterval;
         SettingsService.ToggleHotKey = defaults.ToggleHotKey;
@@ -139,6 +140,20 @@ public partial class ControlsSettingsTabViewModel : SettingsTabViewModelBase
     {
         get => SettingsService.IsStartMinimizedEnabled;
         set => SettingsService.IsStartMinimizedEnabled = value;
+    }
+
+    // The choice of dark or light: the same as Windows (0), light (1) or dark (2)
+    public int ThemeIndex
+    {
+        get => (int)SettingsService.Theme;
+        set
+        {
+            if (value < 0 || !Enum.IsDefined((AppTheme)value))
+                return;
+
+            SettingsService.Theme = (AppTheme)value;
+            OnPropertyChanged();
+        }
     }
 
     // The choice of how often to check for updates: never (0), or one of the frequencies, in order

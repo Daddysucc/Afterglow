@@ -12,8 +12,8 @@
             <Setter Property="Theme" Value="{StaticResource BaseButton}" />
             <Setter Property="Padding" Value="13" />
             <Setter Property="CornerRadius" Value="9" />
-            <Setter Property="Background" Value="#1E232B" />
-            <Setter Property="BorderBrush" Value="#343B46" />
+            <Setter Property="Background" Value="{DynamicResource ChoiceCardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ChoiceCardBorderBrush}" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
@@ -66,7 +66,12 @@
                     ClipToBounds="True"
                     CornerRadius="9"
                 >
-                    <Grid Margin="12" ColumnDefinitions="*,Auto">
+                    <!--  (on the sky, the text is light whether the app is dark or light)  -->
+                    <Grid
+                        Margin="12"
+                        ColumnDefinitions="*,Auto"
+                        TextElement.Foreground="{DynamicResource OnSkyTextBrush}"
+                    >
                         <Border
                             Grid.Column="0"
                             Padding="11,4"
@@ -104,16 +109,17 @@
                                 BorderBrush="#29FFFFFF"
                                 Command="{Binding Dashboard.StopSteppingThroughDayCommand}"
                                 CornerRadius="999"
-                                Foreground="{DynamicResource TextPrimaryBrush}"
+                                Foreground="{DynamicResource OnSkyTextBrush}"
                                 IsVisible="{Binding Dashboard.IsSteppingThroughDay}"
                                 Theme="{StaticResource BaseButton}"
+                                ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperStopTooltip}"
                             >
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Rectangle
                                         Width="8"
                                         Height="8"
                                         VerticalAlignment="Center"
-                                        Fill="{DynamicResource TextPrimaryBrush}"
+                                        Fill="{DynamicResource OnSkyTextBrush}"
                                     />
                                     <TextBlock Text="{Binding LocalizationManager.DynamicWallpaperStopButton}" />
                                 </StackPanel>
@@ -124,7 +130,7 @@
                                 BorderBrush="#29FFFFFF"
                                 Command="{Binding Dashboard.StepThroughDayCommand}"
                                 CornerRadius="999"
-                                Foreground="{DynamicResource TextPrimaryBrush}"
+                                Foreground="{DynamicResource OnSkyTextBrush}"
                                 Theme="{StaticResource BaseButton}"
                                 ToolTip.Tip="{Binding LocalizationManager.DynamicWallpaperStepTooltip}"
                             >
@@ -173,6 +179,7 @@
                         Classes="layout"
                         Classes.on="{Binding IsWallpaperSeparate}"
                         Command="{Binding SeparateMonitorsCommand}"
+                        ToolTip.Tip="{Binding LocalizationManager.WallpaperSeparateMonitorsTooltip}"
                     >
                         <Panel>
                             <Border
@@ -188,7 +195,7 @@
                                     Width="9"
                                     Height="7"
                                     Data="M 0 3.5 L 3 6.5 L 9 0.5"
-                                    Stroke="#14181E"
+                                    Stroke="{DynamicResource OnAccentBrush}"
                                     StrokeThickness="1.8"
                                 />
                             </Border>
@@ -252,7 +259,7 @@
                                     Width="9"
                                     Height="7"
                                     Data="M 0 3.5 L 3 6.5 L 9 0.5"
-                                    Stroke="#14181E"
+                                    Stroke="{DynamicResource OnAccentBrush}"
                                     StrokeThickness="1.8"
                                 />
                             </Border>
@@ -269,7 +276,7 @@
                                     <Border
                                         Width="78"
                                         Height="44"
-                                        Background="{Binding SkyBrush}"
+                                        Background="{Binding SpannedSkyLeftBrush}"
                                         Classes="monitor"
                                     />
                                     <Border
@@ -282,7 +289,7 @@
                                             Height="44"
                                             Margin="0,-12,0,0"
                                             VerticalAlignment="Bottom"
-                                            Background="{Binding SkyBrush}"
+                                            Background="{Binding SpannedSkyRightBrush}"
                                         />
                                     </Border>
                                 </StackPanel>
@@ -368,7 +375,7 @@
                                     Width="230"
                                     Height="34"
                                     Background="{Binding AccentNowTaskbarBrush}"
-                                    BorderBrush="#2C323B"
+                                    BorderBrush="{Binding AccentNowTaskbarBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="6"
                                 >
@@ -387,14 +394,14 @@
                                         <Border
                                             Width="18"
                                             Height="18"
-                                            Background="#29FFFFFF"
+                                            Background="{Binding AccentNowTaskbarIconBrush}"
                                             CornerRadius="4"
                                         />
                                         <Panel>
                                             <Border
                                                 Width="18"
                                                 Height="18"
-                                                Background="#29FFFFFF"
+                                                Background="{Binding AccentNowTaskbarIconBrush}"
                                                 CornerRadius="4"
                                             />
                                             <Border
@@ -402,20 +409,20 @@
                                                 Height="3"
                                                 Margin="0,0,0,-6"
                                                 VerticalAlignment="Bottom"
-                                                Background="{Binding AccentNowBrush}"
+                                                Background="{Binding AccentNowIndicatorBrush}"
                                                 CornerRadius="2"
                                             />
                                         </Panel>
                                         <Border
                                             Width="18"
                                             Height="18"
-                                            Background="#29FFFFFF"
+                                            Background="{Binding AccentNowTaskbarIconBrush}"
                                             CornerRadius="4"
                                         />
                                         <Border
                                             Width="18"
                                             Height="18"
-                                            Background="#29FFFFFF"
+                                            Background="{Binding AccentNowTaskbarIconBrush}"
                                             CornerRadius="4"
                                         />
                                     </StackPanel>

@@ -119,6 +119,7 @@
                                 SmallChange="50"
                                 Value="{Binding DaySliderTemperature}"
                                 AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.DayTemperatureTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="1"
@@ -144,6 +145,7 @@
                                 SmallChange="0.01"
                                 Value="{Binding DayBrightness}"
                                 AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.DayBrightnessTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="1"
@@ -226,6 +228,7 @@
                                 SmallChange="50"
                                 Value="{Binding EveningSliderTemperature}"
                                 AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.EveningTemperatureTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="1"
@@ -257,6 +260,7 @@
                                 SmallChange="0.01"
                                 Value="{Binding EveningBrightness}"
                                 AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.EveningBrightnessTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="1"
@@ -304,6 +308,7 @@
                                 SmallChange="50"
                                 Value="{Binding NightSliderTemperature}"
                                 AutomationProperties.Name="{Binding LocalizationManager.TemperatureLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.NightTemperatureTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="1"
@@ -329,6 +334,7 @@
                                 SmallChange="0.01"
                                 Value="{Binding NightBrightness}"
                                 AutomationProperties.Name="{Binding LocalizationManager.BrightnessLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.NightBrightnessTooltip}"
                             />
                             <controls:ValueTextBox
                                 Grid.Column="1"
@@ -370,6 +376,7 @@
                             Grid.Column="1"
                             IsChecked="{Binding IsDefaultToDayConfigurationEnabled}"
                             AutomationProperties.Name="{Binding LocalizationManager.DefaultToDayConfigLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.DefaultToDayConfigTooltip}"
                         />
                     </Grid>
                 </Border>
@@ -460,6 +467,7 @@
                                 Grid.Column="1"
                                 IsChecked="{Binding IsConfigurationSmoothingEnabled}"
                                 AutomationProperties.Name="{Binding LocalizationManager.GammaSmoothingLabel}"
+                                ToolTip.Tip="{Binding LocalizationManager.GammaSmoothingTooltip}"
                             />
                         </Grid>
                     </Border>
@@ -603,7 +611,7 @@
                                         Width="24"
                                         Height="24"
                                         VerticalAlignment="Top"
-                                        Background="#2B3240"
+                                        Background="{DynamicResource NumberBadgeBrush}"
                                         CornerRadius="12"
                                     >
                                         <TextBlock
@@ -655,6 +663,7 @@
                                         VerticalAlignment="Top"
                                         IsChecked="{Binding IsEnabled}"
                                         AutomationProperties.Name="{Binding DisplayName}"
+                                        ToolTip.Tip="{Binding LocalizationManager.DisplayEnabledTooltip}"
                                     />
 
                                     <!--  Offsets (the main display is what the others are matched to)  -->
@@ -690,6 +699,7 @@
                                                 SmallChange="{Binding TemperatureOffsetStep}"
                                                 Value="{Binding TemperatureOffset}"
                                                 AutomationProperties.Name="{Binding LocalizationManager.MonitorTemperatureOffsetLabel}"
+                                                ToolTip.Tip="{Binding LocalizationManager.MonitorTemperatureOffsetTooltip}"
                                             />
                                             <controls:ValueTextBox
                                                 Grid.Column="2"
@@ -720,6 +730,7 @@
                                                 SmallChange="0.01"
                                                 Value="{Binding BrightnessOffset}"
                                                 AutomationProperties.Name="{Binding LocalizationManager.MonitorBrightnessOffsetLabel}"
+                                                ToolTip.Tip="{Binding LocalizationManager.MonitorBrightnessOffsetTooltip}"
                                             />
                                             <controls:ValueTextBox
                                                 Grid.Column="2"
@@ -780,6 +791,7 @@
                                                 Command="{Binding ForgetCommand}"
                                                 Content="{Binding $parent[UserControl].((settings:CycleSettingsTabViewModel)DataContext).LocalizationManager.ForgetButton}"
                                                 Theme="{StaticResource GhostButton}"
+                                                ToolTip.Tip="{Binding $parent[UserControl].((settings:CycleSettingsTabViewModel)DataContext).LocalizationManager.ForgetDisplayTooltip}"
                                             />
                                         </Grid>
                                     </Border>

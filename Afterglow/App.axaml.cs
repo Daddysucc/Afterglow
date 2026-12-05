@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Afterglow.Core;
 using Afterglow.Framework;
 using Afterglow.Localization;
+using Afterglow.Models;
 using Afterglow.PlatformInterop;
 using Afterglow.Services;
 using Afterglow.Utils;
@@ -37,6 +38,7 @@ public partial class App : Application, IDisposable
     private NotifyIcon? _notifyIcon;
     private IDisposable? _notifyIconSubscription;
     private IDisposable? _hueSubscription;
+    private IDisposable? _themeSubscription;
     private IDisposable? _sessionEndingSubscription;
     private TrayMenuWindow? _trayMenu;
     private TaskCompletionSource? _mainWindowLoaded;
@@ -91,12 +93,29 @@ public partial class App : Application, IDisposable
         DataContext = _mainViewModel;
     }
 
-    // The whole application uses a single dark-slate palette, applied on top of the Material theme
-    // so that standard controls (text boxes, drop-downs, scroll bars, sliders, etc.) match it too
+    // Whether the app is shown in its light palette (rather than the dark one) now
+    private bool IsLightTheme => ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light;
+
+    // Dark or light, as set (or as Windows' app mode is, which the app then follows as it changes)
+    private void ApplyThemeSetting() =>
+        RequestedThemeVariant = _settingsService.Theme switch
+        {
+            AppTheme.Light => Avalonia.Styling.ThemeVariant.Light,
+            AppTheme.Dark => Avalonia.Styling.ThemeVariant.Dark,
+            _ => Avalonia.Styling.ThemeVariant.Default,
+        };
+
+    // The app's palette (dark slate, or its light counterpart), applied on top of the Material
+    // theme so that standard controls (text boxes, drop-downs, scroll bars, sliders, etc.) match it
+    // too
     private void InitializeTheme()
     {
-        RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+        var theme = IsLightTheme ? CreateLightMaterialTheme() : CreateDarkMaterialTheme();
+        this.LocateMaterialTheme<MaterialThemeBase>().CurrentTheme = theme;
+    }
 
+    private static Theme CreateDarkMaterialTheme()
+    {
         var accent = Color.Parse("#6C8CD5");
         var theme = Theme.Create(Theme.Dark, accent, accent);
 
@@ -121,7 +140,36 @@ public partial class App : Application, IDisposable
         theme.FlatButtonClick = Color.Parse("#3A414B");
         theme.FlatButtonRipple = Color.Parse("#4A525D");
 
-        this.LocateMaterialTheme<MaterialThemeBase>().CurrentTheme = theme;
+        return theme;
+    }
+
+    private static Theme CreateLightMaterialTheme()
+    {
+        var accent = Color.Parse("#4E6FBF");
+        var theme = Theme.Create(Theme.Light, accent, accent);
+
+        theme.Background = Color.Parse("#F3F4F7");
+        theme.Paper = Color.Parse("#F3F4F7");
+        theme.CardBackground = Color.Parse("#FFFFFF");
+        theme.ToolBarBackground = Color.Parse("#ECEEF2");
+        theme.Body = Color.Parse("#1A1F27");
+        theme.BodyLight = Color.Parse("#5A6370");
+        theme.Divider = Color.Parse("#E2E6EC");
+        theme.Selection = Color.Parse("#C9D6EE");
+        theme.CheckBoxOff = Color.Parse("#8A929D");
+        theme.CheckBoxDisabled = Color.Parse("#C7CDD6");
+        theme.ToolTipBackground = Color.Parse("#FFFFFF");
+        theme.ChipBackground = Color.Parse("#E4E8EF");
+        theme.TextBoxBorder = Color.Parse("#C7CDD6");
+        theme.TextAreaBorder = Color.Parse("#C7CDD6");
+        theme.TextAreaInactiveBorder = Color.Parse("#DCE0E7");
+        theme.TextFieldBoxBackground = Color.Parse("#F5F6F8");
+        theme.TextFieldBoxHoverBackground = Color.Parse("#EEF1F5");
+        theme.TextFieldBoxDisabledBackground = Color.Parse("#F0F2F5");
+        theme.FlatButtonClick = Color.Parse("#DCE0E7");
+        theme.FlatButtonRipple = Color.Parse("#C7CDD6");
+
+        return theme;
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -129,6 +177,10 @@ public partial class App : Application, IDisposable
         // Load settings and enable automatic debounced persistence for all live edits
         _settingsService.Load();
         _settingsService.EnableAutoSave(syncUserRegistry: true);
+
+        // Dark or light, as set, from the start (the windows are created in it)
+        ApplyThemeSetting();
+        _themeSubscription = _settingsService.WatchProperty(o => o.Theme, _ => ApplyThemeSetting());
         _sessionEndingSubscription = SessionEvents.RegisterSessionEnding(isEnding =>
         {
             if (isEnding)
@@ -300,42 +352,53 @@ public partial class App : Application, IDisposable
     }
 
     private double _accentTemperature = double.NaN;
+    private bool _isAccentLight;
 
     // Recolors the accent brushes (in place, so that everything using them follows) for the color
-    // temperature the screen is at: amber at night, blue in the day
+    // temperature the screen is at: amber at night, blue in the day (deeper on the light palette,
+    // so that it stands out against white, and text in it can be read)
     private void UpdateAccent(double temperature)
     {
         // Steps smaller than this can't be seen, and it spares redrawing on every tick of a
         // transition
         var rounded = Math.Round(temperature / 25) * 25;
-        if (rounded.Equals(_accentTemperature))
+        var isLight = IsLightTheme;
+        if (rounded.Equals(_accentTemperature) && isLight == _isAccentLight)
             return;
 
         _accentTemperature = rounded;
+        _isAccentLight = isLight;
 
         var accent = TemperatureColors.GetAccent(rounded);
+        var fill = isLight ? TemperatureColors.ForLightBackground(accent) : accent;
+        var text = isLight ? TemperatureColors.ForLightBackgroundText(accent) : accent;
 
-        void SetBrushColor(string key, byte alpha)
+        void SetBrushColor(string key, Color color, byte alpha)
         {
             if (
                 Resources.TryGetResource(key, null, out var resource)
                 && resource is SolidColorBrush brush
             )
-                brush.Color = Color.FromArgb(alpha, accent.R, accent.G, accent.B);
+                brush.Color = Color.FromArgb(alpha, color.R, color.G, color.B);
         }
 
-        SetBrushColor("AccentBrush", 0xFF);
-        SetBrushColor("AccentTextBrush", 0xFF);
-        SetBrushColor("AccentSoftBrush", 0x24);
-        SetBrushColor("AccentTrackBrush", 0x73);
-        SetBrushColor("AccentBorderBrush", 0x8C);
+        SetBrushColor("AccentBrush", fill, 0xFF);
+        SetBrushColor("AccentTextBrush", text, 0xFF);
+        SetBrushColor("AccentSoftBrush", fill, isLight ? (byte)0x22 : (byte)0x24);
+        SetBrushColor("AccentTrackBrush", fill, isLight ? (byte)0x66 : (byte)0x73);
+        SetBrushColor("AccentBorderBrush", fill, isLight ? (byte)0xA6 : (byte)0x8C);
+        SetBrushColor("OnAccentBrush", isLight ? Colors.White : Color.Parse("#14181E"), 0xFF);
     }
 
     // The Material theme rebuilds its palette from the base settings whenever the theme variant
     // changes (which also happens during startup), so the custom palette has to be re-applied.
     // Defer it, so that it runs after the Material theme has processed the change itself.
-    private void Application_OnActualThemeVariantChanged(object? sender, EventArgs args) =>
+    // (the accent follows too, as it's deeper on the light palette)
+    private void Application_OnActualThemeVariantChanged(object? sender, EventArgs args)
+    {
         Dispatcher.UIThread.Post(InitializeTheme);
+        UpdateAccent(_mainViewModel.Dashboard.CurrentConfiguration.Temperature);
+    }
 
     // Read from the app's own resources, rather than from the executable: when launched through
     // the dotnet host (e.g. 'dotnet run' or debugging), the executable is dotnet.exe instead
@@ -681,6 +744,7 @@ public partial class App : Application, IDisposable
         TryRun(() => _trayMenu?.Close());
         TryRun(() => _notifyIconSubscription?.Dispose());
         TryRun(() => _hueSubscription?.Dispose());
+        TryRun(() => _themeSubscription?.Dispose());
         TryRun(() => _sessionEndingSubscription?.Dispose());
         TryRun(() =>
             _settingsService.FlushPendingSaves(

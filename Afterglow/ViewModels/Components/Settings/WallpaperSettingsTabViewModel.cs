@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Afterglow.Core;
 using Afterglow.Localization;
 using Afterglow.Services;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using PowerKit.Extensions;
 
@@ -22,16 +25,19 @@ public record AccentSwatch(string HourText, IBrush Brush, bool IsNow, string Too
 public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
 {
     private readonly IDisposable? _dashboardSubscription;
+    private readonly WallpaperService? _wallpaperService;
 
     public WallpaperSettingsTabViewModel(
         SettingsService settingsService,
         LocalizationManager localizationManager,
-        // (left out in tests that don't need it)
-        DashboardViewModel? dashboard = null
+        // (left out in tests that don't need them)
+        DashboardViewModel? dashboard = null,
+        WallpaperService? wallpaperService = null
     )
         : base(settingsService, localizationManager, 3)
     {
         Dashboard = dashboard;
+        _wallpaperService = wallpaperService;
 
         // The preview follows the time of day (refreshed once a minute, or as the sky changes
         // while stepping through the day)
@@ -107,71 +113,142 @@ public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
             isDue || dashboard.IsSteppingThroughDay ? dashboard.SunElevation : double.NaN;
         if (!isDue && !(Math.Abs(elevation - _lastElevation) >= 0.5))
         {
-            NotifySkyStatusTextIfChanged();
+            // (the weather changing changes the sky too)
+            if (NotifySkyStatusTextIfChanged())
+                RefreshSky();
             return;
         }
 
         _lastRefresh = dashboard.Instant;
         _lastElevation = elevation;
 
-        OnPropertyChanged(nameof(SkyBrush));
-        OnPropertyChanged(nameof(SkyDotBrush));
+        RefreshSky();
         NotifySkyStatusTextIfChanged();
         OnPropertyChanged(nameof(AccentNowBrush));
         OnPropertyChanged(nameof(AccentNowTaskbarBrush));
+        OnPropertyChanged(nameof(AccentNowTaskbarBorderBrush));
+        OnPropertyChanged(nameof(AccentNowTaskbarIconBrush));
+        OnPropertyChanged(nameof(AccentNowIndicatorBrush));
         OnPropertyChanged(nameof(AccentNowText));
         OnPropertyChanged(nameof(AccentSwatches));
     }
 
     private string? _notifiedSkyStatusText;
 
-    private void NotifySkyStatusTextIfChanged()
+    // (whether it changed)
+    private bool NotifySkyStatusTextIfChanged()
     {
         var text = SkyStatusText;
         if (text == _notifiedSkyStatusText)
-            return;
+            return false;
 
         _notifiedSkyStatusText = text;
         OnPropertyChanged(nameof(SkyStatusText));
+        return true;
     }
 
     private static Color ToColor(WallpaperColor color) =>
         Color.FromRgb(color.Red, color.Green, color.Blue);
 
-    // The sky as it is now (or at the time stepped to), from the top down to the horizon
-    public IBrush SkyBrush
+    // The sky as the wallpaper shows it now (or at the time stepped to), drawn the same way:
+    // with the weather, the moon, the glow of towns, and the glow around the sun where it is
+    // (squeezed into the preview, as the whole screen is). Before the weather is known, a clear
+    // sky for where the sun is.
+    private SkyGradient GetPreviewGradient() =>
+        _wallpaperService?.ComputeCurrentGradient()
+        ?? DynamicWallpaper.ComputeSkyGradient(
+            Dashboard?.SunElevation ?? 30,
+            Dashboard?.SunAzimuth ?? 180,
+            Dashboard?.Instant ?? DateTimeOffset.Now,
+            SettingsService.Location,
+            SkyConditions.Clear
+        );
+
+    // (small: it's only a preview, and it's drawn again once a minute)
+    private const int PreviewWidth = 320;
+    private const int PreviewHeight = 180;
+
+    private SkyGradient? _previewGradient;
+    private IBrush? _skyBrush;
+    private (IBrush Left, IBrush Right)? _spannedSkyBrushes;
+
+    private SkyGradient PreviewGradient => _previewGradient ??= GetPreviewGradient();
+
+    // The sky drawn the way the wallpaper draws it, at the given size
+    private static WriteableBitmap RenderSky(SkyGradient gradient, int width, int height)
+    {
+        var pixels = WallpaperService.RenderGradientPixels(gradient, width, height);
+        var bitmap = new WriteableBitmap(
+            new PixelSize(width, height),
+            new Vector(96, 96),
+            PixelFormat.Rgba8888,
+            AlphaFormat.Opaque
+        );
+
+        using var buffer = bitmap.Lock();
+        for (var y = 0; y < height; y++)
+            Marshal.Copy(pixels, y * width * 4, buffer.Address + y * buffer.RowBytes, width * 4);
+
+        return bitmap;
+    }
+
+    public IBrush SkyBrush =>
+        _skyBrush ??= new ImageBrush(RenderSky(PreviewGradient, PreviewWidth, PreviewHeight))
+        {
+            Stretch = Stretch.Fill,
+        };
+
+    // The two monitors in the picture of one sky spanning them (78 and 54 wide, 2 apart, and
+    // the bigger one 44 high): one sky, drawn across both, each showing its part of it
+    private const double SpannedWidth = 78 + 2 + 54;
+    private const double SpannedHeight = 44;
+
+    private (IBrush Left, IBrush Right) SpannedSkyBrushes
     {
         get
         {
-            var palette = DynamicWallpaper.GetPalette(Dashboard?.SunElevation ?? 30);
+            if (_spannedSkyBrushes is { } brushes)
+                return brushes;
 
-            var brush = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0.5, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(0.5, 1, RelativeUnit.Relative),
-            };
-            brush.GradientStops.Add(new GradientStop(ToColor(palette.SkyTop), 0));
-            brush.GradientStops.Add(new GradientStop(ToColor(palette.SkyMiddle), 0.5));
-            brush.GradientStops.Add(new GradientStop(ToColor(palette.SkyHorizon), 0.88));
-            brush.GradientStops.Add(
-                new GradientStop(
-                    Utils.TemperatureColors.Mix(
-                        ToColor(palette.SkyHorizon),
-                        ToColor(palette.Glow),
-                        Math.Clamp(palette.GlowStrength, 0, 1)
+            var bitmap = RenderSky(PreviewGradient, 402, 132);
+            IBrush At(double left) =>
+                new ImageBrush(bitmap)
+                {
+                    Stretch = Stretch.Fill,
+                    DestinationRect = new RelativeRect(
+                        left,
+                        0,
+                        SpannedWidth,
+                        SpannedHeight,
+                        RelativeUnit.Absolute
                     ),
-                    1
-                )
-            );
+                };
 
-            return brush;
+            brushes = (At(0), At(-(78 + 2)));
+            _spannedSkyBrushes = brushes;
+            return brushes;
         }
     }
 
+    public IBrush SpannedSkyLeftBrush => SpannedSkyBrushes.Left;
+
+    public IBrush SpannedSkyRightBrush => SpannedSkyBrushes.Right;
+
+    // (the glow around the sun, as the wallpaper shows it)
     public IBrush SkyDotBrush =>
-        new SolidColorBrush(
-            ToColor(DynamicWallpaper.GetPalette(Dashboard?.SunElevation ?? 30).Glow)
-        );
+        new SolidColorBrush(ToColor(PreviewGradient.Glow.ToWallpaperColor()));
+
+    // Draws the preview again (for the time it's at now, and the weather)
+    private void RefreshSky()
+    {
+        _previewGradient = null;
+        _skyBrush = null;
+        _spannedSkyBrushes = null;
+        OnPropertyChanged(nameof(SkyBrush));
+        OnPropertyChanged(nameof(SkyDotBrush));
+        OnPropertyChanged(nameof(SpannedSkyLeftBrush));
+        OnPropertyChanged(nameof(SpannedSkyRightBrush));
+    }
 
     // e.g. "Live · Partly cloudy", or "Previewing 16:30 · Clear"
     public string SkyStatusText
@@ -200,11 +277,43 @@ public partial class WallpaperSettingsTabViewModel : SettingsTabViewModelBase
     // The accent color as it looks now
     public IBrush AccentNowBrush => new SolidColorBrush(ToColor(GetAccentAt(Now)));
 
-    // (the taskbar in the preview, tinted with it a little)
+    // The taskbar in the preview looks as Windows' does: light or dark (as Windows is set, which
+    // may differ from this app), and in dark mode tinted with the accent color a little, if
+    // Windows is set to show it there
+    private static (bool IsLight, bool IsAccentShown) TaskbarLook =>
+        PlatformInterop.AccentColor.GetTaskbarLook();
+
     public IBrush AccentNowTaskbarBrush =>
-        new SolidColorBrush(
-            Utils.TemperatureColors.Mix(Color.Parse("#1A1D22"), ToColor(GetAccentAt(Now)), 0.3)
-        );
+        TaskbarLook switch
+        {
+            { IsLight: true } => new SolidColorBrush(Color.Parse("#EEF0F3")),
+            { IsAccentShown: true } => new SolidColorBrush(
+                Utils.TemperatureColors.Mix(Color.Parse("#1A1D22"), ToColor(GetAccentAt(Now)), 0.3)
+            ),
+            _ => new SolidColorBrush(Color.Parse("#202226")),
+        };
+
+    public IBrush AccentNowTaskbarBorderBrush =>
+        new SolidColorBrush(Color.Parse(TaskbarLook.IsLight ? "#D3D8DF" : "#2C323B"));
+
+    // (the app icons on it)
+    public IBrush AccentNowTaskbarIconBrush =>
+        new SolidColorBrush(Color.Parse(TaskbarLook.IsLight ? "#1F000000" : "#29FFFFFF"));
+
+    // (the line under the open app, in the shade Windows uses for it: darker on a light
+    // taskbar, lighter on a dark one)
+    public IBrush AccentNowIndicatorBrush
+    {
+        get
+        {
+            var accent = ToColor(GetAccentAt(Now));
+            return new SolidColorBrush(
+                TaskbarLook.IsLight
+                    ? Utils.TemperatureColors.Mix(accent, Colors.Black, 0.25)
+                    : Utils.TemperatureColors.Mix(accent, Colors.White, 0.3)
+            );
+        }
+    }
 
     // e.g. "Now (21:00): #2C3954"
     public string AccentNowText =>

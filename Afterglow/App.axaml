@@ -14,9 +14,9 @@
     </Application.DataTemplates>
 
     <Application.Styles>
-        <!--  The palette is customized in code to match the dark-slate design (see App.InitializeTheme)  -->
+        <!--  The palette is customized in code to match the design, dark or light (see App.InitializeTheme)  -->
         <materialStyles:MaterialTheme
-            BaseTheme="Dark"
+            BaseTheme="Inherit"
             PrimaryColor="Indigo"
             SecondaryColor="Indigo"
         />
@@ -183,8 +183,8 @@
         <Style Selector="Border.hint-box">
             <Setter Property="Padding" Value="10,8" />
             <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="Background" Value="#20252D" />
-            <Setter Property="BorderBrush" Value="#2C333D" />
+            <Setter Property="Background" Value="{DynamicResource HintBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HintBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
 

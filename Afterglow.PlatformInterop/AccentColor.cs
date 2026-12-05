@@ -50,6 +50,26 @@ public static partial class AccentColor
         return accent?.GetValue("AccentColorMenu") is int value ? unchecked((uint)value) : null;
     }
 
+    private const string PersonalizeKey =
+        @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
+    /// <summary>
+    /// How Windows shows the taskbar: light or dark (Windows' own mode, which may differ from the
+    /// mode apps are in), and whether it's tinted with the accent color ("Show accent color on
+    /// Start and taskbar", which Windows only offers in dark mode).
+    /// </summary>
+    public static (bool IsLight, bool IsAccentShown) GetTaskbarLook()
+    {
+        using var personalize = Registry.CurrentUser.OpenSubKey(PersonalizeKey);
+        var isLight = personalize?.GetValue("SystemUsesLightTheme") is int light && light != 0;
+        var isAccentShown =
+            !isLight
+            && personalize?.GetValue("ColorPrevalence") is int prevalence
+            && prevalence != 0;
+
+        return (isLight, isAccentShown);
+    }
+
     /// <summary>
     /// Gets the given color as <see cref="TryGetCurrent" /> would read it back once it's set.
     /// </summary>

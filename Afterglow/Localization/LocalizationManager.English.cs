@@ -98,6 +98,17 @@ public partial class LocalizationManager
             // Advanced settings tab
             [nameof(LanguageLabel)] = "Language",
             [nameof(LanguageTooltip)] = "Preferred user interface language",
+            [nameof(WallpaperSeparateMonitorsTooltip)] =
+                "Draws a separate sky on each display, each with its own horizon",
+            [nameof(DynamicWallpaperStopTooltip)] =
+                "Stop stepping through the day and go back to the live sky",
+            [nameof(HueAllLightsFilterTooltip)] = "Show all the lights in the chosen rooms",
+            [nameof(HueAttentionFilterTooltip)] = "Show only the lights that need attention",
+            [nameof(ThemeLabel)] = "Theme",
+            [nameof(ThemeTooltip)] = "Dark or light windows, or the same as Windows",
+            [nameof(ThemeSystemOption)] = "Same as Windows",
+            [nameof(ThemeLightOption)] = "Light",
+            [nameof(ThemeDarkOption)] = "Dark",
             [nameof(StartWithWindowsLabel)] = "Start with Windows",
             [nameof(StartWithWindowsTooltip)] = "Launch Afterglow at Windows startup",
             [nameof(DefaultToDayConfigLabel)] = "Use day colors while off or paused",

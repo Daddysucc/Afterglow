@@ -1362,9 +1362,19 @@ public class WallpaperService : IDisposable
         DesktopCoverage.GetCoveredMonitorBounds().Count
         >= Afterglow.PlatformInterop.Monitor.GetAll().Count;
 
-    private static SkyGradient ComputeGradientForSnapshot(RenderSnapshot snap)
+    private static SkyGradient ComputeGradientForSnapshot(RenderSnapshot snap) =>
+        ComputeGradient(snap.Target);
+
+    /// <summary>
+    /// The sky as the wallpaper draws it now (or at the time stepped to), with the weather, the
+    /// moon and the glow of towns, or <c>null</c> while it's waiting for the weather. It's
+    /// worked out the same way as the wallpaper's, so that a preview of it matches it.
+    /// </summary>
+    public SkyGradient? ComputeCurrentGradient() =>
+        _getTarget?.Invoke() is { } target ? ComputeGradient(target) : null;
+
+    private static SkyGradient ComputeGradient(WallpaperTarget target)
     {
-        var target = snap.Target;
         var instant = target.Instant ?? DateTimeOffset.Now;
         var loc = target.Location;
         var conditions = target.Weather;
@@ -1427,23 +1437,11 @@ public class WallpaperService : IDisposable
     }
 
     /// <summary>
-    /// Renders a 6-stop linear-light monotone cubic Hermite sky gradient with directional glow and
-    /// 8x8 Bayer dithering to a PNG file (used for Lock Screen synchronization).
+    /// Renders the sky (as <see cref="RenderGradientToPng" /> draws it) to RGBA pixels, row by
+    /// row from the top (e.g. for the preview in the settings).
     /// </summary>
-    internal static void RenderGradientToPng(
-        SkyGradient gradient,
-        int width,
-        int height,
-        string filePath
-    )
+    internal static byte[] RenderGradientPixels(SkyGradient gradient, int w, int h)
     {
-        var w = Math.Max(64, width);
-        var h = Math.Max(64, height);
-        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-
-        var info = new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Opaque);
-        using var bitmap = new SKBitmap(info);
-
         Span<(float R, float G, float B)> cols = stackalloc (float, float, float)[6];
         cols[0] = gradient.Zenith.ToLinearRgb();
         cols[1] = gradient.Upper.ToLinearRgb();
@@ -1486,9 +1484,7 @@ public class WallpaperService : IDisposable
         var spread = MathF.Max(0.5f, (float)gradient.GlowSpread);
         var aspect = w / (float)h;
 
-        var pixels = bitmap.GetPixels();
-        var rowBytes = bitmap.RowBytes;
-        var row = new byte[w * 4];
+        var rgba = new byte[w * h * 4];
 
         for (var py = 0; py < h; py++)
         {
@@ -1550,15 +1546,45 @@ public class WallpaperService : IDisposable
                     b += (glowLin.B - b) * mask;
                 }
 
-                var idx = px * 4;
-                row[idx] = Dither(LinearToSrgb(r) * 255f, px, py, 0);
-                row[idx + 1] = Dither(LinearToSrgb(gr) * 255f, px, py, 1);
-                row[idx + 2] = Dither(LinearToSrgb(b) * 255f, px, py, 2);
-                row[idx + 3] = 255;
+                var idx = (py * w + px) * 4;
+                rgba[idx] = Dither(LinearToSrgb(r) * 255f, px, py, 0);
+                rgba[idx + 1] = Dither(LinearToSrgb(gr) * 255f, px, py, 1);
+                rgba[idx + 2] = Dither(LinearToSrgb(b) * 255f, px, py, 2);
+                rgba[idx + 3] = 255;
             }
-
-            System.Runtime.InteropServices.Marshal.Copy(row, 0, pixels + py * rowBytes, row.Length);
         }
+
+        return rgba;
+    }
+
+    /// <summary>
+    /// Renders a 6-stop linear-light monotone cubic Hermite sky gradient with directional glow and
+    /// 8x8 Bayer dithering to a PNG file (used for Lock Screen synchronization).
+    /// </summary>
+    internal static void RenderGradientToPng(
+        SkyGradient gradient,
+        int width,
+        int height,
+        string filePath
+    )
+    {
+        var w = Math.Max(64, width);
+        var h = Math.Max(64, height);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+
+        var info = new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using var bitmap = new SKBitmap(info);
+
+        var rgba = RenderGradientPixels(gradient, w, h);
+        var pixels = bitmap.GetPixels();
+        var rowBytes = bitmap.RowBytes;
+        for (var py = 0; py < h; py++)
+            System.Runtime.InteropServices.Marshal.Copy(
+                rgba,
+                py * w * 4,
+                pixels + py * rowBytes,
+                w * 4
+            );
 
         using var pixmap = bitmap.PeekPixels();
         using var data =

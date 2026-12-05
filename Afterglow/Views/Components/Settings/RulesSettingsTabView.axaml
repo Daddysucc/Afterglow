@@ -41,7 +41,7 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover /template/ Border#Row">
-                <Setter Property="Background" Value="#232831" />
+                <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
             </Style>
             <Style Selector="^:focus-visible /template/ Border#Row">
                 <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
@@ -81,6 +81,7 @@
                             Grid.Column="1"
                             IsChecked="{Binding IsPauseWhenFullScreenEnabled}"
                             AutomationProperties.Name="{Binding LocalizationManager.PauseWhenFullscreenLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.PauseWhenFullscreenTooltip}"
                         />
                     </Grid>
                 </Border>
@@ -135,6 +136,7 @@
                             Grid.Column="1"
                             IsChecked="{Binding IsStreamingAutoPauseEnabled}"
                             AutomationProperties.Name="{Binding LocalizationManager.StreamingAutoPauseLabel}"
+                            ToolTip.Tip="{Binding LocalizationManager.StreamingAutoPauseTooltip}"
                         />
                     </Grid>
                 </Border>

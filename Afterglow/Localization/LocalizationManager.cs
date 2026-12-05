@@ -187,6 +187,15 @@ public partial class LocalizationManager
 
     public string LanguageLabel => Get();
     public string LanguageTooltip => Get();
+    public string WallpaperSeparateMonitorsTooltip => Get();
+    public string DynamicWallpaperStopTooltip => Get();
+    public string HueAllLightsFilterTooltip => Get();
+    public string HueAttentionFilterTooltip => Get();
+    public string ThemeLabel => Get();
+    public string ThemeTooltip => Get();
+    public string ThemeSystemOption => Get();
+    public string ThemeLightOption => Get();
+    public string ThemeDarkOption => Get();
     public string StartWithWindowsLabel => Get();
     public string StartWithWindowsTooltip => Get();
     public string DefaultToDayConfigLabel => Get();

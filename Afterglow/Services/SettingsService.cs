@@ -140,6 +140,10 @@ public partial class SettingsService : SettingsBase, IDisposable
     [ObservableProperty]
     public partial Language Language { get; set; }
 
+    // Dark or light windows, or the same as Windows' app mode
+    [ObservableProperty]
+    public partial AppTheme Theme { get; set; }
+
     [ObservableProperty]
     [JsonIgnore] // comes from registry
     public partial bool IsAutoStartEnabled { get; set; }
@@ -1439,6 +1443,12 @@ public partial class SettingsService : SettingsBase, IDisposable
         if (!Enum.IsDefined(Language))
         {
             Language = Language.System;
+            changed = true;
+        }
+
+        if (!Enum.IsDefined(Theme))
+        {
+            Theme = AppTheme.System;
             changed = true;
         }
 

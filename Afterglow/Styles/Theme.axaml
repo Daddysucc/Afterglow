@@ -3,57 +3,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 >
     <!--  ==== Design tokens ====  -->
-    <!--  Surfaces  -->
-    <SolidColorBrush x:Key="WindowBrush" Color="#1C2026" />
-    <SolidColorBrush x:Key="TitleBarBrush" Color="#181B21" />
-    <SolidColorBrush x:Key="TitleBorderBrush" Color="#2B313C" />
-    <SolidColorBrush x:Key="SidebarBrush" Color="#191C22" />
-    <SolidColorBrush x:Key="CardBrush" Color="#242932" />
-    <SolidColorBrush x:Key="CardBorderBrush" Color="#323944" />
-    <SolidColorBrush x:Key="InsetBrush" Color="#1B1F25" />
-    <SolidColorBrush x:Key="InsetBorderBrush" Color="#38404C" />
-    <SolidColorBrush x:Key="InsetHeaderBrush" Color="#1F242B" />
-    <SolidColorBrush x:Key="InsetDividerBrush" Color="#2A3039" />
-    <SolidColorBrush x:Key="DividerBrush" Color="#2F3642" />
-
-    <!--  Text  -->
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F0F2F5" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#D6DCE6" />
-    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#B8C3D1" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#9AA4B2" />
-    <SolidColorBrush x:Key="TextDimBrush" Color="#8C96A5" />
-
-    <!--  Controls  -->
-    <SolidColorBrush x:Key="OffTrackBrush" Color="#3A414D" />
-    <SolidColorBrush x:Key="OffKnobBrush" Color="#B8BEC8" />
-    <SolidColorBrush x:Key="ButtonBrush" Color="#2B313C" />
-    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3C4452" />
-    <SolidColorBrush x:Key="ButtonHoverBrush" Color="#343B48" />
-    <SolidColorBrush x:Key="GhostHoverBrush" Color="#2A303A" />
-    <SolidColorBrush x:Key="NavHoverBrush" Color="#232831" />
-    <SolidColorBrush x:Key="NavSelectedBrush" Color="#2A3240" />
-    <SolidColorBrush x:Key="SegmentOnBrush" Color="#2E3646" />
-    <SolidColorBrush x:Key="CaptionHoverBrush" Opacity="0.08" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="CloseHoverBrush" Color="#C42B1C" />
-    <SolidColorBrush x:Key="FocusBrush" Color="#F0F2F5" />
-
-    <!--  States  -->
-    <SolidColorBrush x:Key="StatusOkBrush" Color="#8FC79A" />
-    <SolidColorBrush x:Key="StatusWarnBrush" Color="#E8B36A" />
-    <SolidColorBrush x:Key="StatusBadBrush" Color="#E88A8A" />
-    <SolidColorBrush x:Key="StatusOffBrush" Color="#6A717C" />
-    <SolidColorBrush x:Key="BadgeBrush" Opacity="0.16" Color="#E9AE50" />
-    <SolidColorBrush x:Key="BadgeBorderBrush" Opacity="0.4" Color="#E9AE50" />
-    <SolidColorBrush x:Key="BadgeTextBrush" Color="#F0BE6A" />
-
-    <!--  Stage colors  -->
-    <SolidColorBrush x:Key="DayStageBrush" Color="#6C8CD5" />
-    <SolidColorBrush x:Key="EveningStageBrush" Color="#E89B4C" />
-    <SolidColorBrush x:Key="NightStageBrush" Color="#D96B27" />
-
     <!--
         Accent: follows the color temperature the screen is at (see App), so these brushes are
-        recolored in place rather than replaced
+        recolored in place rather than replaced (and are shared by both palettes, as App makes the
+        color deeper on the light one)
     -->
     <Color x:Key="AccentColor">#7EA6F0</Color>
     <SolidColorBrush x:Key="AccentBrush" Color="#7EA6F0" />
@@ -61,6 +14,211 @@
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#247EA6F0" />
     <SolidColorBrush x:Key="AccentTrackBrush" Color="#737EA6F0" />
     <SolidColorBrush x:Key="AccentBorderBrush" Color="#8C7EA6F0" />
+    <!--  What's drawn on the accent color (e.g. a check mark)  -->
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#14181E" />
+
+    <!--  Text on the sky preview, which is light whatever the palette  -->
+    <SolidColorBrush x:Key="OnSkyTextBrush" Color="#F0F2F5" />
+
+    <!--
+        Two palettes, dark and light: the one used follows the theme the app is set to (see
+        App.ApplyThemeSetting), which may follow Windows
+    -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <!--  Surfaces  -->
+            <SolidColorBrush x:Key="WindowBrush" Color="#1C2026" />
+            <SolidColorBrush x:Key="TitleBarBrush" Color="#181B21" />
+            <SolidColorBrush x:Key="TitleBorderBrush" Color="#2B313C" />
+            <SolidColorBrush x:Key="SidebarBrush" Color="#191C22" />
+            <SolidColorBrush x:Key="CardBrush" Color="#242932" />
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#323944" />
+            <SolidColorBrush x:Key="InsetBrush" Color="#1B1F25" />
+            <SolidColorBrush x:Key="InsetBorderBrush" Color="#38404C" />
+            <SolidColorBrush x:Key="InsetHeaderBrush" Color="#1F242B" />
+            <SolidColorBrush x:Key="InsetDividerBrush" Color="#2A3039" />
+            <SolidColorBrush x:Key="DividerBrush" Color="#2F3642" />
+            <SolidColorBrush x:Key="SeparatorBrush" Color="#2E3540" />
+            <SolidColorBrush x:Key="HintBrush" Color="#20252D" />
+            <SolidColorBrush x:Key="HintBorderBrush" Color="#2C333D" />
+            <SolidColorBrush x:Key="ChoiceCardBrush" Color="#1E232B" />
+            <SolidColorBrush x:Key="ChoiceCardBorderBrush" Color="#343B46" />
+            <SolidColorBrush x:Key="NumberBadgeBrush" Color="#2B3240" />
+
+            <!--  Text  -->
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F0F2F5" />
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#D6DCE6" />
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#B8C3D1" />
+            <SolidColorBrush x:Key="TextMutedBrush" Color="#9AA4B2" />
+            <SolidColorBrush x:Key="TextDimBrush" Color="#8C96A5" />
+            <SolidColorBrush x:Key="SunriseTextBrush" Color="#8CB0F0" />
+            <SolidColorBrush x:Key="SunsetTextBrush" Color="#F0B46C" />
+            <SolidColorBrush x:Key="BedtimeTextBrush" Color="#F09060" />
+
+            <!--  Controls  -->
+            <SolidColorBrush x:Key="OffTrackBrush" Color="#3A414D" />
+            <SolidColorBrush x:Key="OffKnobBrush" Color="#B8BEC8" />
+            <SolidColorBrush x:Key="ButtonBrush" Color="#2B313C" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3C4452" />
+            <SolidColorBrush x:Key="ButtonHoverBrush" Color="#343B48" />
+            <SolidColorBrush x:Key="ButtonTextBrush" Color="#E2E7EE" />
+            <SolidColorBrush x:Key="GhostHoverBrush" Color="#2A303A" />
+            <SolidColorBrush x:Key="NavHoverBrush" Color="#232831" />
+            <SolidColorBrush x:Key="NavSelectedBrush" Color="#2A3240" />
+            <SolidColorBrush x:Key="SegmentOnBrush" Color="#2E3646" />
+            <SolidColorBrush x:Key="RowHoverBrush" Color="#232831" />
+            <SolidColorBrush x:Key="IconHoverBrush" Color="#272D36" />
+            <SolidColorBrush x:Key="CaptionHoverBrush" Opacity="0.08" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CloseHoverBrush" Color="#C42B1C" />
+            <SolidColorBrush x:Key="FocusBrush" Color="#F0F2F5" />
+            <SolidColorBrush x:Key="InputHoverBorderBrush" Color="#4A5362" />
+            <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#6A7380" />
+            <SolidColorBrush x:Key="SliderThumbBrush" Color="#F0F2F5" />
+            <SolidColorBrush x:Key="SliderThumbRingBrush" Color="#2B313C" />
+            <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3A414D" />
+            <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#4A5260" />
+            <SolidColorBrush x:Key="ScrollThumbPressedBrush" Color="#5A6371" />
+            <SolidColorBrush x:Key="DangerTextBrush" Color="#F4A3A3" />
+
+            <!--  States  -->
+            <SolidColorBrush x:Key="StatusOkBrush" Color="#8FC79A" />
+            <SolidColorBrush x:Key="StatusWarnBrush" Color="#E8B36A" />
+            <SolidColorBrush x:Key="StatusBadBrush" Color="#E88A8A" />
+            <SolidColorBrush x:Key="StatusOffBrush" Color="#6A717C" />
+            <SolidColorBrush x:Key="BadgeBrush" Opacity="0.16" Color="#E9AE50" />
+            <SolidColorBrush x:Key="BadgeBorderBrush" Opacity="0.4" Color="#E9AE50" />
+            <SolidColorBrush x:Key="BadgeTextBrush" Color="#F0BE6A" />
+
+            <!--  Stage colors  -->
+            <SolidColorBrush x:Key="DayStageBrush" Color="#6C8CD5" />
+            <SolidColorBrush x:Key="EveningStageBrush" Color="#E89B4C" />
+            <SolidColorBrush x:Key="NightStageBrush" Color="#D96B27" />
+
+            <!--  The 24-hour cycle on the dashboard  -->
+            <SolidColorBrush x:Key="ChartAxisBrush" Color="#394250" />
+            <SolidColorBrush x:Key="ChartTickBrush" Color="#556070" />
+            <SolidColorBrush x:Key="ChartLabelBrush" Color="#9AA4B2" />
+            <SolidColorBrush x:Key="ChartGuideBrush" Color="#424B59" />
+            <SolidColorBrush x:Key="ChartGuideNameBrush" Color="#B5BECD" />
+            <SolidColorBrush x:Key="ChartGuideTimeBrush" Color="#8C96A5" />
+
+            <!--  Older names, still used by a few views  -->
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#1C2026" />
+            <SolidColorBrush x:Key="AppHeaderBrush" Color="#181B21" />
+            <SolidColorBrush x:Key="HoverBrush" Color="#2A303A" />
+            <SolidColorBrush x:Key="WarmBrush" Color="#F5821F" />
+            <SolidColorBrush x:Key="AmberBrush" Color="#F4B942" />
+            <SolidColorBrush x:Key="GraphBrush" Color="#242932" />
+            <SolidColorBrush x:Key="CurveBrush" Color="#D5DBE0" />
+            <SolidColorBrush x:Key="WaveBrush" Opacity="0.05" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TrayMenuBrush" Color="#1C2026" />
+
+            <!--  Tooltips (also overrides the brushes the Material theme would use for them)  -->
+            <SolidColorBrush x:Key="ToolTipBackground" Color="#1B1F25" />
+            <SolidColorBrush x:Key="ToolTipForeground" Color="#F0F2F5" />
+            <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#38404C" />
+            <SolidColorBrush x:Key="MaterialToolTipBackground" Color="#1B1F25" />
+            <SolidColorBrush x:Key="MaterialToolTipForeground" Color="#F0F2F5" />
+            <SolidColorBrush x:Key="MaterialToolTipBackgroundBrush" Color="#1B1F25" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <!--  Surfaces  -->
+            <SolidColorBrush x:Key="WindowBrush" Color="#F3F4F7" />
+            <SolidColorBrush x:Key="TitleBarBrush" Color="#ECEEF2" />
+            <SolidColorBrush x:Key="TitleBorderBrush" Color="#D9DDE4" />
+            <SolidColorBrush x:Key="SidebarBrush" Color="#EDEFF3" />
+            <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#DCE0E7" />
+            <SolidColorBrush x:Key="InsetBrush" Color="#F5F6F8" />
+            <SolidColorBrush x:Key="InsetBorderBrush" Color="#CDD3DC" />
+            <SolidColorBrush x:Key="InsetHeaderBrush" Color="#EEF0F4" />
+            <SolidColorBrush x:Key="InsetDividerBrush" Color="#E3E7ED" />
+            <SolidColorBrush x:Key="DividerBrush" Color="#E2E6EC" />
+            <SolidColorBrush x:Key="SeparatorBrush" Color="#CDD3DC" />
+            <SolidColorBrush x:Key="HintBrush" Color="#F5F6F8" />
+            <SolidColorBrush x:Key="HintBorderBrush" Color="#DCE0E7" />
+            <SolidColorBrush x:Key="ChoiceCardBrush" Color="#F7F8FA" />
+            <SolidColorBrush x:Key="ChoiceCardBorderBrush" Color="#D3D8E0" />
+            <SolidColorBrush x:Key="NumberBadgeBrush" Color="#E4E8EF" />
+
+            <!--  Text  -->
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1A1F27" />
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#2C333D" />
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#434C59" />
+            <SolidColorBrush x:Key="TextMutedBrush" Color="#5A6370" />
+            <SolidColorBrush x:Key="TextDimBrush" Color="#677080" />
+            <SolidColorBrush x:Key="SunriseTextBrush" Color="#3A5FA8" />
+            <SolidColorBrush x:Key="SunsetTextBrush" Color="#A5600F" />
+            <SolidColorBrush x:Key="BedtimeTextBrush" Color="#B04B17" />
+
+            <!--  Controls  -->
+            <SolidColorBrush x:Key="OffTrackBrush" Color="#C7CDD6" />
+            <SolidColorBrush x:Key="OffKnobBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#CDD3DC" />
+            <SolidColorBrush x:Key="ButtonHoverBrush" Color="#F0F2F5" />
+            <SolidColorBrush x:Key="ButtonTextBrush" Color="#1F2530" />
+            <SolidColorBrush x:Key="GhostHoverBrush" Color="#E8EBF0" />
+            <SolidColorBrush x:Key="NavHoverBrush" Color="#E4E7EC" />
+            <SolidColorBrush x:Key="NavSelectedBrush" Color="#DCE2EB" />
+            <SolidColorBrush x:Key="SegmentOnBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="RowHoverBrush" Color="#EEF1F5" />
+            <SolidColorBrush x:Key="IconHoverBrush" Color="#E6E9EE" />
+            <SolidColorBrush x:Key="CaptionHoverBrush" Opacity="0.08" Color="#000000" />
+            <SolidColorBrush x:Key="CloseHoverBrush" Color="#C42B1C" />
+            <SolidColorBrush x:Key="FocusBrush" Color="#1A1F27" />
+            <SolidColorBrush x:Key="InputHoverBorderBrush" Color="#A9B1BC" />
+            <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#8A929D" />
+            <!--  (a dot in the accent color in a white ring, as white alone would vanish on white)  -->
+            <StaticResource x:Key="SliderThumbBrush" ResourceKey="AccentBrush" />
+            <SolidColorBrush x:Key="SliderThumbRingBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ScrollThumbBrush" Color="#C3C9D2" />
+            <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#AEB5BF" />
+            <SolidColorBrush x:Key="ScrollThumbPressedBrush" Color="#98A0AB" />
+            <SolidColorBrush x:Key="DangerTextBrush" Color="#B3261E" />
+
+            <!--  States  -->
+            <SolidColorBrush x:Key="StatusOkBrush" Color="#2E7D47" />
+            <SolidColorBrush x:Key="StatusWarnBrush" Color="#9A5F0A" />
+            <SolidColorBrush x:Key="StatusBadBrush" Color="#B3261E" />
+            <SolidColorBrush x:Key="StatusOffBrush" Color="#8A929D" />
+            <SolidColorBrush x:Key="BadgeBrush" Opacity="0.22" Color="#E9AE50" />
+            <SolidColorBrush x:Key="BadgeBorderBrush" Opacity="0.55" Color="#C98A1E" />
+            <SolidColorBrush x:Key="BadgeTextBrush" Color="#8A5300" />
+
+            <!--  Stage colors  -->
+            <SolidColorBrush x:Key="DayStageBrush" Color="#4E6FBF" />
+            <SolidColorBrush x:Key="EveningStageBrush" Color="#C9731F" />
+            <SolidColorBrush x:Key="NightStageBrush" Color="#B8531A" />
+
+            <!--  The 24-hour cycle on the dashboard  -->
+            <SolidColorBrush x:Key="ChartAxisBrush" Color="#C9CFD8" />
+            <SolidColorBrush x:Key="ChartTickBrush" Color="#AAB2BD" />
+            <SolidColorBrush x:Key="ChartLabelBrush" Color="#5A6370" />
+            <SolidColorBrush x:Key="ChartGuideBrush" Color="#C3C9D2" />
+            <SolidColorBrush x:Key="ChartGuideNameBrush" Color="#3A424E" />
+            <SolidColorBrush x:Key="ChartGuideTimeBrush" Color="#677080" />
+
+            <!--  Older names, still used by a few views  -->
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F4F7" />
+            <SolidColorBrush x:Key="AppHeaderBrush" Color="#ECEEF2" />
+            <SolidColorBrush x:Key="HoverBrush" Color="#E8EBF0" />
+            <SolidColorBrush x:Key="WarmBrush" Color="#D9690C" />
+            <SolidColorBrush x:Key="AmberBrush" Color="#C98A1E" />
+            <SolidColorBrush x:Key="GraphBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CurveBrush" Color="#3A424E" />
+            <SolidColorBrush x:Key="WaveBrush" Opacity="0.04" Color="#000000" />
+            <SolidColorBrush x:Key="TrayMenuBrush" Color="#F3F4F7" />
+
+            <!--  Tooltips (also overrides the brushes the Material theme would use for them)  -->
+            <SolidColorBrush x:Key="ToolTipBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToolTipForeground" Color="#1A1F27" />
+            <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#CDD3DC" />
+            <SolidColorBrush x:Key="MaterialToolTipBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="MaterialToolTipForeground" Color="#1A1F27" />
+            <SolidColorBrush x:Key="MaterialToolTipBackgroundBrush" Color="#FFFFFF" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
 
     <!--  Track of a temperature slider: warm to cool  -->
     <LinearGradientBrush x:Key="TemperatureTrackBrush" StartPoint="0%,50%" EndPoint="100%,50%">
@@ -69,25 +227,6 @@
         <GradientStop Offset="0.70" Color="#A7BDD9" />
         <GradientStop Offset="1" Color="#6C8CD5" />
     </LinearGradientBrush>
-
-    <!--  Older names, still used by a few views  -->
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#1C2026" />
-    <SolidColorBrush x:Key="AppHeaderBrush" Color="#181B21" />
-    <SolidColorBrush x:Key="HoverBrush" Color="#2A303A" />
-    <SolidColorBrush x:Key="WarmBrush" Color="#F5821F" />
-    <SolidColorBrush x:Key="AmberBrush" Color="#F4B942" />
-    <SolidColorBrush x:Key="GraphBrush" Color="#242932" />
-    <SolidColorBrush x:Key="CurveBrush" Color="#D5DBE0" />
-    <SolidColorBrush x:Key="WaveBrush" Opacity="0.05" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="TrayMenuBrush" Color="#1C2026" />
-
-    <!--  Tooltips (also overrides the brushes the Material theme would use for them)  -->
-    <SolidColorBrush x:Key="ToolTipBackground" Color="#1B1F25" />
-    <SolidColorBrush x:Key="ToolTipForeground" Color="#F0F2F5" />
-    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#38404C" />
-    <SolidColorBrush x:Key="MaterialToolTipBackground" Color="#1B1F25" />
-    <SolidColorBrush x:Key="MaterialToolTipForeground" Color="#F0F2F5" />
-    <SolidColorBrush x:Key="MaterialToolTipBackgroundBrush" Color="#1B1F25" />
 
     <FontFamily x:Key="UiFont">
         Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, sans-serif
@@ -194,8 +333,8 @@
     <ControlTheme x:Key="SliderThumb" TargetType="Thumb">
         <Setter Property="Width" Value="15" />
         <Setter Property="Height" Value="15" />
-        <Setter Property="Background" Value="#F0F2F5" />
-        <Setter Property="BorderBrush" Value="#2B313C" />
+        <Setter Property="Background" Value="{DynamicResource SliderThumbBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SliderThumbRingBrush}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border
@@ -265,7 +404,7 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="^.temperature">
-            <Setter Property="Background" Value="{StaticResource TemperatureTrackBrush}" />
+            <Setter Property="Background" Value="{DynamicResource TemperatureTrackBrush}" />
         </Style>
         <Style Selector="^.temperature /template/ RepeatButton#PART_DecreaseButton">
             <Setter Property="Background" Value="Transparent" />
@@ -292,17 +431,17 @@
     </ControlTheme>
 
     <ControlTheme x:Key="ScrollBarThumb" TargetType="Thumb">
-        <Setter Property="Background" Value="#3A414D" />
+        <Setter Property="Background" Value="{DynamicResource ScrollThumbBrush}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" CornerRadius="3" />
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="#4A5260" />
+            <Setter Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}" />
         </Style>
         <Style Selector="^:pressed">
-            <Setter Property="Background" Value="#5A6371" />
+            <Setter Property="Background" Value="{DynamicResource ScrollThumbPressedBrush}" />
         </Style>
     </ControlTheme>
 
@@ -456,7 +595,7 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
-            <Setter Property="BorderBrush" Value="#4A5362" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputHoverBorderBrush}" />
         </Style>
         <Style Selector="^:focus /template/ Border#PART_BorderElement">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
@@ -609,7 +748,7 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Background">
-            <Setter Property="BorderBrush" Value="#4A5362" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputHoverBorderBrush}" />
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Background">
             <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
@@ -638,7 +777,7 @@
                         Height="16"
                         VerticalAlignment="Center"
                         Background="Transparent"
-                        BorderBrush="#6A7380"
+                        BorderBrush="{DynamicResource CheckBoxBorderBrush}"
                         BorderThickness="1.5"
                         CornerRadius="4"
                     >
@@ -648,7 +787,7 @@
                             Data="M 0 5 L 3.5 8.5 L 10 1.5"
                             IsVisible="False"
                             Stretch="Uniform"
-                            Stroke="#14181E"
+                            Stroke="{DynamicResource OnAccentBrush}"
                             StrokeLineCap="Round"
                             StrokeThickness="2"
                         />
@@ -731,7 +870,7 @@
     <ControlTheme x:Key="SecondaryButton" BasedOn="{StaticResource BaseButton}" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
-        <Setter Property="Foreground" Value="#E2E7EE" />
+        <Setter Property="Foreground" Value="{DynamicResource ButtonTextBrush}" />
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
         </Style>
@@ -764,7 +903,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="^.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Foreground" Value="#F4A3A3" />
+            <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
         </Style>
     </ControlTheme>
 
@@ -788,7 +927,7 @@
         <Setter Property="Padding" Value="10,3" />
         <Setter Property="FontSize" Value="12" />
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#232831" />
+            <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="^.on /template/ ContentPresenter#PART_ContentPresenter">
@@ -844,7 +983,7 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#272D36" />
+            <Setter Property="Background" Value="{DynamicResource IconHoverBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
     </ControlTheme>
