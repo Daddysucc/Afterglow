@@ -473,7 +473,7 @@ public partial class LocalizationManager
         [nameof(PerMonitorWhitelistPauseLabel)] =
             "Nur den Monitor mit dem passenden Fenster pausieren",
         [nameof(PerMonitorWhitelistPauseTooltip)] =
-            "Die anderen Monitore bleiben angepasst. Wenn aus, werden alle Monitore pausiert.",
+            "Die anderen Monitore bleiben angepasst, und der Monitor des passenden Fensters bleibt pausiert, während Sie eine andere Anwendung verwenden. Wenn aus, werden alle Monitore pausiert, solange ein passendes Fenster im Vordergrund ist.",
         [nameof(PerMonitorFullscreenPauseLabel)] = "Nur den Monitor mit dem Vollbild pausieren",
         [nameof(PerMonitorFullscreenPauseTooltip)] =
             "Wenn eine Vollbildanwendung im Vordergrund ist, die normalen Farben nur auf dem Bildschirm wiederherstellen, auf dem sie läuft, und die anderen Bildschirme im Zyklus belassen",

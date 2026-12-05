@@ -484,7 +484,7 @@ public partial class LocalizationManager
             [nameof(PerMonitorWhitelistPauseLabel)] =
                 "Pausar solo el monitor con la ventana coincidente",
             [nameof(PerMonitorWhitelistPauseTooltip)] =
-                "Los demás monitores siguen ajustados. Si está desactivado, se pausan todos.",
+                "Los demás monitores siguen ajustados, y el monitor de la ventana coincidente sigue en pausa mientras usas otra aplicación. Si está desactivado, se pausan todos mientras una ventana coincidente esté en primer plano.",
             [nameof(PerMonitorFullscreenPauseLabel)] =
                 "Pausar solo el monitor en pantalla completa",
             [nameof(PerMonitorFullscreenPauseTooltip)] =

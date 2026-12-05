@@ -475,7 +475,7 @@ public partial class LocalizationManager
             [nameof(PerMonitorWhitelistPauseLabel)] =
                 "Призупиняти лише монітор із відповідним вікном",
             [nameof(PerMonitorWhitelistPauseTooltip)] =
-                "Інші монітори залишаються налаштованими. Якщо вимкнено, призупиняються всі.",
+                "Інші монітори залишаються налаштованими, а монітор відповідного вікна залишається призупиненим, поки ви користуєтеся іншою програмою. Якщо вимкнено, призупиняються всі монітори, поки відповідне вікно на передньому плані.",
             [nameof(PerMonitorFullscreenPauseLabel)] =
                 "Призупиняти лише монітор із повноекранною програмою",
             [nameof(PerMonitorFullscreenPauseTooltip)] =

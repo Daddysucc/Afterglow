@@ -11,55 +11,6 @@ namespace Afterglow.PlatformInterop;
 // would make each of the several windows looked up every second more costly to collect)
 public partial class Window(nint handle) : IDisposable
 {
-    public Process? TryGetProcess()
-    {
-        _ = NativeMethods.GetWindowThreadProcessId(Handle, out var processId);
-        if (processId == 0)
-        {
-            Debug.WriteLine(
-                $"Failed to retrieve process ID for window #{Handle}. "
-                    + $"Error {Marshal.GetLastWin32Error()}."
-            );
-
-            return null;
-        }
-
-        // UWP apps are hosted by ApplicationFrameHost.exe, so the window's process is not
-        // the actual app process. Enumerate child windows to find the real UWP app process.
-        if (
-            string.Equals(
-                TryGetClassName(),
-                "ApplicationFrameWindow",
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
-        {
-            Process? uwpProcess = null;
-
-            NativeMethods.EnumChildWindows(
-                Handle,
-                (hWnd, lParam) =>
-                {
-                    _ = NativeMethods.GetWindowThreadProcessId(hWnd, out var childProcessId);
-                    if (childProcessId != 0 && childProcessId != processId)
-                    {
-                        uwpProcess = Process.TryGet((int)childProcessId);
-                        if (uwpProcess is not null)
-                            return false;
-                    }
-
-                    return true;
-                },
-                0
-            );
-
-            if (uwpProcess is not null)
-                return uwpProcess;
-        }
-
-        return Process.TryGet((int)processId);
-    }
-
     public Monitor? TryGetMonitor()
     {
         var monitorHandle = NativeMethods.MonitorFromWindow(Handle, 0);
@@ -129,6 +80,18 @@ public partial class Window(nint handle) : IDisposable
 
     // Tool windows (floating palettes, overlays) never show up in Alt+Tab, and are never games
     public bool IsToolWindow() => (GetExtendedStyle() & WsExToolWindow) != 0;
+
+    /// <summary>
+    /// The window at the top of the chain of windows that own this one (e.g. the main window a
+    /// dialog belongs to), or this window's own handle if nothing owns it (or it's gone).
+    /// </summary>
+    public nint GetRootOwnerHandle()
+    {
+        const uint gaRootOwner = 3;
+
+        var owner = NativeMethods.GetAncestor(Handle, gaRootOwner);
+        return owner != 0 ? owner : Handle;
+    }
 
     /// <summary>
     /// The extended styles that tell overlays apart, read at once: clicks go through it, it's

@@ -18,8 +18,8 @@ public enum PauseReason
 /// Conditions observed on the system.
 /// </summary>
 /// <param name="FullScreenMonitor">Identifier of the display running a fullscreen foreground application, if any.</param>
-/// <param name="IsWhitelistMatched">Whether the window in focus belongs to a whitelisted application, or has a whitelisted title.</param>
-/// <param name="WhitelistedMonitor">Identifier of the display that shows the whitelisted window, if known.</param>
+/// <param name="IsWhitelistMatched">Whether a whitelisted window counts: one that belongs to a whitelisted application, or has a whitelisted title.</param>
+/// <param name="WhitelistedMonitors">Identifiers of the displays that show whitelisted windows, if known.</param>
 /// <param name="ConnectedMonitors">Identifiers of all connected displays, to tell when all of them are paused.</param>
 /// <param name="IsGameMatched">Whether a game counts right now: the window in focus is a game (or a
 /// game was in focus last, and focus is somewhere that can't be judged), or, when games pause
@@ -30,7 +30,7 @@ public readonly record struct AutoPauseConditions(
     bool IsScreenLocked,
     string? FullScreenMonitor,
     bool IsWhitelistMatched,
-    string? WhitelistedMonitor = null,
+    IReadOnlyCollection<string>? WhitelistedMonitors = null,
     IReadOnlyCollection<string>? ConnectedMonitors = null,
     bool IsGameMatched = false,
     IReadOnlyCollection<string>? GameMonitors = null
@@ -81,7 +81,7 @@ public static class AutoPause
     /// remote streaming, locked screen, fullscreen application (unless paused per display), games
     /// (unless paused per display), whitelisted window in focus (unless paused per display).
     /// Otherwise, the display running a fullscreen application, the displays showing games and
-    /// the display showing the whitelisted window are paused on their own, all at once. When that
+    /// the displays showing whitelisted windows are paused on their own, all at once. When that
     /// adds up to every connected display, all displays are paused.
     /// </summary>
     public static AutoPauseState Evaluate(
@@ -117,11 +117,12 @@ public static class AutoPause
 
         var isWhitelisted = settings.IsApplicationWhitelistEnabled && conditions.IsWhitelistMatched;
 
-        // Without knowing which display shows the whitelisted window, all of them are paused
+        // Without knowing which displays show whitelisted windows, all of them are paused
         if (
             isWhitelisted
             && (
-                !settings.IsPerMonitorWhitelistPauseEnabled || conditions.WhitelistedMonitor is null
+                !settings.IsPerMonitorWhitelistPauseEnabled
+                || conditions.WhitelistedMonitors is not { Count: > 0 }
             )
         )
         {
@@ -137,7 +138,7 @@ public static class AutoPause
             pausedMonitors.UnionWith(conditions.GameMonitors!);
 
         if (isWhitelisted)
-            pausedMonitors.Add(conditions.WhitelistedMonitor!);
+            pausedMonitors.UnionWith(conditions.WhitelistedMonitors!);
 
         if (pausedMonitors.Count == 0)
             return AutoPauseState.None;

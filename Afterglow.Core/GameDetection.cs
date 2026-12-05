@@ -316,69 +316,23 @@ public sealed class RecentGameDetections(
 }
 
 /// <summary>
-/// A top-level window, as looked at by game detection. Its details are only looked up when
-/// asked for.
-/// </summary>
-public interface IGameWindow
-{
-    nint Handle { get; }
-
-    // The process and thread that own the window, as Windows reports them (cheap). For a
-    // Microsoft Store app, that's the frame host, not the app.
-    int ProcessId { get; }
-
-    int ThreadId { get; }
-
-    /// <summary>
-    /// The process to judge: the window's own, or, for a Microsoft Store app's frame, the app's.
-    /// <c>null</c> if it can't be found (e.g. the app is starting or closing).
-    /// </summary>
-    int? TryResolveAppProcessId();
-
-    string? TryGetTitle();
-
-    // The display that shows most of the window, or null if it's off screen
-    string? TryGetMonitor();
-
-    // Whether the window still exists and is on screen: visible, not minimized, not cloaked
-    bool IsShown();
-
-    // What the window draws on screen (without invisible borders), or null if unknown
-    ScreenRect? TryGetBounds();
-
-    // The bounds of the display that shows most of the window, or null if it's off screen
-    ScreenRect? TryGetMonitorBounds();
-
-    // What tells whether the window may let what's below it show through (overlays)
-    CoverStyle GetCoverStyle();
-
-    // Whether it's part of the shell (the desktop, the taskbar), which never hides a game
-    bool IsShellWindow();
-}
-
-/// <summary>
 /// The system, as game detection sees it. Only reads metadata that Windows hands out freely:
 /// windows, process IDs and names, and (where allowed) limited process information.
 /// </summary>
-public interface IGameEnvironment
+public interface IGameEnvironment : IProcessDetailsSource
 {
     /// <summary>
     /// The window in focus, or <c>null</c> if it can't be judged: there's none, or it's part of
     /// the shell (e.g. the taskbar), or one of this app's own windows.
     /// </summary>
-    IGameWindow? TryGetForegroundWindow();
+    IScreenWindow? TryGetForegroundWindow();
 
     /// <summary>
-    /// The visible top-level windows of other applications, which might show games.
+    /// The visible top-level windows of other applications, front to back, which might show
+    /// games.
     /// </summary>
-    IEnumerable<IGameWindow> GetVisibleWindows();
+    IEnumerable<IScreenWindow> GetVisibleWindows();
 
-    ProcessDetails GetProcessDetails(int processId);
-
-    /// <summary>
-    /// A snapshot of all processes and their parents, with start times filled in where they can
-    /// be, along the given process's line of ancestors. <c>null</c> if it can't be taken.
-    /// </summary>
     /// <summary>
     /// Every running process, with its parent and its executable's file name (without start
     /// times), or <c>null</c> if they can't be listed. Taken at most once per update.
@@ -435,15 +389,12 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
 
     // A window shown on screen whose app can't be found yet (e.g. a Microsoft Store frame while
     // its app starts) is tried at every update this many times, then only every so often
-    public const int MaxQuickAttempts = 3;
-    public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(10);
+    public const int MaxQuickAttempts = WindowJudgements<Judgement>.MaxQuickAttempts;
+    public static TimeSpan RetryInterval => WindowJudgements<Judgement>.RetryInterval;
 
     private readonly GameProcessCache _processCache = new();
-    private readonly Dictionary<WindowKey, Judgement> _windowCache = [];
-    private readonly Dictionary<WindowKey, (int Attempts, DateTimeOffset RetryAt)> _unresolved = [];
-
-    // Whether a window is part of the shell, by its class, which never changes
-    private readonly Dictionary<WindowKey, bool> _shellWindows = [];
+    private readonly WindowJudgements<Judgement> _judgements = new();
+    private readonly WindowStack _stack = new();
 
     // Processes listed for this update, shared by every window judged in it
     private SharedProcessTree? _processTree;
@@ -452,7 +403,7 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
     private bool? _isPerMonitor;
 
     // Global mode: the game window in focus last
-    private (IGameWindow Window, WindowKey Key, GameDetection Detection)? _focusedGame;
+    private (IScreenWindow Window, WindowKey Key, GameDetection Detection)? _focusedGame;
 
     // Per-display mode: the game windows on screen at the last update
     private Dictionary<WindowKey, GameDetection> _shownGames = [];
@@ -460,13 +411,21 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
     public RecentGameDetections Recent { get; } = recent;
 
     // How many windows are remembered (to check that the cache doesn't grow without end)
-    public int CachedWindowCount => _windowCache.Count;
+    public int CachedWindowCount => _judgements.Count;
 
     // How many windows were judged (not counting those remembered), so that what's only worth
     // doing when something new turns up (e.g. reading the stores again) can wait for it
-    public int JudgedWindowCount { get; private set; }
+    public int JudgedWindowCount => _judgements.JudgedCount;
 
-    public GameDetectionResult Update(GameRules rules, bool isPerMonitor, DateTimeOffset now)
+    /// <param name="visibleWindows">The windows on screen, front to back, if they were already
+    /// listed for this update (e.g. for the whitelist too); otherwise they're listed here, when
+    /// needed.</param>
+    public GameDetectionResult Update(
+        GameRules rules,
+        bool isPerMonitor,
+        DateTimeOffset now,
+        IEnumerable<IScreenWindow>? visibleWindows = null
+    )
     {
         // Processes are listed afresh for each update, and only if a window needs them
         _processTree = null;
@@ -474,8 +433,7 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
         var isRulesChanged = !ReferenceEquals(rules, _rules);
         if (isRulesChanged)
         {
-            _windowCache.Clear();
-            _unresolved.Clear();
+            _judgements.Clear();
             _rules = rules;
         }
 
@@ -487,7 +445,7 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
         }
 
         return isPerMonitor
-            ? UpdateShownGames(rules, now)
+            ? UpdateShownGames(rules, visibleWindows ?? environment.GetVisibleWindows(), now)
             : UpdateFocusedGame(rules, isRulesChanged, now);
     }
 
@@ -497,9 +455,8 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
     /// </summary>
     public void Reset()
     {
-        _windowCache.Clear();
-        _unresolved.Clear();
-        _shellWindows.Clear();
+        _judgements.Clear();
+        _stack.Clear();
         _processCache.Clear();
         _processTree = null;
         _focusedGame = null;
@@ -556,11 +513,7 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
                 _focusedGame = null;
             }
 
-            if (_windowCache.Count > MaxCachedWindows)
-                _windowCache.Clear();
-
-            if (_unresolved.Count > MaxCachedWindows)
-                _unresolved.Clear();
+            _judgements.Trim(MaxCachedWindows);
         }
 
         return _focusedGame is { } current
@@ -568,23 +521,26 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
             : GameDetectionResult.None;
     }
 
-    private GameDetectionResult UpdateShownGames(GameRules rules, DateTimeOffset now)
+    private GameDetectionResult UpdateShownGames(
+        GameRules rules,
+        IEnumerable<IScreenWindow> windows,
+        DateTimeOffset now
+    )
     {
         var seen = new HashSet<WindowKey>();
         var shownGames = new Dictionary<WindowKey, GameDetection>();
         var monitors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // Windows come front to back, so those passed already are the ones above the next
-        var above = new List<(IGameWindow Window, WindowKey Key)>();
-        var covers = new Dictionary<WindowKey, Cover>();
+        _stack.Begin();
 
-        foreach (var window in environment.GetVisibleWindows())
+        foreach (var window in windows)
         {
             var key = WindowKey.Of(window);
             seen.Add(key);
 
-            var shown = TryGetShownGame(rules, window, key, above, covers, now);
-            above.Add((window, key));
+            var shown = TryGetShownGame(rules, window, key, now);
+            _stack.Push(window, key);
 
             if (shown is not { } found)
                 continue;
@@ -609,14 +565,8 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
 
         // Windows that are gone are forgotten, so that a new window that happens to get the same
         // handle is judged afresh
-        foreach (var key in _windowCache.Keys.Where(k => !seen.Contains(k)).ToArray())
-            _windowCache.Remove(key);
-
-        foreach (var key in _unresolved.Keys.Where(k => !seen.Contains(k)).ToArray())
-            _unresolved.Remove(key);
-
-        foreach (var key in _shellWindows.Keys.Where(k => !seen.Contains(k)).ToArray())
-            _shellWindows.Remove(key);
+        _judgements.Prune(seen);
+        _stack.Finish(seen);
 
         return monitors.Count > 0
             ? new GameDetectionResult(true, monitors, shownGames.Values.ToArray())
@@ -626,10 +576,8 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
     // The game a window shows, and the display it's on, if it's a game that can be seen
     private (Judgement Game, string Monitor)? TryGetShownGame(
         GameRules rules,
-        IGameWindow window,
+        IScreenWindow window,
         WindowKey key,
-        List<(IGameWindow Window, WindowKey Key)> above,
-        Dictionary<WindowKey, Cover> covers,
         DateTimeOffset now
     )
     {
@@ -638,7 +586,7 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
         // cloaked windows (e.g. suspended Microsoft Store apps, whose frames hold no app
         // window to find) are passed over until they're shown.
         bool? isShown = null;
-        if (!_windowCache.TryGetValue(key, out var judgement))
+        if (!_judgements.TryGet(key, out var judgement))
         {
             isShown = window.IsShown();
             if (!isShown.Value || Judge(rules, window, now) is not { } judged)
@@ -653,95 +601,21 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
         if (!(isShown ?? window.IsShown()) || window.TryGetMonitor() is not { } monitor)
             return null;
 
-        // A game behind other windows (e.g. a maximized browser) isn't being looked at
-        if (IsOccluded(window, key, above, covers))
+        // A game behind other windows (e.g. a maximized browser) isn't being looked at. Only
+        // looked into once a game is found on screen, so it costs nothing while none is.
+        if (_stack.IsOccluded(window, (_, k) => IsPassedOver(k, key)))
             return null;
 
         return (game, monitor);
     }
 
-    // Whether the windows above a game hide most of it. Only looked into once a game is found
-    // on screen, so it costs nothing while none is.
-    private bool IsOccluded(
-        IGameWindow game,
-        WindowKey gameKey,
-        List<(IGameWindow Window, WindowKey Key)> above,
-        Dictionary<WindowKey, Cover> covers
-    )
-    {
-        if (above.Count == 0 || game.TryGetBounds() is not { IsEmpty: false } bounds)
-            return false;
-
-        // Only the part of the game on its display can be covered (one partly off screen is
-        // judged by what can be seen of it)
-        var target = game.TryGetMonitorBounds() is { } monitor ? bounds.Intersect(monitor) : bounds;
-        if (target.IsEmpty)
-            return false;
-
-        return WindowOcclusion.IsOccluded(target, GetCovers(target, gameKey, above, covers));
-    }
-
-    // What the windows above a game hide of it, front to back, looked into only as far as it
-    // takes to tell. What's learned about each window is kept for the rest of the update, for
-    // other games further down.
-    private IEnumerable<ScreenRect> GetCovers(
-        ScreenRect target,
-        WindowKey gameKey,
-        List<(IGameWindow Window, WindowKey Key)> above,
-        Dictionary<WindowKey, Cover> covers
-    )
-    {
-        foreach (var (window, key) in above)
-        {
-            // The game's own windows (e.g. its dialogs), and other games, don't hide it
-            if (key.ProcessId == gameKey.ProcessId)
-                continue;
-
-            if (_windowCache.TryGetValue(key, out var judgement) && judgement.IsGame)
-                continue;
-
-            if (!covers.TryGetValue(key, out var cover))
-            {
-                cover = new Cover(window.TryGetBounds());
-                covers[key] = cover;
-            }
-
-            // Windows elsewhere (on another display, or minimized out of sight) are passed over
-            // on their bounds alone
-            if (cover.Bounds is not { } rect || target.Intersect(rect).IsEmpty)
-                continue;
-
-            cover.CanCover ??= CanCover(window, key);
-            if (cover.CanCover.Value)
-                yield return rect;
-        }
-    }
-
-    // Whether a window hides what's below it: not if it's part of the shell, may be see-through
-    // (overlays), or isn't on screen. Quickest checks first.
-    private bool CanCover(IGameWindow window, WindowKey key)
-    {
-        if (!_shellWindows.TryGetValue(key, out var isShell))
-        {
-            isShell = window.IsShellWindow();
-            _shellWindows[key] = isShell;
-        }
-
-        return !isShell
-            && !WindowOcclusion.IsSeeThrough(window.GetCoverStyle())
-            && window.IsShown();
-    }
-
-    private sealed class Cover(ScreenRect? bounds)
-    {
-        public ScreenRect? Bounds { get; } = bounds;
-
-        public bool? CanCover { get; set; }
-    }
+    // The game's own windows (e.g. its dialogs), and other games, don't hide it
+    private bool IsPassedOver(WindowKey key, WindowKey gameKey) =>
+        key.ProcessId == gameKey.ProcessId || _judgements.TryGet(key, out var j) && j.IsGame;
 
     // A game that's still there: when it was last seen, and its title, if it had none before
     // (it's only looked up until it's found)
-    private GameDetection Refresh(IGameWindow window, GameDetection detection, DateTimeOffset now)
+    private GameDetection Refresh(IScreenWindow window, GameDetection detection, DateTimeOffset now)
     {
         detection = detection with { LastSeen = now };
         Recent.Touch(detection.Key, now);
@@ -762,31 +636,10 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
     // Returns null if the window can't be judged right now (its app's process can't be found,
     // or nothing can be learned about it). It's then tried again at the next few updates, and
     // after that only every so often.
-    private Judgement? Judge(GameRules rules, IGameWindow window, DateTimeOffset now)
-    {
-        var key = WindowKey.Of(window);
-        if (_windowCache.TryGetValue(key, out var cached))
-            return cached;
+    private Judgement? Judge(GameRules rules, IScreenWindow window, DateTimeOffset now) =>
+        _judgements.Judge(WindowKey.Of(window), now, () => TryJudge(rules, window));
 
-        _unresolved.TryGetValue(key, out var unresolved);
-        if (unresolved.Attempts > 0 && now < unresolved.RetryAt)
-            return null;
-
-        if (TryJudge(rules, window) is not { } judgement)
-        {
-            var attempts = unresolved.Attempts + 1;
-            _unresolved[key] = (attempts, attempts >= MaxQuickAttempts ? now + RetryInterval : now);
-
-            return null;
-        }
-
-        _unresolved.Remove(key);
-        _windowCache[key] = judgement;
-        JudgedWindowCount++;
-        return judgement;
-    }
-
-    private Judgement? TryJudge(GameRules rules, IGameWindow window)
+    private Judgement? TryJudge(GameRules rules, IScreenWindow window)
     {
         if (window.TryResolveAppProcessId() is not (> 0 and var processId))
             return null;
@@ -851,14 +704,6 @@ public sealed class GameDetector(IGameEnvironment environment, RecentGameDetecti
 
             return new ProcessTree(_processes);
         }
-    }
-
-    // A window handle can be reused once its window is destroyed, so the window is told apart by
-    // the process and thread that own it as well
-    private readonly record struct WindowKey(nint Handle, int ProcessId, int ThreadId)
-    {
-        public static WindowKey Of(IGameWindow window) =>
-            new(window.Handle, window.ProcessId, window.ThreadId);
     }
 
     private readonly record struct Judgement(GameMatch Match, ProcessDetails Details)

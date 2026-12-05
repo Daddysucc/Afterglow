@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using Afterglow.Core;
 using Afterglow.Models;
@@ -30,11 +31,10 @@ public class ExternalApplicationService
         "StartMenuExperienceHost",
     };
 
-    private static string? TryGetExecutableFilePath(Window? window)
-    {
-        using var process = window?.TryGetProcess();
-        return process?.TryGetExecutableFilePath();
-    }
+    // The application a window shows: for a Microsoft Store app's frame, the app's own, and for
+    // one that refuses to be opened (e.g. protected by anti-cheat), its path looked up by ID
+    private static string? TryGetExecutableFilePath(Window window) =>
+        Win32Processes.Instance.TryGetAppExecutableFilePath(window);
 
     private bool IsIgnored(string executableFilePath)
     {
@@ -59,6 +59,10 @@ public class ExternalApplicationService
         var isIgnored =
             !string.IsNullOrWhiteSpace(executableFilePath) && IsIgnored(executableFilePath);
 
+        // Not found yet (e.g. a Microsoft Store app that's still starting): tried again next time
+        if (executableFilePath is null)
+            return (null, false);
+
         using (_foregroundCacheLock.EnterScope())
         {
             _cachedForegroundHandle = handle;
@@ -76,13 +80,17 @@ public class ExternalApplicationService
     private bool IsIgnoredForegroundWindow(Window window) =>
         GetForegroundWindowInfo(window).IsIgnored;
 
+    /// <summary>
+    /// The applications that show windows, to pick from for the whitelist. Microsoft Store apps
+    /// are listed as themselves, not as the frame host that draws their windows.
+    /// </summary>
     public IEnumerable<ExternalApplication> GetAllRunningApplications()
     {
-        foreach (var window in Window.GetAll())
+        foreach (var window in Window.GetAllVisible())
         {
             using var _ = window;
 
-            if (!window.IsVisible() || window.IsCloaked() || window.IsSystemWindow())
+            if (window.IsCloaked() || window.IsSystemWindow())
                 continue;
 
             var executableFilePath = TryGetExecutableFilePath(window);
@@ -91,6 +99,53 @@ public class ExternalApplicationService
 
             yield return new ExternalApplication(executableFilePath);
         }
+    }
+
+    private readonly WhitelistDetector _whitelistDetector = new(Win32Processes.Instance);
+    private bool _isWhitelistDetectorActive;
+
+    /// <summary>
+    /// The visible windows of other applications, front to back, to be looked at in one update
+    /// by both the whitelist and game detection.
+    /// </summary>
+    public IReadOnlyList<IScreenWindow> GetVisibleWindows() => ScreenWindows.GetVisible();
+
+    /// <summary>
+    /// Finds the displays that show whitelisted windows, in focus or not, among the given
+    /// windows (see <see cref="WhitelistDetector"/>). Called about once a second, while
+    /// whitelisted windows pause displays on their own.
+    /// </summary>
+    public WhitelistDetectionResult UpdateShownWhitelist(
+        WhitelistRules rules,
+        IReadOnlyList<IScreenWindow> windows
+    )
+    {
+        _isWhitelistDetectorActive = true;
+
+        try
+        {
+            return _whitelistDetector.Update(rules, windows, DateTimeOffset.Now);
+        }
+        // Windows can fail in unexpected ways while windows and processes come and go; that's
+        // no reason to bring the app down, and the next update tries again
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Debug.WriteLine($"Failed to look for whitelisted windows: {ex}");
+            return WhitelistDetectionResult.None;
+        }
+    }
+
+    /// <summary>
+    /// Forgets the whitelisted windows found on screen, when they no longer pause displays on
+    /// their own.
+    /// </summary>
+    public void StopShownWhitelist()
+    {
+        if (!_isWhitelistDetectorActive)
+            return;
+
+        _isWhitelistDetectorActive = false;
+        _whitelistDetector.Reset();
     }
 
     // The window in focus, as checked against the whitelist

@@ -482,7 +482,7 @@ public partial class LocalizationManager
             [nameof(PerMonitorWhitelistPauseLabel)] =
                 "Pause only the monitor with the matching window",
             [nameof(PerMonitorWhitelistPauseTooltip)] =
-                "Keep the other monitors adjusted. When off, all monitors are paused.",
+                "Keep the other monitors adjusted, and keep the matching window's monitor paused while you use another app. When off, all monitors are paused while a matching window is in the foreground.",
             [nameof(PerMonitorFullscreenPauseLabel)] = "Pause only the monitor running fullscreen",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "When a fullscreen application is in the foreground, restore normal colors only on the display that runs it, and keep the other displays on the cycle",

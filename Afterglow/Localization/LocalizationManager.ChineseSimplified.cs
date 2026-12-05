@@ -443,7 +443,7 @@ public partial class LocalizationManager
             [nameof(RemoveWindowTitleTooltip)] = "删除关键字",
             [nameof(PerMonitorWhitelistPauseLabel)] = "仅暂停显示匹配窗口的显示器",
             [nameof(PerMonitorWhitelistPauseTooltip)] =
-                "其他显示器保持调节。关闭时将暂停所有显示器。",
+                "其他显示器保持调节，使用其他应用时匹配窗口所在的显示器仍保持暂停。关闭时，匹配窗口位于前台期间将暂停所有显示器。",
             [nameof(PerMonitorFullscreenPauseLabel)] = "仅暂停运行全屏应用的显示器",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "当全屏应用处于前台时，仅在运行该应用的显示器上恢复正常色彩，其他显示器继续跟随周期",

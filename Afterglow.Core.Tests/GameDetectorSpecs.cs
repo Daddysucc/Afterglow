@@ -31,7 +31,7 @@ public class GameDetectorSpecs
         );
 
     private sealed class FakeWindow(nint handle, int processId, string? monitor = Left)
-        : IGameWindow
+        : IScreenWindow
     {
         public nint Handle { get; } = handle;
 
@@ -114,9 +114,9 @@ public class GameDetectorSpecs
 
         public int TreeRequests { get; private set; }
 
-        public IGameWindow? TryGetForegroundWindow() => Foreground;
+        public IScreenWindow? TryGetForegroundWindow() => Foreground;
 
-        public IEnumerable<IGameWindow> GetVisibleWindows() => Windows;
+        public IEnumerable<IScreenWindow> GetVisibleWindows() => Windows;
 
         public ProcessDetails GetProcessDetails(int processId)
         {

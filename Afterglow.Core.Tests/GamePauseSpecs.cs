@@ -43,7 +43,7 @@ public class GamePauseSpecs
             isScreenLocked,
             fullScreenMonitor,
             IsWhitelistMatched: whitelistedMonitor is not null,
-            whitelistedMonitor,
+            whitelistedMonitor is null ? null : [whitelistedMonitor],
             ConnectedMonitors,
             isGameMatched,
             gameMonitors ?? (gameMonitor is null ? null : [gameMonitor])

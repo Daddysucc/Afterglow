@@ -26,13 +26,20 @@ public class WhitelistSpecs : IDisposable
             IsPerMonitorWhitelistPauseEnabled: true
         );
 
-    private static AutoPauseConditions Conditions(string? whitelistedMonitor) =>
+    // Only the window in focus counts, and pauses every display
+    private static AutoPauseSettings GlobalSettings { get; } =
+        PerMonitorSettings with
+        {
+            IsPerMonitorWhitelistPauseEnabled = false,
+        };
+
+    private static AutoPauseConditions Conditions(params string[] whitelistedMonitors) =>
         new(
             IsRemoteStreamingActive: false,
             IsScreenLocked: false,
             FullScreenMonitor: null,
-            IsWhitelistMatched: whitelistedMonitor is not null,
-            whitelistedMonitor,
+            IsWhitelistMatched: whitelistedMonitors.Length > 0,
+            whitelistedMonitors,
             ConnectedMonitors
         );
 
@@ -190,7 +197,7 @@ public class WhitelistSpecs : IDisposable
         WhitelistRules.Create(true, null, true, null).IsEmpty.Should().BeTrue();
     }
 
-    // ---- Foreground window only ----
+    // ---- Only the window in focus, pausing every display ----
 
     private const string NetflixTitle = "Netflix - Google Chrome";
     private const string BrowserPath = @"C:\Browser\browser.exe";
@@ -238,27 +245,25 @@ public class WhitelistSpecs : IDisposable
         WhitelistRules.Create(true, [GamePath], true, ["netflix"]);
 
     // What each display shows after the window in focus is checked, as the dashboard does it
+    // when whitelisted windows pause every display
     private static ColorConfiguration[] Apply(
         ForegroundWhitelist whitelist,
         IWhitelistWindow? focusedWindow,
-        AutoPauseSettings settings,
         out AutoPauseState state
     )
     {
         var match = whitelist.Update(Rules, focusedWindow);
 
         state = AutoPause.Evaluate(
-            new AutoPauseConditions(
-                false,
-                false,
-                null,
-                match.IsMatched,
-                match.Monitor,
-                ConnectedMonitors
-            ),
-            settings
+            new AutoPauseConditions(false, false, null, match.IsMatched, null, ConnectedMonitors),
+            GlobalSettings
         );
 
+        return Resolve(state);
+    }
+
+    private static ColorConfiguration[] Resolve(AutoPauseState state)
+    {
         var context = new MonitorColorContext(
             ActiveConfiguration,
             PausedConfiguration,
@@ -271,28 +276,23 @@ public class WhitelistSpecs : IDisposable
             ReferenceTemperature: 6600
         );
 
-        var currentState = state;
         return
         [
             .. ConnectedMonitors.Select(m =>
-                MonitorColorResolver.Resolve(
-                    context,
-                    null,
-                    isPaused: currentState.IsMonitorPaused(m)
-                )
+                MonitorColorResolver.Resolve(context, null, isPaused: state.IsMonitorPaused(m))
             ),
         ];
     }
 
     [Fact]
-    public void I_observe_whitelisted_windows_in_the_background_never_pausing_their_displays()
+    public void I_observe_whitelisted_windows_in_the_background_never_pausing_while_only_the_window_in_focus_counts()
     {
         // Arrange
         var whitelist = new ForegroundWhitelist();
 
         // Act
         // The editor is in focus, while Netflix and the game stay visible behind it
-        var configurations = Apply(whitelist, _editor, PerMonitorSettings, out var state);
+        var configurations = Apply(whitelist, _editor, out var state);
 
         // Assert
         state.IsAnyMonitorPaused.Should().BeFalse();
@@ -302,57 +302,13 @@ public class WhitelistSpecs : IDisposable
     }
 
     [Fact]
-    public void I_observe_only_the_display_of_a_focused_window_matching_by_title_being_paused()
+    public void I_observe_all_displays_being_paused_by_a_focused_window_matching_by_title()
     {
         // Arrange
         var whitelist = new ForegroundWhitelist();
 
         // Act
-        var configurations = Apply(whitelist, _netflix, PerMonitorSettings, out var state);
-
-        // Assert
-        configurations
-            .Should()
-            .Equal(ActiveConfiguration, ActiveConfiguration, PausedConfiguration);
-
-        // Not every display is paused, so the status keeps showing the schedule, while
-        // grayscale is suspended
-        state.IsGloballyPaused.Should().BeFalse();
-        state.Reason.Should().Be(PauseReason.None);
-        state.IsAnyMonitorPaused.Should().BeTrue();
-    }
-
-    [Fact]
-    public void I_observe_only_the_display_of_a_focused_window_matching_by_application_being_paused()
-    {
-        // Arrange
-        var whitelist = new ForegroundWhitelist();
-
-        // Act
-        var configurations = Apply(whitelist, _game, PerMonitorSettings, out _);
-
-        // Assert
-        configurations
-            .Should()
-            .Equal(ActiveConfiguration, PausedConfiguration, ActiveConfiguration);
-    }
-
-    [Fact]
-    public void I_observe_all_displays_being_paused_by_a_matching_focused_window_when_not_paused_per_display()
-    {
-        // Arrange
-        var whitelist = new ForegroundWhitelist();
-
-        // Act
-        var configurations = Apply(
-            whitelist,
-            _netflix,
-            PerMonitorSettings with
-            {
-                IsPerMonitorWhitelistPauseEnabled = false,
-            },
-            out var state
-        );
+        var configurations = Apply(whitelist, _netflix, out var state);
 
         // Assert
         state.Reason.Should().Be(PauseReason.Whitelist);
@@ -360,15 +316,29 @@ public class WhitelistSpecs : IDisposable
     }
 
     [Fact]
-    public void I_observe_the_previous_display_restored_as_soon_as_focus_moves_to_a_window_that_does_not_match()
+    public void I_observe_all_displays_being_paused_by_a_focused_window_matching_by_application()
     {
         // Arrange
         var whitelist = new ForegroundWhitelist();
-        Apply(whitelist, _netflix, PerMonitorSettings, out _);
+
+        // Act
+        var configurations = Apply(whitelist, _game, out var state);
+
+        // Assert
+        state.Reason.Should().Be(PauseReason.Whitelist);
+        configurations.Should().AllBeEquivalentTo(PausedConfiguration);
+    }
+
+    [Fact]
+    public void I_observe_the_displays_restored_as_soon_as_focus_moves_to_a_window_that_does_not_match()
+    {
+        // Arrange
+        var whitelist = new ForegroundWhitelist();
+        Apply(whitelist, _netflix, out _);
 
         // Act
         // Netflix stays visible on the right display, but the editor on the left one gets focus
-        var configurations = Apply(whitelist, _editor, PerMonitorSettings, out var state);
+        var configurations = Apply(whitelist, _editor, out var state);
 
         // Assert
         state.IsAnyMonitorPaused.Should().BeFalse();
@@ -376,19 +346,17 @@ public class WhitelistSpecs : IDisposable
     }
 
     [Fact]
-    public void I_observe_the_pause_moving_along_when_focus_moves_to_another_matching_window()
+    public void I_observe_the_pause_kept_when_focus_moves_to_another_matching_window()
     {
         // Arrange
         var whitelist = new ForegroundWhitelist();
-        Apply(whitelist, _netflix, PerMonitorSettings, out _);
+        Apply(whitelist, _netflix, out _);
 
         // Act
-        var configurations = Apply(whitelist, _game, PerMonitorSettings, out _);
+        var configurations = Apply(whitelist, _game, out _);
 
         // Assert
-        configurations
-            .Should()
-            .Equal(ActiveConfiguration, PausedConfiguration, ActiveConfiguration);
+        configurations.Should().AllBeEquivalentTo(PausedConfiguration);
     }
 
     [Fact]
@@ -396,16 +364,15 @@ public class WhitelistSpecs : IDisposable
     {
         // Arrange
         var whitelist = new ForegroundWhitelist();
-        Apply(whitelist, _netflix, PerMonitorSettings, out _);
+        Apply(whitelist, _netflix, out _);
 
         // Act
         // E.g. the taskbar, the desktop, or this app's own window
-        var configurations = Apply(whitelist, null, PerMonitorSettings, out _);
+        var configurations = Apply(whitelist, null, out var state);
 
         // Assert
-        configurations
-            .Should()
-            .Equal(ActiveConfiguration, ActiveConfiguration, PausedConfiguration);
+        state.Reason.Should().Be(PauseReason.Whitelist);
+        configurations.Should().AllBeEquivalentTo(PausedConfiguration);
     }
 
     [Fact]
@@ -413,17 +380,15 @@ public class WhitelistSpecs : IDisposable
     {
         // Arrange
         var whitelist = new ForegroundWhitelist();
-        Apply(whitelist, _netflix, PerMonitorSettings, out _);
+        Apply(whitelist, _netflix, out _);
 
         // Act
         // The browser is closed (or minimized), and the desktop gets focus
         _netflix.IsShown = false;
-        var configurations = Apply(whitelist, null, PerMonitorSettings, out _);
+        var configurations = Apply(whitelist, null, out _);
 
         // Assert
-        configurations
-            .Should()
-            .Equal(ActiveConfiguration, ActiveConfiguration, ActiveConfiguration);
+        configurations.Should().AllBeEquivalentTo(ActiveConfiguration);
     }
 
     [Fact]
@@ -471,6 +436,35 @@ public class WhitelistSpecs : IDisposable
         _netflix.Lookups.Should().Be(1);
     }
 
+    // ---- Displays paused on their own ----
+
+    [Fact]
+    public void I_observe_only_the_displays_showing_whitelisted_windows_being_paused()
+    {
+        // Act
+        var state = AutoPause.Evaluate(Conditions(Left, Right), PerMonitorSettings);
+
+        // Assert
+        // Not every display is paused, so the status keeps showing the schedule, while
+        // grayscale is suspended
+        Resolve(state)
+            .Should()
+            .Equal(PausedConfiguration, ActiveConfiguration, PausedConfiguration);
+        state.IsGloballyPaused.Should().BeFalse();
+        state.Reason.Should().Be(PauseReason.None);
+        state.IsAnyMonitorPaused.Should().BeTrue();
+    }
+
+    [Fact]
+    public void I_observe_all_displays_being_paused_once_whitelisted_windows_show_on_every_one()
+    {
+        // Act
+        var state = AutoPause.Evaluate(Conditions(Left, Center, Right), PerMonitorSettings);
+
+        // Assert
+        state.Reason.Should().Be(PauseReason.Whitelist);
+    }
+
     [Fact]
     public void I_observe_display_names_matched_ignoring_case()
     {
@@ -481,12 +475,23 @@ public class WhitelistSpecs : IDisposable
         state.IsMonitorPaused(Left).Should().BeTrue();
     }
 
-    [Fact]
-    public void I_observe_all_displays_being_paused_when_the_whitelisted_window_display_is_unknown()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void I_observe_all_displays_being_paused_when_the_whitelisted_window_display_is_unknown(
+        bool isEmpty
+    )
     {
         // Act
         var state = AutoPause.Evaluate(
-            new AutoPauseConditions(false, false, null, true, null, ConnectedMonitors),
+            new AutoPauseConditions(
+                false,
+                false,
+                null,
+                true,
+                isEmpty ? [] : null,
+                ConnectedMonitors
+            ),
             PerMonitorSettings
         );
 

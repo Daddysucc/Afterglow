@@ -1575,33 +1575,71 @@ public partial class DashboardViewModel : ViewModelBase
             _fullScreenMonitor = fullScreenMonitor;
         }
 
-        // Only the window in focus counts. It isn't looked up at all when there's nothing to match.
+        // Windows aren't looked at at all when there's nothing to match. When whitelisted windows
+        // pause every display, only the window in focus counts; when they pause displays on their
+        // own, every whitelisted window on screen does, in focus or not.
         var whitelistRules = settings.IsApplicationWhitelistEnabled
             ? GetWhitelistRules()
             : WhitelistRules.None;
 
-        var whitelist = whitelistRules.IsEmpty
-            ? _foregroundWhitelist.Reset()
-            : _foregroundWhitelist.Update(
+        var isWhitelistMatched = false;
+        IReadOnlyCollection<string>? whitelistedMonitors = null;
+
+        // Listed once for both the whitelist and game detection, when both look at every window
+        IReadOnlyList<IScreenWindow>? visibleWindows = null;
+
+        if (whitelistRules.IsEmpty)
+        {
+            _foregroundWhitelist.Reset();
+            _externalApplicationService.StopShownWhitelist();
+        }
+        else if (settings.IsPerMonitorWhitelistPauseEnabled)
+        {
+            _foregroundWhitelist.Reset();
+
+            visibleWindows = _externalApplicationService.GetVisibleWindows();
+            var shown = _externalApplicationService.UpdateShownWhitelist(
                 whitelistRules,
-                _externalApplicationService.TryGetForegroundWhitelistWindow()
+                visibleWindows
             );
+
+            isWhitelistMatched = shown.IsMatched;
+            whitelistedMonitors = shown.Monitors;
+        }
+        else
+        {
+            _externalApplicationService.StopShownWhitelist();
+
+            isWhitelistMatched = _foregroundWhitelist
+                .Update(
+                    whitelistRules,
+                    _externalApplicationService.TryGetForegroundWhitelistWindow()
+                )
+                .IsMatched;
+        }
 
         // Games are looked for on their own (the fullscreen check above doesn't run for them),
         // and not at all while pausing for them is off
         var games = GameDetectionResult.None;
         if (settings.IsPauseWhenGamingEnabled)
-            games = _gameDetectionService.Update(settings.IsPerMonitorGamePauseEnabled);
+        {
+            games = _gameDetectionService.Update(
+                settings.IsPerMonitorGamePauseEnabled,
+                visibleWindows
+            );
+        }
         else
+        {
             _gameDetectionService.Stop();
+        }
 
         var state = AutoPause.Evaluate(
             new AutoPauseConditions(
                 isRemoteStreamingActive,
                 isScreenLocked,
                 settings.IsPauseWhenFullScreenEnabled ? _fullScreenMonitor : null,
-                whitelist.IsMatched,
-                whitelist.Monitor,
+                isWhitelistMatched,
+                whitelistedMonitors,
                 GetMonitorDeviceNames(),
                 games.IsMatched,
                 games.Monitors

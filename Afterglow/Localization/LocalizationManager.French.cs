@@ -479,7 +479,7 @@ public partial class LocalizationManager
         [nameof(PerMonitorWhitelistPauseLabel)] =
             "Mettre en pause uniquement l'écran avec la fenêtre correspondante",
         [nameof(PerMonitorWhitelistPauseTooltip)] =
-            "Les autres écrans restent ajustés. Si désactivé, tous les écrans sont mis en pause.",
+            "Les autres écrans restent ajustés, et l'écran de la fenêtre correspondante reste en pause pendant que vous utilisez une autre application. Si désactivé, tous les écrans sont mis en pause lorsqu'une fenêtre correspondante est au premier plan.",
         [nameof(PerMonitorFullscreenPauseLabel)] =
             "Mettre en pause uniquement l'écran en plein écran",
         [nameof(PerMonitorFullscreenPauseTooltip)] =

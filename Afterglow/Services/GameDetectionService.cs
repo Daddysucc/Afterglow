@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -55,7 +54,12 @@ public sealed class GameDetectionService(SettingsService settingsService)
     /// Looks for games: only the window in focus, or, when games pause displays on their own,
     /// every window on screen. Called about once a second, while pausing for games is on.
     /// </summary>
-    public GameDetectionResult Update(bool isPerMonitor)
+    /// <param name="visibleWindows">The windows on screen, if they were already listed for this
+    /// update (e.g. for the whitelist too); otherwise they're listed here, when needed.</param>
+    public GameDetectionResult Update(
+        bool isPerMonitor,
+        IReadOnlyList<IScreenWindow>? visibleWindows = null
+    )
     {
         var now = DateTimeOffset.Now;
         _isActive = true;
@@ -64,7 +68,7 @@ public sealed class GameDetectionService(SettingsService settingsService)
 
         try
         {
-            Current = _detector.Update(GetRules(), isPerMonitor, now);
+            Current = _detector.Update(GetRules(), isPerMonitor, now, visibleWindows);
         }
         // Windows can fail in unexpected ways while windows and processes come and go; that's
         // no reason to bring the app down, and the next update tries again
@@ -184,14 +188,7 @@ public sealed class GameDetectionService(SettingsService settingsService)
 
     private sealed class Win32GameEnvironment : IGameEnvironment
     {
-        // Drives are looked up again for a path on an unknown device, but not more often
-        private readonly DevicePathMap _devicePaths = new(
-            DosDevices.GetDriveDevices,
-            () => DateTimeOffset.Now,
-            TimeSpan.FromSeconds(30)
-        );
-
-        public IGameWindow? TryGetForegroundWindow()
+        public IScreenWindow? TryGetForegroundWindow()
         {
             var window = Window.TryGetForeground();
             if (window is null)
@@ -205,52 +202,13 @@ public sealed class GameDetectionService(SettingsService settingsService)
                 return null;
             }
 
-            return new Win32GameWindow(window, processId, threadId);
+            return new Win32ScreenWindow(window, processId, threadId);
         }
 
-        public IEnumerable<IGameWindow> GetVisibleWindows()
-        {
-            foreach (var window in Window.GetAllVisible())
-            {
-                var (processId, threadId) = window.GetProcessAndThreadId();
-                if (processId <= 0 || processId == Environment.ProcessId)
-                    continue;
+        public IEnumerable<IScreenWindow> GetVisibleWindows() => ScreenWindows.GetVisible();
 
-                if (window.IsToolWindow())
-                    continue;
-
-                yield return new Win32GameWindow(window, processId, threadId);
-            }
-        }
-
-        public ProcessDetails GetProcessDetails(int processId)
-        {
-            string? path = null;
-            DateTimeOffset? startTime = null;
-
-            // Limited information only; protected processes refuse even that, which is expected
-            using (var process = Process.TryGet(processId))
-            {
-                if (process is not null)
-                {
-                    path = process.TryGetExecutableFilePath();
-                    startTime = process.TryGetStartTime();
-                }
-            }
-
-            // Processes that refuse to be opened (games protected by anti-cheat) still have their
-            // path looked up by ID, in the kernel's form, turned into an ordinary one if its
-            // drive can be told, or else at least the file name
-            string? exeFileName = null;
-            if (path is null && ProcessSnapshot.TryGetImagePath(processId) is { } imagePath)
-            {
-                path = _devicePaths.TryConvert(imagePath);
-                if (path is null)
-                    exeFileName = Path.GetFileName(imagePath);
-            }
-
-            return new ProcessDetails(exeFileName, path, startTime);
-        }
+        public ProcessDetails GetProcessDetails(int processId) =>
+            Win32Processes.Instance.GetProcessDetails(processId);
 
         public IReadOnlyDictionary<int, ProcessEntry>? TryListProcesses()
         {
@@ -275,62 +233,5 @@ public sealed class GameDetectionService(SettingsService settingsService)
             using var process = Process.TryGet(processId);
             return process?.TryGetStartTime();
         }
-    }
-
-    private sealed class Win32GameWindow(Window window, int processId, int threadId) : IGameWindow
-    {
-        // Windows smaller than this (in either direction) are helpers, not where a game is shown
-        private const int MinShownSize = 64;
-
-        public nint Handle => window.Handle;
-
-        public int ProcessId => processId;
-
-        public int ThreadId => threadId;
-
-        public int? TryResolveAppProcessId() =>
-            UwpWindows.IsFrame(window.TryGetClassName())
-                ? UwpWindows.ResolveAppProcessId(processId, window.GetChildWindows())
-                : processId;
-
-        public string? TryGetTitle() => window.TryGetTitle();
-
-        public string? TryGetMonitor() => window.TryGetMonitorDeviceName();
-
-        public ScreenRect? TryGetBounds() =>
-            window.TryGetFrameBounds() is { } rect
-                ? new ScreenRect(rect.Left, rect.Top, rect.Right, rect.Bottom)
-                : null;
-
-        public ScreenRect? TryGetMonitorBounds() =>
-            window.TryGetMonitor()?.TryGetBounds() is { } rect
-                ? new ScreenRect(rect.Left, rect.Top, rect.Right, rect.Bottom)
-                : null;
-
-        // Opacity is only read for layered windows that aren't click-through already
-        public CoverStyle GetCoverStyle()
-        {
-            var (isClickThrough, isLayered, isTopmost, isNoActivate) = window.GetOverlayStyles();
-            if (!isLayered || isClickThrough)
-                return new CoverStyle(isClickThrough, isLayered, isTopmost, isNoActivate);
-
-            var attributes = window.TryGetLayeredAttributes();
-            return new CoverStyle(
-                isClickThrough,
-                IsLayered: true,
-                isTopmost,
-                isNoActivate,
-                attributes is { } known ? known.Alpha ?? (byte)255 : null,
-                attributes?.IsColorKeyed ?? false
-            );
-        }
-
-        public bool IsShellWindow() => window.IsSystemWindow();
-
-        public bool IsShown() =>
-            window.IsShown()
-            && window.TryGetRect() is { } rect
-            && rect.Right - rect.Left >= MinShownSize
-            && rect.Bottom - rect.Top >= MinShownSize;
     }
 }

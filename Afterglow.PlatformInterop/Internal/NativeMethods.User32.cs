@@ -108,6 +108,9 @@ internal static partial class NativeMethods
     [DllImport(User32, SetLastError = true)]
     public static extern bool AllowSetForegroundWindow(int dwProcessId);
 
+    [DllImport(User32)]
+    public static extern nint GetAncestor(nint hwnd, uint gaFlags);
+
     [DllImport(User32, SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern int GetWindowTextLength(nint hWnd);
 

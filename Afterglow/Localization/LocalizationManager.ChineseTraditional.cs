@@ -435,7 +435,7 @@ public partial class LocalizationManager
             [nameof(RemoveWindowTitleTooltip)] = "移除關鍵字",
             [nameof(PerMonitorWhitelistPauseLabel)] = "僅暫停顯示相符視窗的顯示器",
             [nameof(PerMonitorWhitelistPauseTooltip)] =
-                "其他顯示器保持調整。關閉時將暫停所有顯示器。",
+                "其他顯示器保持調整，使用其他應用程式時相符視窗所在的顯示器仍保持暫停。關閉時，相符視窗位於前景期間將暫停所有顯示器。",
             [nameof(PerMonitorFullscreenPauseLabel)] = "僅暫停執行全螢幕應用程式的顯示器",
             [nameof(PerMonitorFullscreenPauseTooltip)] =
                 "當全螢幕應用程式位於前景時，僅在執行該應用程式的顯示器上恢復正常色彩，其他顯示器繼續跟隨週期",
