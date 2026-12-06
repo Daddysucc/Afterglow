@@ -522,6 +522,15 @@ public static class SpectralAtmosphere
                 )
                 : 0.0;
 
+        // Fog or mist near the ground holds city light down, so less of it reaches the cloud base
+        // to be bounced back (the glow low in the sky stays). Weather reports often miss fog that
+        // still shows as poor visibility, so that counts too, from 8 km down to 1 km.
+        var groundFog = Math.Max(
+            fog,
+            conditions.VisibilityKm is { } visibilityKm ? SmoothStep(8.0, 1.0, visibilityKm) : 0.0
+        );
+        var urbanCloudFogDamping = 1.0 - 0.75 * groundFog;
+
         var streetlightMask = SmoothStep(2.0, -4.0, sunElev);
         var sunDirectScale = 1.0 - eclipse * 0.994;
         var twilightDecay =
@@ -887,7 +896,8 @@ public static class SpectralAtmosphere
                         * citySpec
                         * (0.0036 * cloudDomeMask)
                         * (0.55 + 0.45 * rainAtten)
-                        * (1.0 + snow * 0.25);
+                        * (1.0 + snow * 0.25)
+                        * urbanCloudFogDamping;
                 }
 
                 var totalRad =

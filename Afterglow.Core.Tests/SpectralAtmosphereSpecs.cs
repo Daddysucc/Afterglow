@@ -695,6 +695,39 @@ public class SpectralAtmosphereSpecs
             .BeGreaterThan(0.5);
     }
 
+    [Fact]
+    public void I_see_less_city_glow_bounced_off_clouds_when_fog_or_mist_holds_it_down()
+    {
+        var instant = new DateTimeOffset(2026, 12, 6, 5, 40, 0, TimeSpan.Zero);
+        var overcast = new SkyConditions(MidClouds: 1, HighClouds: 1, CloudThickness: 0.35);
+
+        double ZenithLum(SkyConditions conditions) =>
+            Luminance(
+                DynamicWallpaper
+                    .ComputeSkyGradient(
+                        -52.0,
+                        180.0,
+                        instant,
+                        Seattle,
+                        conditions,
+                        includeMoonlight: false,
+                        includeLightPollution: true,
+                        includeAurora: false
+                    )
+                    .Zenith
+            );
+
+        var clearAir = ZenithLum(overcast with { VisibilityKm = 20 });
+        var unknownVisibility = ZenithLum(overcast);
+        var mist = ZenithLum(overcast with { VisibilityKm = 2 });
+        var fog = ZenithLum(overcast with { Fog = 1 });
+
+        // Good visibility, or none reported, leaves the glow as it was
+        clearAir.Should().BeApproximately(unknownVisibility, 1e-9);
+        mist.Should().BeLessThan(clearAir);
+        fog.Should().BeLessThan(clearAir);
+    }
+
     private static double Luminance(SkyColor c) =>
         0.2126 * Math.Pow(c.Red / 255.0, 2.2)
         + 0.7152 * Math.Pow(c.Green / 255.0, 2.2)
