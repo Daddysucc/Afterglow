@@ -513,6 +513,41 @@ public static class SpectralAtmosphere
                 * (1.0 - cloudTotal * 0.85)
             : 0.0;
 
+        // City light bounced off clouds: how much reaches the cloud base and comes back down.
+        // - Low stratus reflect strongly and close to the city; mid-level decks are thinner and
+        //   higher, and cirrus are thin ice that reflects little. The lowest layer is the one lit.
+        // - Fog or mist near the ground scatters the light on its way up and on its way back down,
+        //   so it's dimmed twice across the fog layer (extinction 3.912 / visibility, per
+        //   Koschmieder). Fog is taken from the reported visibility, or from how foggy it's said
+        //   to be when no visibility is known; the layer is the forecast's boundary layer. Only what
+        //   dims it past 10 km (where mist begins) counts, as clear air is part of the baseline.
+        // - Falling snow lowers visibility but makes city skies glow brighter, so it doesn't count
+        //   as fog here.
+        var lowLit = lowClouds;
+        var midLit = (1.0 - lowClouds) * midClouds;
+        var highLit = (1.0 - lowClouds) * (1.0 - midClouds) * highClouds;
+        var litClouds = lowLit + midLit + highLit;
+        var urbanCloudHeightFactor =
+            litClouds > 0.01 ? (lowLit + midLit * 0.6 + highLit * 0.25) / litClouds : 1.0;
+
+        var fogVisibilityKm =
+            fog > 0.02 ? 0.2 * Math.Pow(50.0, 1.0 - fog) : double.PositiveInfinity;
+        var groundVisibilityKm = Math.Min(
+            conditions.VisibilityKm is > 0.0 and var visibilityKm
+                ? visibilityKm
+                : double.PositiveInfinity,
+            fogVisibilityKm
+        );
+        var fogLayerKm = Math.Clamp(conditions.BoundaryLayerHeightM ?? 200.0, 50.0, 500.0) / 1000.0;
+        var fogTransmission = double.IsFinite(groundVisibilityKm)
+            ? Math.Exp(
+                -2.0 * 3.912 * fogLayerKm * Math.Max(0.0, 1.0 / groundVisibilityKm - 1.0 / 10.0)
+            )
+            : 1.0;
+        fogTransmission += (1.0 - fogTransmission) * Clamp01(snow * 3.0);
+
+        var urbanCloudFogDamping = urbanCloudHeightFactor * fogTransmission;
+
         var lightPollution =
             includeLightPollution && location.IsValid
                 ? LightPollutionCatalog.CombineWithNo2(
@@ -522,14 +557,24 @@ public static class SpectralAtmosphere
                 )
                 : 0.0;
 
-        // Fog or mist near the ground holds city light down, so less of it reaches the cloud base
-        // to be bounced back (the glow low in the sky stays). Weather reports often miss fog that
-        // still shows as poor visibility, so that counts too, from 8 km down to 1 km.
-        var groundFog = Math.Max(
-            fog,
-            conditions.VisibilityKm is { } visibilityKm ? SmoothStep(8.0, 1.0, visibilityKm) : 0.0
-        );
-        var urbanCloudFogDamping = 1.0 - 0.75 * groundFog;
+        // The city light one can see through fog or mist: distant cities fade, nearby lights stay.
+        // It's what lights the fog itself; distant cities' glow higher up is dimmed through the
+        // fog layer like the light bounced off clouds.
+        var lightPollutionSeen =
+            includeLightPollution && location.IsValid && double.IsFinite(groundVisibilityKm)
+                ? Math.Min(
+                    lightPollution,
+                    LightPollutionCatalog.CombineWithNo2(
+                        LightPollutionCatalog.EstimateBaseline(
+                            location,
+                            alt * 4000.0,
+                            groundVisibilityKm
+                        ),
+                        no2Ug,
+                        no2Ug > 0.0
+                    )
+                )
+                : lightPollution;
 
         var streetlightMask = SmoothStep(2.0, -4.0, sunElev);
         var sunDirectScale = 1.0 - eclipse * 0.994;
@@ -880,6 +925,8 @@ public static class SpectralAtmosphere
 
                 var urbanRadiance = 0.0;
                 var urbanCloudReflect = 0.0;
+                // (fog is lit by the city right below it, whatever the clouds above)
+                var urbanFogGlow = 0.0;
                 if (lightPollution > 0.01 && streetlightMask > 0.001)
                 {
                     var lp = lightPollution * streetlightMask;
@@ -890,14 +937,17 @@ public static class SpectralAtmosphere
                         0.42 * Math.Exp(-Math.Pow((lambda - 455.0) / 26.0, 2.0))
                         + 0.72 * Math.Exp(-Math.Pow((lambda - 570.0) / 62.0, 2.0));
                     var citySpec = 0.46 * hps + 0.54 * led;
-                    urbanRadiance = lp * citySpec * (0.0017 * domeMask);
+                    var lpSeen = lightPollutionSeen * streetlightMask;
+                    var lpDomed = lpSeen + (lp - lpSeen) * fogTransmission;
+                    urbanRadiance = lpDomed * citySpec * (0.0017 * domeMask);
                     urbanCloudReflect =
                         lp
                         * citySpec
                         * (0.0036 * cloudDomeMask)
                         * (0.55 + 0.45 * rainAtten)
-                        * (1.0 + snow * 0.25)
-                        * urbanCloudFogDamping;
+                        * (1.0 + snow * 0.25);
+                    urbanFogGlow = lp > 0.0 ? urbanCloudReflect * (lpSeen / lp) : 0.0;
+                    urbanCloudReflect *= urbanCloudFogDamping;
                 }
 
                 var totalRad =
@@ -1025,7 +1075,7 @@ public static class SpectralAtmosphere
                         (0.00024 + snowNightLift * 0.6)
                             * (0.65 + 0.50 * horizonMix)
                             * SolarSpectrum[b]
-                        + urbanCloudReflect * 0.90;
+                        + urbanFogGlow * 0.90;
                     var fogRad = fogDay + fogNight;
                     totalRad = totalRad * (1.0 - fogWeight) + fogRad * fogWeight;
                 }

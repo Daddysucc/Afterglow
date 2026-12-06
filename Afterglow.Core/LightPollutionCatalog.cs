@@ -194,7 +194,14 @@ public static class LightPollutionCatalog
     /// <summary>
     /// Returns a wind-independent geographic urban skyglow baseline [0.01..1.0].
     /// </summary>
-    public static double EstimateBaseline(GeoLocation location, double elevationMeters = 0.0)
+    /// <param name="visibilityKm">How far one can see, if it's less than 10 km (in fog, mist
+    /// or falling snow): each city's light then fades with its distance, as it would across the
+    /// murk, so only nearby lights count. From 10 km up, no city is faded.</param>
+    public static double EstimateBaseline(
+        GeoLocation location,
+        double elevationMeters = 0.0,
+        double? visibilityKm = null
+    )
     {
         if (!location.IsValid)
             return 0.15;
@@ -216,6 +223,12 @@ public static class LightPollutionCatalog
 
             var distKm = Math.Sqrt(distSq);
             var contrib = c.Peak * Math.Exp(-Math.Pow(distKm / c.RadiusKm, 1.55));
+            // (Koschmieder extinction past what clear air already dims, across the distance to the
+            // city's lit edge, as the light within it is all around)
+            if (visibilityKm is > 0.0 and var vis && vis < 10.0)
+                contrib *= Math.Exp(
+                    -3.912 * Math.Max(0.0, distKm - c.RadiusKm * 0.3) * (1.0 / vis - 1.0 / 10.0)
+                );
             combined = 1.0 - (1.0 - combined) * (1.0 - contrib);
         }
 

@@ -195,7 +195,15 @@ public sealed record MetarObservation(
         var storm = Storm.HasValue
             ? Lerp(baseConditions.Storm, Storm.Value, weight)
             : baseConditions.Storm;
-        var fog = Fog.HasValue ? Lerp(baseConditions.Fog, Fog.Value, weight) : baseConditions.Fog;
+        // Forecasts often miss fog, which forms locally: fog seen at the station counts for more
+        // than the forecast's lack of it (but a station seeing less fog doesn't count for more)
+        var fog = Fog.HasValue
+            ? Lerp(
+                baseConditions.Fog,
+                Fog.Value,
+                Fog.Value > baseConditions.Fog ? Math.Min(0.85, weight * 1.5) : weight
+            )
+            : baseConditions.Fog;
         var haze = Haze.HasValue
             ? Math.Max(baseConditions.Haze, Lerp(baseConditions.Haze, Haze.Value, weight))
             : baseConditions.Haze;

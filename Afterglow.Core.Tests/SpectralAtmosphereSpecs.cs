@@ -415,6 +415,44 @@ public class SpectralAtmosphereSpecs
     }
 
     [Fact]
+    public void I_trust_fog_seen_at_the_station_over_a_forecast_that_misses_it()
+    {
+        var now = new DateTimeOffset(2026, 12, 6, 5, 30, 0, TimeSpan.Zero);
+        MetarObservation Station(string wx, string visib) =>
+            MetarObservation.ParseNearest(
+                Seattle,
+                now,
+                Json(
+                    $$"""
+                    [
+                      {
+                        "icaoId": "KXXX",
+                        "lat": {{Seattle.Latitude}},
+                        "lon": {{Seattle.Longitude}},
+                        "obsTime": {{now.ToUnixTimeSeconds()}},
+                        "wxString": "{{wx}}",
+                        "visib": "{{visib}}"
+                      }
+                    ]
+                    """
+                )
+            )!;
+
+        // A nearby, fresh report counts for 0.78 of the blend, and fog it sees for 0.85
+        var foggy = Station("FG", "1/4");
+        foggy
+            .BlendInto(SkyConditions.Clear, now)
+            .Fog.Should()
+            .BeApproximately(foggy.Fog!.Value * 0.85, 1e-9);
+
+        var clear = Station("", "10");
+        clear
+            .BlendInto(SkyConditions.Clear with { Fog = 1 }, now)
+            .Fog.Should()
+            .BeApproximately(1.0 - 0.78, 1e-9);
+    }
+
+    [Fact]
     public void I_take_a_visibility_of_at_least_six_miles_as_a_lower_bound_and_infer_no_haze_from_it()
     {
         var now = new DateTimeOffset(2026, 6, 15, 18, 30, 0, TimeSpan.Zero);
@@ -717,15 +755,83 @@ public class SpectralAtmosphereSpecs
                     .Zenith
             );
 
-        var clearAir = ZenithLum(overcast with { VisibilityKm = 20 });
-        var unknownVisibility = ZenithLum(overcast);
-        var mist = ZenithLum(overcast with { VisibilityKm = 2 });
-        var fog = ZenithLum(overcast with { Fog = 1 });
+        var noVisibility = ZenithLum(overcast);
+        var clearAir = ZenithLum(overcast with { VisibilityKm = 30 });
+        var mist = ZenithLum(overcast with { VisibilityKm = 3, Fog = 0.42 });
+        var fog = ZenithLum(overcast with { VisibilityKm = 0.4, Fog = 0.85 });
+        var snowfall = ZenithLum(overcast with { VisibilityKm = 0.4, Fog = 0.85, Snow = 1 });
 
-        // Good visibility, or none reported, leaves the glow as it was
-        clearAir.Should().BeApproximately(unknownVisibility, 1e-9);
+        // Clear air barely dims it; mist a little; thick fog a lot
+        clearAir.Should().BeGreaterThan(noVisibility * 0.97);
         mist.Should().BeLessThan(clearAir);
-        fog.Should().BeLessThan(clearAir);
+        fog.Should().BeLessThan(mist);
+        // Falling snow, which also lowers visibility, isn't fog
+        snowfall.Should().BeGreaterThan(fog);
+    }
+
+    [Fact]
+    public void I_see_only_nearby_city_lights_through_fog_and_every_city_in_clear_air()
+    {
+        // Across the water from a big city, with a small town of its own
+        var acrossTheSound = new GeoLocation(47.6011, -122.6305);
+
+        var unknown = LightPollutionCatalog.EstimateBaseline(acrossTheSound);
+        var clear = LightPollutionCatalog.EstimateBaseline(acrossTheSound, visibilityKm: 15);
+        var fog = LightPollutionCatalog.EstimateBaseline(acrossTheSound, visibilityKm: 1.6);
+        var cityClear = LightPollutionCatalog.EstimateBaseline(Seattle, visibilityKm: 15);
+        var cityFog = LightPollutionCatalog.EstimateBaseline(Seattle, visibilityKm: 1.6);
+
+        clear.Should().Be(unknown);
+        fog.Should().BeLessThan(clear * 0.6);
+        // In the city itself, its own lights are all around
+        cityFog.Should().BeGreaterThan(cityClear * 0.8);
+    }
+
+    [Fact]
+    public void I_see_more_city_glow_bounced_off_low_clouds_than_off_high_ones()
+    {
+        var instant = new DateTimeOffset(2026, 12, 6, 5, 40, 0, TimeSpan.Zero);
+
+        double ZenithLum(SkyConditions conditions) =>
+            Luminance(
+                DynamicWallpaper
+                    .ComputeSkyGradient(
+                        -52.0,
+                        180.0,
+                        instant,
+                        Seattle,
+                        conditions,
+                        includeMoonlight: false,
+                        includeLightPollution: true,
+                        includeAurora: false
+                    )
+                    .Zenith
+            );
+
+        double CityGlow(SkyConditions conditions)
+        {
+            var withCity = ZenithLum(conditions);
+            var withoutCity = Luminance(
+                DynamicWallpaper
+                    .ComputeSkyGradient(
+                        -52.0,
+                        180.0,
+                        instant,
+                        Seattle,
+                        conditions,
+                        includeMoonlight: false,
+                        includeLightPollution: false,
+                        includeAurora: false
+                    )
+                    .Zenith
+            );
+            return withCity - withoutCity;
+        }
+
+        var low = CityGlow(new SkyConditions(LowClouds: 1, CloudThickness: 0.6));
+        var mid = CityGlow(new SkyConditions(MidClouds: 1, CloudThickness: 0.6));
+
+        low.Should().BeGreaterThan(mid);
     }
 
     private static double Luminance(SkyColor c) =>
