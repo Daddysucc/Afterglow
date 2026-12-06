@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.16.1
+
+- A more realistic night sky in fog, mist and under high clouds
+- Distant city glow fades in fog, as it does outside
+
 ## 3.16.0
 
 - Pauses automatically while you play a game
