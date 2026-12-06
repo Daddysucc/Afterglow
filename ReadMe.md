@@ -56,9 +56,7 @@ Different screens show warmth differently, so you can leave any display out or n
 <td width="50%" valign="top">
 
 ### 🎮 Smart Auto-Pause
-Normal colors come back on their own when you need them: while you **play a game**, fullscreen or in a window, for fullscreen videos, while the screen is locked, while streaming with **Sunshine / Moonlight** or using **Remote Desktop**, or whenever apps or windows you choose (such as *Lightroom* or *Netflix*) are in front, Microsoft Store apps included.
-
-Games are recognized from Game Bar, your **Steam, Epic, EA, Ubisoft, GOG, Riot, and Xbox** libraries, and their launchers, using only what Windows already shows (no hooks or memory reads, so it's safe with anti-cheat). Anything that isn't a game is one click away in **Recent detections**. Only the monitor with the game or app pauses, and it stays paused while you work on another, until other windows cover at least three quarters of it (see-through overlays don't count).
+Normal colors come back on their own when you need them: while you **play a game**, fullscreen or in a window, for fullscreen videos, while the screen is locked, while streaming with **Sunshine / Moonlight** or using **Remote Desktop**, or whenever apps or windows you choose (such as *Lightroom* or *Netflix*) are in front, Microsoft Store apps included. Games are automatically recognized from Game Bar, your Steam, Epic, EA, Ubisoft, GOG, Riot, and Xbox libraries, and their launchers.
 
 </td>
 <td width="50%" valign="top">
