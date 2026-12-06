@@ -5,7 +5,7 @@
 <h1 align="center">Afterglow</h1>
 
 <p align="center">
-    <strong>Color temperature scheduling, per-monitor calibration, live sky wallpaper, and local Philips Hue sync for Windows 10 and 11.</strong>
+    Color temperature scheduling, per-monitor calibration, live sky wallpaper, and local Philips Hue sync for Windows 10 and 11.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-    <strong><a href="#download">Download</a></strong> ·
+    <a href="#download">Download</a> ·
     <a href="#color-cycle-and-displays">Cycle &amp; Displays</a> ·
     <a href="#smart-auto-pause">Auto-Pause</a> ·
     <a href="#live-sky-wallpaper">Sky Wallpaper</a> ·
@@ -38,7 +38,7 @@
 
 ## Color Cycle and Displays
 
-Afterglow transitions display color temperature and brightness across **Day**, **Evening**, and **Night** stages rather than jumping straight between day and night.
+Afterglow transitions display color temperature and brightness across Day, Evening, and Night stages rather than jumping straight between day and night.
 
 - **Solar or manual scheduling:** Time transitions to local sunrise, sunset, and bedtime via place search, coordinates, or IP geolocation (with optional travel tracking), or set fixed hours manually.
 - **24-hour preview & grayscale:** Scrub through the upcoming day on the dashboard chart, and toggle grayscale on demand or on a schedule (neutral white point or warm-tinted).
@@ -61,9 +61,9 @@ Afterglow transitions display color temperature and brightness across **Day**, *
 Normal colors (or your daytime preset) restore automatically when color accuracy matters—per monitor or across all displays.
 
 - **Automatic game detection:** Recognizes fullscreen and windowed games via Windows Game Bar, Steam, Epic, EA, Ubisoft, GOG, Riot, and Xbox libraries, plus launcher process ancestry. Uses read-only Windows metadata (no hooks, injection, or memory reads) so it stays safe with anti-cheat.
-- **Recent detections & one-click overrides:** Review recently detected games in Settings, or dismiss false positives in one click with **Not a game** from either the dashboard or Settings.
+- **Recent detections & one-click overrides:** Review recently detected games in Settings, or dismiss false positives in one click with "Not a game" from either the dashboard or Settings.
 - **Per-monitor occlusion:** In per-display mode, a monitor showing a game, whitelisted app, or matching window title stays paused while you work on another display—automatically unpausing once windows stacked above cover at least 75% of it (ignoring click-through and HUD overlays).
-- **Fullscreen, whitelists, streaming & lock screen:** Pause for fullscreen apps, the lock screen, **Sunshine / Moonlight** or **Remote Desktop** sessions, or chosen applications and window-title keywords (such as *Lightroom* or *Netflix*), with Microsoft Store apps resolved to their actual executable.
+- **Fullscreen, whitelists, streaming & lock screen:** Pause for fullscreen apps, the lock screen, Sunshine / Moonlight or Remote Desktop sessions, or chosen applications and window-title keywords (such as *Lightroom* or *Netflix*), with Microsoft Store apps resolved to their actual executable.
 
 <p align="center">
     <img src=".assets/screenshot-tab-rules.png" width="720" alt="Pausing settings showing automatic game detection, recent detections, fullscreen, streaming, and application whitelisting" /><br />
@@ -74,7 +74,7 @@ Normal colors (or your daytime preset) restore automatically when color accuracy
 
 ## Live Sky Wallpaper
 
-An optional real-time desktop sky rendered on the GPU with Direct3D 11 and blended in **OKLab** for smooth gradients at virtually no cost.
+An optional real-time desktop sky rendered on the GPU with Direct3D 11 and blended in OKLab for smooth gradients at virtually no cost.
 
 - **Astronomical & weather driven:** Tracks the sun, moon phase, eclipses, clouds, rain, snow, fog, haze, smoke, nearby city glow, and aurora using local weather and horizon data.
 - **Multi-monitor & system sync:** Span a single sky across all monitors or render one per display, with optional matching Windows lock screen and accent color.
@@ -99,9 +99,9 @@ Sync Philips Hue rooms and zones (square Bridge or Bridge Pro) directly over you
 - **Local & paced:** Communicates strictly over LAN with Bridge certificate pinning and paced Zigbee updates.
 - **Manual changes win:** Adjusting a light from a wall switch, app, scene, or voice assistant yields control automatically (1 hour by default; configurable from 5 minutes to 6 hours or until toggled).
 - **Clean restoration & smart-plug safe:** Disabling Hue, pausing lights, or exiting restores prior states cleanly—off lights stay off, manual changes are preserved, and smart plugs/relays are never switched on.
-- **Independent pause & bedtime look:** Screen pauses leave lights untouched unless **Pause with the screen** is enabled, and PC sleep/shutdown can optionally settle lights into a warm, dim bedtime preset.
+- **Independent pause & bedtime look:** Screen pauses leave lights untouched unless "Pause with the screen" is enabled, and PC sleep/shutdown can optionally settle lights into a warm, dim bedtime preset.
 
-**Setup:** Open **Settings → Philips Hue**, enable **Control Hue lights**, click **Connect** (or enter the Bridge IP directly), press the Bridge link button within 30 seconds, and select the rooms, zones, and bulbs to sync.
+**Setup:** Open Settings › Philips Hue, enable "Control Hue lights", click Connect (or enter the Bridge IP directly), press the Bridge link button within 30 seconds, and select the rooms, zones, and bulbs to sync.
 
 <p align="center">
     <img src=".assets/screenshot-tab-hue.png" width="720" alt="Philips Hue settings" /><br />
@@ -122,7 +122,7 @@ Sync Philips Hue rooms and zones (square Bridge or Bridge Pro) directly over you
 **Quick Tray Menu**
 
 - View the active stage, color temperature, brightness, and local weather at a glance.
-- Snooze display adjustment, grayscale, or Hue lights for **15 min**, **1 hr**, **3 hrs**, or **until sunrise**.
+- Snooze display adjustment, grayscale, or Hue lights for 15 min, 1 hr, 3 hrs, or until sunrise.
 - Toggle grayscale or turn on selected Hue rooms in one click.
 - Trigger toggles, offsets, and pauses from anywhere with global hotkeys.
 
@@ -150,29 +150,29 @@ Sync Philips Hue rooms and zones (square Bridge or Bridge Pro) directly over you
 
 | | Windows Night Light | f.lux | LightBulb | Afterglow |
 |---|---|---|---|---|
-| **Color schedule** | Sunset to sunrise or manual hours | Daytime, Sunset &amp; Bedtime (location &amp; wake time) | Day &amp; Night (sunrise/sunset or manual) | **Day, Evening &amp; Night** (sunrise/sunset, bedtime, or manual) |
-| **Warmth &amp; dimming** | Warmth slider (OS-native, works in HDR) | Temperature per stage, presets, Darkroom | Temperature &amp; brightness | Temperature &amp; brightness, plus **per-monitor perceptual mired offsets** |
-| **Auto-pause** | Manual toggle only | Fullscreen apps &amp; per-app exceptions | Fullscreen apps &amp; app whitelist (all monitors) | **Auto game detection**, **per-monitor occlusion** for games/apps/titles, lock screen &amp; **Sunshine / RDP** |
-| **Quick controls** | Quick Settings toggle | Tray menu (1h / sunrise disable) &amp; hotkeys | Tray menu (1m–1d / sunrise disable) &amp; hotkeys | Tray popup (**15m / 1h / 3h / Sunrise** snoozes), live weather &amp; hotkeys |
-| **Grayscale** | Separate OS Color Filters | On-demand grayscale | — | **Scheduled &amp; on-demand grayscale** (neutral or warm-tinted) with snooze |
-| **Sky &amp; room sync** | — | Connected lighting (Hue &amp; others) | — | **D3D11 weather sky wallpaper**, lock screen, accent color &amp; **local Philips Hue** |
-| **UI &amp; footprint** | Built into Windows | Free installer; classic single-window UI | Minimal utility; light/dark following Windows | Windows 11 Mica UI (follows Windows or sun), extras off by default, lazy window creation |
+| **Color schedule** | Sunset to sunrise or manual hours | Daytime, Sunset &amp; Bedtime (location &amp; wake time) | Day &amp; Night (sunrise/sunset or manual) | Day, Evening &amp; Night (sunrise/sunset, bedtime, or manual) |
+| **Warmth &amp; dimming** | Warmth slider (OS-native, works in HDR) | Temperature per stage, hotkey dimming, presets &amp; Darkroom | Temperature &amp; brightness | Temperature &amp; brightness, plus per-monitor perceptual mired offsets |
+| **Auto-pause** | Manual toggle only | Fullscreen apps (per-monitor) &amp; per-app exceptions | Fullscreen apps &amp; app whitelist (all monitors) | Auto game detection, per-monitor fullscreen &amp; occlusion for games/apps/titles, lock screen &amp; Sunshine / RDP |
+| **Quick controls** | Quick Settings toggle | Tray menu (1h / sunrise disable) &amp; hotkeys | Tray menu (1m–1d / sunrise disable) &amp; hotkeys | Tray popup (15m / 1h / 3h / Sunrise snoozes), live weather &amp; hotkeys |
+| **Grayscale** | Separate OS Color Filters | On-demand grayscale | — | Scheduled &amp; on-demand grayscale (neutral or warm-tinted) with snooze |
+| **Sky &amp; room sync** | — | Connected lighting (Hue &amp; others) | — | D3D11 weather sky wallpaper, lock screen, accent color &amp; local Philips Hue |
+| **UI &amp; license** | Built into Windows | Free for personal use (closed-source); classic single-window UI | Open source (MIT); minimal utility, light/dark following Windows | Open source (MIT); Windows 11 Mica UI (follows Windows or sun), extras off by default, lazy window creation |
 
 ---
 
 ## Download
 
-Get the latest **Windows 10 / 11** build from the [Releases](https://github.com/Daddysucc/Afterglow/releases/latest) page:
+Get the latest Windows 10 / 11 build from the [Releases](https://github.com/Daddysucc/Afterglow/releases/latest) page:
 
 | Package | File (`x64`) | Notes |
 |---|---|---|
-| **Installer *(Recommended)*** | `Afterglow-Installer.win-x64.exe` | Full install, unlocks Windows' extended warm gamma range, registers autostart, and updates in place. |
+| **Installer** *(Recommended)* | `Afterglow-Installer.win-x64.exe` | Full install, unlocks Windows' extended warm gamma range, registers autostart, and updates in place. |
 | **Portable** | `Afterglow.win-x64.exe` | Single-file executable. Stores settings next to the binary in permanent folders, or in your user profile when run from `Downloads`/temp folders. |
 
-Also built for **`win-arm64`** and **`win-x86`**.
+Also built for `win-arm64` and `win-x86`.
 
 > [!NOTE]
-> Releases are not code-signed yet, so Windows SmartScreen may warn on first launch: click **More info** → **Run anyway** (PCs with Smart App Control enabled block unsigned executables).
+> Releases are not code-signed yet, so Windows SmartScreen may warn on first launch: click More info → Run anyway (PCs with Smart App Control enabled block unsigned executables).
 
 ---
 
@@ -205,8 +205,8 @@ Windows will show the publisher of signed releases as SignPath Foundation.
 
 Afterglow collects no personal data and has no telemetry. Network requests are made only for enabled features that require them:
 
-- **GitHub** (`api.github.com`, `github.com`, `raw.githubusercontent.com`): update checks (weekly by default; configurable or off under **App &amp; controls** › **Check for updates**), release notes, and update downloads.
-- **Philips Hue** (local Bridge, plus `discovery.meethue.com` if connecting without a manual IP): only while **Control Hue lights** is enabled.
+- **GitHub** (`api.github.com`, `github.com`, `raw.githubusercontent.com`): update checks (weekly by default; configurable or off under App &amp; controls › Check for updates), release notes, and update downloads.
+- **Philips Hue** (local Bridge, plus `discovery.meethue.com` if connecting without a manual IP): only while "Control Hue lights" is enabled.
 - **IP geolocation** (`get.geojs.io`, `ip-api.com` fallback): only when detecting location or following travel on startup and wake.
 - **OpenStreetMap Nominatim** (`nominatim.openstreetmap.org`): only when searching for a place by name.
 - **Open-Meteo &amp; NOAA Aviation Weather** (`api.open-meteo.com`, `aviationweather.gov`): weather and nearby airport observations for your location rounded to ~10 km, polled hourly (every 30 minutes during rain or storms) when a location is set.
