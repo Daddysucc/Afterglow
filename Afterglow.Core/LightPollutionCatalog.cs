@@ -1,245 +1,230 @@
 using System;
+using System.IO;
+using System.IO.Compression;
+using System.Threading;
 
 namespace Afterglow.Core;
 
 /// <summary>
-/// Embedded wind-independent baseline artificial skyglow model built from global
-/// metropolitan centers (~160 cities), blended conservatively with live NO2 plumes.
+/// Artificial skyglow worked out from measured night lights: a built-in grid of the
+/// Earth Observation Group's yearly VIIRS Nighttime Lights (VNL v2.2, 2025, average with fires,
+/// aurora and unlit background masked out), downsampled to 0.025° (2-3 km) and log-encoded. Each lit cell within 150 km
+/// adds to the sky above, fading with distance (Walker's law, d^-2.5) and, in fog or mist, with
+/// the murk in between. Blended conservatively with live NO2 plumes.
 /// </summary>
+/// <remarks>
+/// This product was made utilizing VIIRS Nighttime Lights (VNL) data produced by the Earth
+/// Observation Group, Payne Institute for Public Policy, Colorado School of Mines (CC BY 4.0;
+/// downsampled from 15 arc-seconds to 0.025° and log-encoded).
+/// </remarks>
 public static class LightPollutionCatalog
 {
     private const double DegToRad = Math.PI / 180.0;
-    private const double EarthRadiusKm = 6371.0;
+    private const double KmPerDegree = 111.195;
+    private const double RangeKm = 150.0;
 
-    private readonly record struct CityLightSource(
-        double Lat,
-        double Lon,
-        double RadiusKm,
-        double Peak
-    );
+    // Distance (km) that keeps a lit cell's own light finite, about the size of a cell
+    private const double NearKm = 3.0;
 
-    private static readonly CityLightSource[] Cities =
-    [
-        // Pacific Northwest & Alaska
-        new(47.6062, -122.3321, 42, 0.92), // Seattle
-        new(47.2529, -122.4443, 24, 0.72), // Tacoma
-        new(47.6101, -122.2015, 25, 0.78), // Bellevue / Eastside
-        new(47.9790, -122.2021, 18, 0.60), // Everett
-        new(47.5673, -122.6326, 12, 0.44), // Bremerton / Kitsap
-        new(47.6588, -117.4260, 22, 0.70), // Spokane
-        new(45.5152, -122.6784, 34, 0.86), // Portland
-        new(44.0521, -123.0868, 16, 0.56), // Eugene
-        new(49.2827, -123.1207, 36, 0.88), // Vancouver BC
-        new(48.4284, -123.3656, 16, 0.60), // Victoria BC
-        new(61.2181, -149.9003, 20, 0.66), // Anchorage
-        new(64.8378, -147.7164, 14, 0.52), // Fairbanks
-        new(21.3069, -157.8583, 24, 0.76), // Honolulu
-        // US West & Mountain
-        new(37.7749, -122.4194, 48, 0.94), // San Francisco
-        new(37.3382, -121.8863, 38, 0.90), // San Jose
-        new(38.5816, -121.4944, 30, 0.82), // Sacramento
-        new(34.0522, -118.2437, 75, 0.98), // Los Angeles
-        new(32.7157, -117.1611, 36, 0.88), // San Diego
-        new(33.4484, -112.0740, 52, 0.92), // Phoenix
-        new(32.2226, -110.9747, 26, 0.76), // Tucson
-        new(36.1699, -115.1398, 36, 0.95), // Las Vegas
-        new(40.7608, -111.8910, 32, 0.84), // Salt Lake City
-        new(39.7392, -104.9903, 44, 0.90), // Denver
-        new(38.8339, -104.8214, 22, 0.72), // Colorado Springs
-        new(35.0844, -106.6504, 24, 0.74), // Albuquerque
-        new(43.6150, -116.2023, 20, 0.68), // Boise
-        // US Central & South
-        new(32.7767, -96.7970, 58, 0.95), // Dallas-Fort Worth
-        new(29.7604, -95.3698, 60, 0.96), // Houston
-        new(30.2672, -97.7431, 34, 0.86), // Austin
-        new(29.4241, -98.4936, 36, 0.86), // San Antonio
-        new(35.4676, -97.5164, 28, 0.78), // Oklahoma City
-        new(39.0997, -94.5786, 32, 0.82), // Kansas City
-        new(38.6270, -90.1994, 34, 0.84), // St. Louis
-        new(41.8781, -87.6298, 62, 0.96), // Chicago
-        new(44.9778, -93.2650, 38, 0.88), // Minneapolis-St Paul
-        new(43.0389, -87.9065, 28, 0.80), // Milwaukee
-        new(42.3314, -83.0458, 44, 0.90), // Detroit
-        new(39.7684, -86.1581, 32, 0.82), // Indianapolis
-        new(39.9612, -82.9988, 32, 0.84), // Columbus
-        new(39.1031, -84.5120, 28, 0.80), // Cincinnati
-        new(41.4993, -81.6944, 32, 0.84), // Cleveland
-        new(36.1627, -86.7816, 30, 0.82), // Nashville
-        new(35.1495, -90.0490, 28, 0.80), // Memphis
-        new(29.9511, -90.0715, 26, 0.78), // New Orleans
-        // US East & Canada & Mexico
-        new(25.7617, -80.1918, 44, 0.94), // Miami
-        new(28.5383, -81.3792, 34, 0.86), // Orlando
-        new(27.9506, -82.4572, 36, 0.88), // Tampa
-        new(30.3322, -81.6557, 28, 0.78), // Jacksonville
-        new(33.7490, -84.3880, 48, 0.92), // Atlanta
-        new(35.2271, -80.8431, 30, 0.82), // Charlotte
-        new(35.7796, -78.6382, 26, 0.78), // Raleigh
-        new(38.9072, -77.0369, 48, 0.94), // Washington DC
-        new(39.2904, -76.6122, 34, 0.88), // Baltimore
-        new(39.9526, -75.1652, 46, 0.93), // Philadelphia
-        new(40.7128, -74.0060, 72, 0.98), // New York City
-        new(42.3601, -71.0589, 44, 0.92), // Boston
-        new(40.4406, -79.9959, 30, 0.82), // Pittsburgh
-        new(43.6532, -79.3832, 50, 0.94), // Toronto
-        new(45.5017, -73.5673, 40, 0.90), // Montreal
-        new(45.4215, -75.6972, 24, 0.76), // Ottawa
-        new(51.0447, -114.0719, 28, 0.80), // Calgary
-        new(53.5461, -113.4938, 26, 0.78), // Edmonton
-        new(19.4326, -99.1332, 68, 0.98), // Mexico City
-        new(20.6597, -103.3496, 36, 0.88), // Guadalajara
-        new(25.6866, -100.3161, 36, 0.88), // Monterrey
-        // South America
-        new(-23.5505, -46.6333, 68, 0.98), // Sao Paulo
-        new(-22.9068, -43.1729, 46, 0.92), // Rio de Janeiro
-        new(-19.9167, -43.9345, 34, 0.86), // Belo Horizonte
-        new(-15.7975, -47.8919, 30, 0.82), // Brasilia
-        new(-34.6037, -58.3816, 56, 0.96), // Buenos Aires
-        new(-33.4489, -70.6693, 38, 0.90), // Santiago
-        new(4.7110, -74.0721, 38, 0.90), // Bogota
-        new(-12.0464, -77.0428, 40, 0.90), // Lima
-        new(10.4806, -66.9036, 28, 0.80), // Caracas
-        // Europe
-        new(51.5074, -0.1278, 62, 0.96), // London
-        new(53.4808, -2.2426, 38, 0.90), // Manchester
-        new(52.4862, -1.8904, 34, 0.88), // Birmingham
-        new(55.8642, -4.2518, 26, 0.80), // Glasgow
-        new(53.3498, -6.2603, 24, 0.80), // Dublin
-        new(48.8566, 2.3522, 58, 0.96), // Paris
-        new(45.7640, 4.8357, 28, 0.82), // Lyon
-        new(43.2965, 5.3698, 26, 0.80), // Marseille
-        new(50.8503, 4.3517, 36, 0.90), // Brussels
-        new(52.3676, 4.9041, 38, 0.92), // Amsterdam
-        new(51.9244, 4.4777, 30, 0.88), // Rotterdam
-        new(52.5200, 13.4050, 44, 0.90), // Berlin
-        new(53.5511, 9.9937, 30, 0.84), // Hamburg
-        new(50.1109, 8.6821, 32, 0.86), // Frankfurt
-        new(51.2277, 6.7735, 36, 0.90), // Dusseldorf / Ruhr
-        new(48.1351, 11.5820, 32, 0.86), // Munich
-        new(47.3769, 8.5417, 24, 0.78), // Zurich
-        new(48.2082, 16.3738, 32, 0.86), // Vienna
-        new(50.0755, 14.4378, 26, 0.80), // Prague
-        new(52.2297, 21.0122, 32, 0.86), // Warsaw
-        new(47.4979, 19.0402, 28, 0.82), // Budapest
-        new(44.4268, 26.1025, 28, 0.84), // Bucharest
-        new(40.4168, -3.7038, 42, 0.92), // Madrid
-        new(41.3874, 2.1686, 34, 0.90), // Barcelona
-        new(38.7223, -9.1393, 28, 0.84), // Lisbon
-        new(45.4642, 9.1900, 42, 0.92), // Milan
-        new(41.9028, 12.4964, 38, 0.90), // Rome
-        new(40.8518, 14.2681, 30, 0.86), // Naples
-        new(37.9838, 23.7275, 34, 0.88), // Athens
-        new(55.6761, 12.5683, 26, 0.82), // Copenhagen
-        new(59.3293, 18.0686, 28, 0.82), // Stockholm
-        new(59.9139, 10.7522, 22, 0.76), // Oslo
-        new(60.1699, 24.9384, 24, 0.78), // Helsinki
-        new(41.0082, 28.9784, 52, 0.95), // Istanbul
-        new(39.9334, 32.8597, 34, 0.86), // Ankara
-        new(55.7558, 37.6173, 66, 0.97), // Moscow
-        new(59.9311, 30.3609, 40, 0.90), // St. Petersburg
-        new(50.4501, 30.5234, 34, 0.86), // Kyiv
-        // Middle East & Africa
-        new(30.0444, 31.2357, 56, 0.96), // Cairo
-        new(32.0853, 34.7818, 30, 0.88), // Tel Aviv
-        new(24.7136, 46.6753, 44, 0.94), // Riyadh
-        new(25.2048, 55.2708, 42, 0.95), // Dubai
-        new(25.2854, 51.5310, 28, 0.88), // Doha
-        new(35.6892, 51.3890, 48, 0.94), // Tehran
-        new(33.3152, 44.3661, 36, 0.88), // Baghdad
-        new(33.5731, -7.5898, 32, 0.84), // Casablanca
-        new(36.7538, 3.0588, 28, 0.82), // Algiers
-        new(6.5244, 3.3792, 42, 0.88), // Lagos
-        new(-1.2921, 36.8219, 28, 0.80), // Nairobi
-        new(-26.2041, 28.0473, 44, 0.90), // Johannesburg
-        new(-33.9249, 18.4241, 28, 0.84), // Cape Town
-        new(9.0320, 38.7469, 24, 0.76), // Addis Ababa
-        // Asia & Oceania
-        new(28.6139, 77.2090, 62, 0.96), // Delhi
-        new(19.0760, 72.8777, 54, 0.96), // Mumbai
-        new(12.9716, 77.5946, 42, 0.92), // Bengaluru
-        new(17.3850, 78.4867, 38, 0.90), // Hyderabad
-        new(13.0827, 80.2707, 34, 0.88), // Chennai
-        new(22.5726, 88.3639, 44, 0.92), // Kolkata
-        new(24.8607, 67.0011, 44, 0.90), // Karachi
-        new(31.5204, 74.3587, 36, 0.88), // Lahore
-        new(23.8103, 90.4125, 38, 0.88), // Dhaka
-        new(13.7563, 100.5018, 52, 0.95), // Bangkok
-        new(10.8231, 106.6297, 38, 0.90), // Ho Chi Minh City
-        new(21.0278, 105.8342, 34, 0.88), // Hanoi
-        new(3.1390, 101.6869, 38, 0.92), // Kuala Lumpur
-        new(1.3521, 103.8198, 36, 0.95), // Singapore
-        new(-6.2088, 106.8456, 56, 0.95), // Jakarta
-        new(14.5995, 120.9842, 46, 0.94), // Manila
-        new(39.9042, 116.4074, 68, 0.97), // Beijing
-        new(31.2304, 121.4737, 68, 0.98), // Shanghai
-        new(23.1291, 113.2644, 60, 0.96), // Guangzhou
-        new(22.5431, 114.0579, 52, 0.96), // Shenzhen
-        new(22.3193, 114.1694, 40, 0.96), // Hong Kong
-        new(30.5728, 104.0668, 46, 0.92), // Chengdu
-        new(30.5928, 114.3055, 44, 0.92), // Wuhan
-        new(25.0330, 121.5654, 34, 0.92), // Taipei
-        new(37.5665, 126.9780, 56, 0.97), // Seoul
-        new(35.1796, 129.0756, 30, 0.86), // Busan
-        new(35.6762, 139.6503, 74, 0.98), // Tokyo
-        new(34.6937, 135.5023, 50, 0.95), // Osaka
-        new(35.1815, 136.9066, 36, 0.88), // Nagoya
-        new(43.0618, 141.3545, 24, 0.78), // Sapporo
-        new(-33.8688, 151.2093, 44, 0.92), // Sydney
-        new(-37.8136, 144.9631, 44, 0.92), // Melbourne
-        new(-27.4705, 153.0260, 30, 0.84), // Brisbane
-        new(-31.9523, 115.8613, 28, 0.82), // Perth
-        new(-36.8485, 174.7633, 28, 0.82), // Auckland
-    ];
+    // Sets how the summed light maps to the 0-1 glow the sky is drawn with: downtown in a
+    // large city (e.g. Seattle) comes out near 0.9, as the sky was tuned for
+    private const double GlowScale = 31.2;
+
+    private static readonly Lock WindowLock = new();
+    private static NightLightsWindow? _window;
 
     /// <summary>
-    /// Returns a wind-independent geographic urban skyglow baseline [0.01..1.0].
+    /// The light from nearby cities and towns, from 0.01 (none) to 1.
     /// </summary>
     /// <param name="visibilityKm">How far one can see, if it's less than 10 km (in fog, mist
-    /// or falling snow): each city's light then fades with its distance, as it would across the
-    /// murk, so only nearby lights count. From 10 km up, no city is faded.</param>
+    /// or falling snow): light then fades along its path through the murk, so distant lights
+    /// count for less. From 10 km up, nothing is faded.</param>
+    /// <param name="fogLayerKm">How deep the fog or mist is. Light from afar rises out of it, crosses
+    /// above it and comes back down through it near the viewer, so the fading is capped at that
+    /// path (up and down at a low angle, 15°): thin fog dims distant lights less than deep fog.</param>
     public static double EstimateBaseline(
         GeoLocation location,
         double elevationMeters = 0.0,
-        double? visibilityKm = null
+        double? visibilityKm = null,
+        double fogLayerKm = 0.2
     )
     {
         if (!location.IsValid)
             return 0.15;
 
-        var lat1 = location.Latitude * DegToRad;
-        var cosLat = Math.Cos(lat1);
-        var combined = 0.01;
+        var window = GetWindow(location);
+        if (window is null)
+            return 0.15;
 
-        for (var i = 0; i < Cities.Length; i++)
+        var fogExtinctionPerKm =
+            visibilityKm is > 0.0 and var vis && vis < 10.0
+                ? 3.912 * (1.0 / vis - 1.0 / 10.0)
+                : 0.0;
+        var fogPathCapKm = 2.0 * Math.Max(0.0, fogLayerKm) / Math.Sin(15.0 * DegToRad);
+
+        var cosLat = Math.Cos(location.Latitude * DegToRad);
+        var colSpan =
+            (int)Math.Ceiling(RangeKm / (KmPerDegree * Math.Max(0.05, cosLat) * window.CellDegrees))
+            + 1;
+        var centerCol = (int)
+            Math.Floor(
+                WrapDeltaDeg(location.Longitude - window.LeftLongitude - 180.0) / window.CellDegrees
+                    + window.Columns / 2.0
+            );
+        var sum = 0.0;
+        for (var row = 0; row < window.Rows; row++)
         {
-            var c = Cities[i];
-            var dLatKm = (c.Lat - location.Latitude) * DegToRad * EarthRadiusKm;
-            var dLonKm =
-                WrapDeltaDeg(c.Lon - location.Longitude) * DegToRad * EarthRadiusKm * cosLat;
-            var distSq = dLatKm * dLatKm + dLonKm * dLonKm;
-            var maxRangeKm = c.RadiusKm * 3.5;
-            if (distSq > maxRangeKm * maxRangeKm)
+            var cellLat = window.TopLatitude - (row + 0.5) * window.CellDegrees;
+            var dyKm = (cellLat - location.Latitude) * KmPerDegree;
+            if (Math.Abs(dyKm) > RangeKm)
                 continue;
 
-            var distKm = Math.Sqrt(distSq);
-            var contrib = c.Peak * Math.Exp(-Math.Pow(distKm / c.RadiusKm, 1.55));
-            // (Koschmieder extinction past what clear air already dims, across the distance to the
-            // city's lit edge, as the light within it is all around)
-            if (visibilityKm is > 0.0 and var vis && vis < 10.0)
-                contrib *= Math.Exp(
-                    -3.912 * Math.Max(0.0, distKm - c.RadiusKm * 0.3) * (1.0 / vis - 1.0 / 10.0)
-                );
-            combined = 1.0 - (1.0 - combined) * (1.0 - contrib);
+            var cellAreaKm2 =
+                Math.Pow(window.CellDegrees * KmPerDegree, 2.0) * Math.Cos(cellLat * DegToRad);
+            // (a cell's light is spread across it: on average about 0.38 of its width away from a
+            // point within it, so the cell one is in doesn't count as if it were all right there)
+            var cellMeanDistanceKm = 0.38 * Math.Sqrt(cellAreaKm2);
+            for (var offset = -colSpan; offset <= colSpan; offset++)
+            {
+                var col = ((centerCol + offset) % window.Columns + window.Columns) % window.Columns;
+                var code = window.Codes[row * window.Columns + col];
+                if (code == 0)
+                    continue;
+
+                var cellLon = window.LeftLongitude + (col + 0.5) * window.CellDegrees;
+                var dxKm = WrapDeltaDeg(cellLon - location.Longitude) * KmPerDegree * cosLat;
+                var distKm = Math.Max(Math.Sqrt(dxKm * dxKm + dyKm * dyKm), cellMeanDistanceKm);
+                if (distKm > RangeKm)
+                    continue;
+
+                var radiance = Math.Pow(2.0, code / window.StepsPerDoubling) - 1.0;
+                var light = radiance * cellAreaKm2 * Math.Pow(distKm + NearKm, -2.5);
+                if (fogExtinctionPerKm > 0.0)
+                    light *= Math.Exp(-fogExtinctionPerKm * Math.Min(distKm, fogPathCapKm));
+                sum += light;
+            }
         }
+
+        var combined = Math.Max(0.01, 1.0 - Math.Exp(-sum / GlowScale));
 
         // High mountain observatories sit above much of the valley haze that scatters upward light
         var elevScale = Math.Exp(-Math.Max(0.0, elevationMeters - 1000.0) / 4800.0);
         return Math.Clamp(combined * elevScale, 0.01, 1.0);
     }
 
+    // The cells within range of the location, read from the built-in grid when the location moves
+    // away from the last ones (rather than keeping the whole world in memory)
+    private static NightLightsWindow? GetWindow(GeoLocation location)
+    {
+        using (WindowLock.EnterScope())
+        {
+            if (_window is { } cached && cached.Covers(location))
+                return cached;
+
+            _window = NightLightsWindow.TryRead(location);
+            return _window;
+        }
+    }
+
+    private sealed class NightLightsWindow
+    {
+        public required double TopLatitude { get; init; }
+        public required double LeftLongitude { get; init; }
+        public required double CellDegrees { get; init; }
+        public required double StepsPerDoubling { get; init; }
+        public required int Rows { get; init; }
+        public required int Columns { get; init; }
+        public required byte[] Codes { get; init; }
+        public required GeoLocation Center { get; init; }
+
+        // Reused while the location stays within a few km of where it was read for
+        public bool Covers(GeoLocation location) =>
+            Math.Abs(location.Latitude - Center.Latitude) < 0.05
+            && Math.Abs(WrapDeltaDeg(location.Longitude - Center.Longitude)) < 0.05;
+
+        public static NightLightsWindow? TryRead(GeoLocation location)
+        {
+            try
+            {
+                using var resource =
+                    typeof(LightPollutionCatalog).Assembly.GetManifestResourceStream(
+                        "Afterglow.Core.Data.NightLights.bin.gz"
+                    );
+                if (resource is null)
+                    return null;
+
+                using var gzip = new GZipStream(resource, CompressionMode.Decompress);
+                using var reader = new BinaryReader(gzip);
+                if (reader.ReadUInt32() != 0x4C4E4741) // "AGNL"
+                    return null;
+
+                _ = reader.ReadUInt16(); // version
+                var width = reader.ReadUInt16();
+                var height = reader.ReadUInt16();
+                var cellDegrees = reader.ReadInt32() / 10000.0;
+                var top = reader.ReadInt32() / 10000.0;
+                var left = reader.ReadInt32() / 10000.0;
+                var steps = (double)reader.ReadUInt16();
+
+                // The rows within range (the grid covers 75°N to 65°S, where nearly everyone lives)
+                var spanRows = (int)Math.Ceiling(RangeKm / KmPerDegree / cellDegrees) + 3;
+                var centerRow = (int)Math.Floor((top - location.Latitude) / cellDegrees);
+                var firstRow = Math.Clamp(centerRow - spanRows, 0, height);
+                var lastRow = Math.Clamp(centerRow + spanRows + 1, 0, height);
+                if (lastRow <= firstRow)
+                    return Empty(location, top, left, cellDegrees, steps);
+
+                // All columns of those rows, so that the 180th meridian needs no special case
+                var skip = (long)firstRow * width;
+                var buffer = new byte[width];
+                for (long done = 0; done < skip; done += width)
+                    gzip.ReadExactly(buffer);
+
+                var rows = lastRow - firstRow;
+                var codes = new byte[rows * width];
+                gzip.ReadExactly(codes);
+
+                return new NightLightsWindow
+                {
+                    TopLatitude = top - firstRow * cellDegrees,
+                    LeftLongitude = left,
+                    CellDegrees = cellDegrees,
+                    StepsPerDoubling = steps,
+                    Rows = rows,
+                    Columns = width,
+                    Codes = codes,
+                    Center = location,
+                };
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException)
+            {
+                return null;
+            }
+        }
+
+        private static NightLightsWindow Empty(
+            GeoLocation location,
+            double top,
+            double left,
+            double cellDegrees,
+            double steps
+        ) =>
+            new()
+            {
+                TopLatitude = top,
+                LeftLongitude = left,
+                CellDegrees = cellDegrees,
+                StepsPerDoubling = steps,
+                Rows = 0,
+                Columns = 0,
+                Codes = [],
+                Center = location,
+            };
+    }
+
     /// <summary>
-    /// Anchors light pollution to geographic urban skyglow so windy nights blowing NO2
-    /// away never make major metropolitan areas look artificially rural.
+    /// Nudges the measured skyglow with live NO2 (a sign of traffic and haze over a city), never
+    /// below most of what's measured, so windy nights blowing NO2 away don't make cities look rural.
     /// </summary>
     public static double CombineWithNo2(double geoBaseline, double no2UgM3, bool hasNo2)
     {
@@ -249,8 +234,6 @@ public static class LightPollutionCatalog
 
         var no2Proxy = Math.Clamp((no2UgM3 - 2.0) / 36.0, 0.0, 1.0);
         var blended = baseline * 0.78 + no2Proxy * 0.22;
-        if (baseline < 0.15)
-            blended = Math.Max(blended, no2Proxy * 0.72);
         return Math.Clamp(Math.Max(blended, baseline * 0.65), 0.01, 1.0);
     }
 

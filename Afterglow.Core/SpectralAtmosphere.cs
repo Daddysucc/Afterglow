@@ -568,7 +568,8 @@ public static class SpectralAtmosphere
                         LightPollutionCatalog.EstimateBaseline(
                             location,
                             alt * 4000.0,
-                            groundVisibilityKm
+                            groundVisibilityKm,
+                            fogLayerKm
                         ),
                         no2Ug,
                         no2Ug > 0.0

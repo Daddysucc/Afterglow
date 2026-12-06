@@ -4,4 +4,11 @@
     <PackageReference Include="PowerKit" />
     <PackageReference Include="PowerKit.Json" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource
+      Include="Data\NightLights.bin.gz"
+      LogicalName="Afterglow.Core.Data.NightLights.bin.gz"
+      WithCulture="false"
+    />
+  </ItemGroup>
 </Project>

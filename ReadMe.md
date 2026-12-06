@@ -217,3 +217,5 @@ Afterglow collects no personal data and has no telemetry. Network requests are m
 ## License
 
 MIT License — see [License.txt](License.txt). Originally forked from [LightBulb](https://github.com/Tyrrrz/LightBulb) by Oleksii Holub (`Tyrrrz`).
+
+The sky's city glow uses VIIRS Nighttime Lights (VNL) data produced by the Earth Observation Group, Payne Institute for Public Policy, Colorado School of Mines, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), downsampled to a 0.025° grid (`Afterglow.Core/Data/NightLights.bin.gz`).

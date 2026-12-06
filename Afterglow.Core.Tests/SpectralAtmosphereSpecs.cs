@@ -724,9 +724,10 @@ public class SpectralAtmosphereSpecs
         metar.VisibilityMeters.Should().BeApproximately(1.5 * 1609.34, 1.0);
         metar.Fog.Should().BeGreaterThan(0.5);
 
-        // An unlisted mid-sized city with elevated NO2 still shows urban skyglow instead of rural dark
+        // A mid-sized city (Wrocław) shows urban skyglow from its measured night lights alone,
+        // and NO2 doesn't take it away
         var unlistedBaseline = LightPollutionCatalog.EstimateBaseline(new GeoLocation(51.1, 17.0));
-        unlistedBaseline.Should().BeLessThan(0.15);
+        unlistedBaseline.Should().BeGreaterThan(0.5);
         LightPollutionCatalog
             .CombineWithNo2(unlistedBaseline, 30.0, hasNo2: true)
             .Should()
@@ -783,8 +784,9 @@ public class SpectralAtmosphereSpecs
 
         clear.Should().Be(unknown);
         fog.Should().BeLessThan(clear * 0.6);
-        // In the city itself, its own lights are all around
-        cityFog.Should().BeGreaterThan(cityClear * 0.8);
+        // In the city itself, its own lights are all around, so fog keeps more of its glow
+        cityFog.Should().BeGreaterThan(fog * 1.5);
+        (cityFog / cityClear).Should().BeGreaterThan(fog / clear);
     }
 
     [Fact]
