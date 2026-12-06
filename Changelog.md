@@ -2,6 +2,11 @@
 
 What's new in each version, newest first: a few short lines each (see `CLAUDE.md`).
 
+## 3.16.2
+
+- City glow in the night sky now comes from satellite maps of lights
+- Accurate sky glow anywhere in the world, not just near big cities
+
 ## 3.16.1
 
 - A more realistic night sky in fog, mist and under high clouds
